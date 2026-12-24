@@ -296,7 +296,7 @@ def merge(db: Session, concept_id: int, other_id: int, tags: Sequence[str] = ())
 
     moving = [Name(text=t, source="merged", tags=given) for t in (other.name, other.heading, other.plural) if t]
     moving += [
-        Name(text=n.text, tags=with_tags(n.tags), source="merged-word" if n.source in NOT_NAMES else n.source)
+        Name(text=n.text, tags=with_tags(n.tags), source="merged-word" if n.source in NOT_NAMES else "merged")
         for n in other.names
     ]
     for n in moving:
