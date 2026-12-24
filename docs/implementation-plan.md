@@ -1,8 +1,7 @@
 # Implementation plan
 
-- [x] **M0 scaffold**: repository layout, `uv sync` setup (replaced the earlier `setup_env` scripts on 2026-11-09), `./app` and `app.cmd` launchers, `oslib.py`, `settings.py`, `doctor` CLI command.
-- [x] **M1 hello-world backend & CLI**: `greet.py` domain module, `hello` and `messages` CLI commands, FastAPI server (`server/app.py`) with `landing.html` fallback.
-- [x] **M2 React web app**: Vite + React 19 + Tailwind CSS v4 frontend (`web/`), hash router (`route.ts`), reverse-proxy-safe API client (`api.ts`), greeting and settings pages.
-- [x] **M3 test suites & CI**: hermetic pytest unit and integration suites, Vitest unit (node) and integration (jsdom + msw) suites, coverage gates, and GitHub Actions workflows (`unit.yml`, `integration.yml`).
-- [x] **M5 a thin app on the shared libraries** (2026-11-23): strata-python 0.2.6 from PyPI and strata-react 1.3.3; greetings in a database (`strata_python.db`, SQLite fallback, migrations, tested on Postgres too); typed routes, `openapi.json` and generated web types; shared error answers and System page; the plugin's fixtures instead of the template's own; Biome and oxlint on the web side.
-- [x] **M4 web app on strata-react**: the frontend rebuilt on [strata-react](https://github.com/jburnhams/strata-react) as a worked example for new apps (Greetings, Log, System, Settings screens; React Router with real paths; TanStack Query through `useLoad`; a theme generated from the subject), with Storybook and `strata-visual` screenshot tests in CI. The API gained `GET /api/system`, `GET /api/messages/page` and `DELETE /api/messages/{id}`, and serves the app at every page path.
+- [x] **Basics** (2026-12-24): the model, import, export with a chosen subset, lookup, API and web app.
+- [x] **MCP tools and a second reader** (2026-12-24): agents search our terms and the outside sources; `check-terms` runs the blind second reading on strata-agent. Tried end to end with a scripted model only. A real reading waits for strata-taxonomy to run beside strata-agent, and for strata-agent's API to take `mcp_servers`.
+- [ ] **Deploy**: a service on the shared Postgres ([deploying.md](deploying.md)). Waits for the owner's go-ahead.
+- [ ] **The ontology**: see "Left open on purpose" in [overview.md](overview.md). The owner adopted the direction on 2026-12-24 ([master-plan.md](master-plan.md)); tables here wait for the trial on 44 agents terms to be judged.
+- [ ] **The master copy moves here**, and the repository's files become an export only: the steps are in [moving-the-master.md](moving-the-master.md). It no longer waits for the ontology.

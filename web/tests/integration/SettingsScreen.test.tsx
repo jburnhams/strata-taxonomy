@@ -1,4 +1,3 @@
-import { HttpResponse, http } from 'msw'
 import { describe, expect, it } from 'vite-plus/test'
 import { saveSettingsFails, settingsError } from '../../src/mocks/handlers'
 import { openApp, screen, waitFor } from '../utils/render'
@@ -7,36 +6,23 @@ import { mock, server } from '../utils/server'
 describe('Settings', () => {
   it('starts the form from what the server holds and saves a change', async () => {
     const { user } = openApp('/settings')
-    const greeting = await screen.findByRole('textbox', { name: 'Default greeting' })
-    expect(greeting).toHaveValue('Hello')
-    expect(screen.getByRole('radio', { name: /^Excited/ })).toBeChecked()
-    await user.clear(greeting)
-    await user.type(greeting, 'Howdy')
-    await user.click(screen.getByRole('radio', { name: /^Calm/ }))
+    const checkout = await screen.findByRole('textbox', { name: 'Taxonomies checkout' })
+    expect(checkout).toHaveValue('/home/ada/taxonomies')
+    await user.clear(checkout)
+    await user.type(checkout, '/home/ada/code/taxonomies')
     await user.click(screen.getByRole('button', { name: 'Save settings' }))
     expect(await screen.findByText('Saved', { selector: '[role=status]' })).toBeInTheDocument()
-    expect(mock.settings).toEqual({ greeting: 'Howdy', style: 'calm' })
-  })
-
-  it('says under the field what is wrong, saves nothing, and clears the message as it is fixed', async () => {
-    const { user } = openApp('/settings')
-    const greeting = await screen.findByRole('textbox', { name: 'Default greeting' })
-    await user.clear(greeting)
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
-    expect(greeting).toHaveAccessibleDescription(/Enter the word greetings start with/)
-    expect(greeting).toBeInvalid()
-    expect(mock.settings.greeting).toBe('Hello')
-    await user.type(greeting, 'H')
-    expect(greeting).not.toBeInvalid()
+    expect(mock.settings).toEqual({ checkout: '/home/ada/code/taxonomies' })
   })
 
   it('says why the server refused a change', async () => {
-    server.use(
-      http.put('*/api/settings', () => HttpResponse.json({ detail: 'greeting: must not be blank', payload: null }, { status: 400 })),
-    )
     const { user } = openApp('/settings')
-    await user.click(await screen.findByRole('button', { name: 'Save settings' }))
-    expect(await screen.findByText(/greeting: must not be blank\.? The settings were not changed\./)).toBeInTheDocument()
+    const checkout = await screen.findByRole('textbox', { name: 'Taxonomies checkout' })
+    await user.clear(checkout)
+    await user.type(checkout, 'code')
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(await screen.findByText(/checkout: must be an absolute path\.? The settings were not changed\./)).toBeInTheDocument()
+    expect(mock.settings.checkout).toBe('/home/ada/taxonomies')
   })
 
   it('says what happened when saving fails', async () => {

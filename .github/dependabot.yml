@@ -6,6 +6,7 @@ updates:
   - package-ecosystem: uv
     directory: /
     schedule: { interval: weekly }
+    cooldown: { default-days: 2, exclude: ["strata-python"] }   # 48 hours for third-party releases; security updates skip it
     groups: { python: { patterns: ["*"] } }
   - package-ecosystem: npm
     directory: /web
@@ -15,8 +16,10 @@ updates:
       # 31.3.0: Vitest 5.1.2 cannot read the bytes of its Blobs
       - { dependency-name: "jsdom", versions: ["31.3.0"] }
     schedule: { interval: weekly }
+    cooldown: { default-days: 2, exclude: ["strata-react"] }
     groups: { web: { patterns: ["*"] } }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    cooldown: { default-days: 2 }
     groups: { actions: { patterns: ["*"] } }

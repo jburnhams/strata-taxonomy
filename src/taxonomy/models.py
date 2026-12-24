@@ -1,0 +1,187 @@
+"""The app's records: SQLAlchemy models, migrated by Alembic (`src/taxonomy/migrations/`, declared in
+`src/taxonomy/strata-db.toml`).
+
+A domain has files, a file has entries, an entry has fields. An entry is one term, facet, picture or word, whichever
+file it came from, so all four are searched, linked and exported the same way. Nothing here says what an entry *is* in
+the world (an object, a word, a sense of a word): that is the ontology question, which is still open, and these tables
+are meant to outlive its answer. `names` and `links` are read out of the fields on import so they can be queried.
+
+Each model change comes with a reviewed revision: `uv run strata-db revision -m "..."`, and `uv run strata-db check`
+(CI) fails when they disagree. Models stay portable (generic types) so the same code runs on the local SQLite fallback
+and on the shared Postgres; see strata-python's README, "Database"."""
+
+import datetime
+
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, MetaData, String, Text, UniqueConstraint
+from sqlalchemy.orm import DeclarativeBase, Mapped, MappedAsDataclass, mapped_column, relationship
+from strata_python.db import NAMING_CONVENTION
+
+
+class Base(MappedAsDataclass, DeclarativeBase):
+    # Written out rather than `make_base()`: ty refuses a function's result as a base class. The shared naming convention
+    # gives every constraint the same name on every app and engine, so migrations never drift on a name.
+    metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+class Domain(Base):
+    """One vocabulary, such as `agents` or `learning`: a folder of `domains/` in the taxonomies repository."""
+
+    __tablename__ = "domains"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, init=False)
+    name: Mapped[str] = mapped_column(String(60), unique=True)
+    purpose: Mapped[str] = mapped_column(Text, default="")  # from scope.md, to say what the domain is for
+    files: Mapped[list["File"]] = relationship(
+        back_populates="domain", cascade="all, delete-orphan", order_by="File.path", default_factory=list
+    )
+
+
+class File(Base):
+    """One file the app can write back: a glossary, the facets, or a list (a CSV file). `sha256` is the content last
+    imported or exported, so an export can tell a file somebody has edited since from one it may replace."""
+
+    __tablename__ = "files"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, init=False)
+    path: Mapped[str] = mapped_column(String(200), unique=True)  # in the repository: domains/agents/glossary.md
+    slug: Mapped[str] = mapped_column(String(60))  # its name in an address: glossary, facets, picture-words
+    sha256: Mapped[str] = mapped_column(String(64))
+    changed: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True))  # when it was last imported or exported
+    columns: Mapped[list[str] | None] = mapped_column(
+        JSON, default=None
+    )  # a list's columns in order; None for Markdown
+    newline: Mapped[str] = mapped_column(
+        String(2), default="\n"
+    )  # a list's line ending: the picture catalogue uses CRLF
+    exported: Mapped[bool] = mapped_column(Boolean, default=True)  # part of what `taxonomy export` writes
+    domain_id: Mapped[int] = mapped_column(ForeignKey("domains.id", ondelete="CASCADE"), index=True, init=False)
+    domain: Mapped[Domain] = relationship(back_populates="files", default=None)
+    entries: Mapped[list["Entry"]] = relationship(
+        back_populates="file", cascade="all, delete-orphan", order_by="Entry.position", default_factory=list
+    )
+    prose: Mapped[list["Prose"]] = relationship(
+        cascade="all, delete-orphan", order_by="Prose.position", default_factory=list
+    )
+    # The rows of `data/meanings/`, loaded only when asked for: there are thousands, and few readers want them all.
+    meanings: Mapped[list["Meaning"]] = relationship(
+        cascade="all, delete-orphan", order_by="Meaning.position", default_factory=list
+    )
+    uses: Mapped[list["Use"]] = relationship(
+        cascade="all, delete-orphan", order_by="Use.position", default_factory=list
+    )
+
+
+class Entry(Base):
+    """One term, facet, picture or word. `key` is its identifier in the file, which never changes; `label` is the word
+    to use, which can. Entries and prose share one run of positions, which is the order they are written back in."""
+
+    __tablename__ = "entries"
+    __table_args__ = (UniqueConstraint("file_id", "key"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, init=False)
+    kind: Mapped[str] = mapped_column(String(20), index=True)  # term, facet, picture or word (vocabulary.KINDS)
+    key: Mapped[str] = mapped_column(String(120))
+    label: Mapped[str] = mapped_column(String(300))
+    folded: Mapped[str] = mapped_column(String(300), index=True)  # the label as searches compare it (grammar.fold)
+    position: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str | None] = mapped_column(String(40), default=None)
+    file_id: Mapped[int] = mapped_column(ForeignKey("files.id", ondelete="CASCADE"), index=True, init=False)
+    file: Mapped[File] = relationship(back_populates="entries", default=None)
+    fields: Mapped[list["Field"]] = relationship(
+        cascade="all, delete-orphan", order_by="Field.position", default_factory=list
+    )
+    names: Mapped[list["Name"]] = relationship(cascade="all, delete-orphan", order_by="Name.id", default_factory=list)
+    links: Mapped[list["Link"]] = relationship(cascade="all, delete-orphan", order_by="Link.id", default_factory=list)
+
+
+class Field(Base):
+    """One field of an entry, as the file has it: a Markdown bullet, or a non-empty cell of a list. `lead` is what
+    stands between a bullet's name and its value (": " but for a few), kept so the line is written back as it was."""
+
+    __tablename__ = "fields"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, init=False)
+    position: Mapped[int] = mapped_column(Integer)
+    name: Mapped[str] = mapped_column(String(120))
+    value: Mapped[str] = mapped_column(Text)
+    lead: Mapped[str] = mapped_column(Text, default=": ")
+    entry_id: Mapped[int] = mapped_column(ForeignKey("entries.id", ondelete="CASCADE"), index=True, init=False)
+
+
+class Prose(Base):
+    """Text of a Markdown file that belongs to no entry: the introduction, headings, decisions between entries."""
+
+    __tablename__ = "prose"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, init=False)
+    position: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+    file_id: Mapped[int] = mapped_column(ForeignKey("files.id", ondelete="CASCADE"), index=True, init=False)
+
+
+class Name(Base):
+    """Another word that finds an entry: an alias, a hidden label, a plural, or a picture's search keyword."""
+
+    __tablename__ = "names"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, init=False)
+    kind: Mapped[str] = mapped_column(String(20))  # alias, hidden, plural or keyword
+    text: Mapped[str] = mapped_column(Text)
+    folded: Mapped[str] = mapped_column(Text, index=True)
+    entry_id: Mapped[int] = mapped_column(ForeignKey("entries.id", ondelete="CASCADE"), index=True, init=False)
+
+
+class Link(Base):
+    """An entry pointing at another, by address rather than by row, so a link to a domain that is not imported yet (or
+    to a term that has gone) is kept and starts working when its target arrives. `kind` is the field it was read from:
+    the app gives no meaning to it, since which kinds of link there should be is part of the open question."""
+
+    __tablename__ = "links"
+    __table_args__ = (Index("ix_links_target", "domain", "slug", "key"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, init=False)
+    kind: Mapped[str] = mapped_column(String(60))
+    domain: Mapped[str] = mapped_column(String(60))
+    slug: Mapped[str] = mapped_column(String(60))
+    key: Mapped[str] = mapped_column(String(120))
+    entry_id: Mapped[int] = mapped_column(ForeignKey("entries.id", ondelete="CASCADE"), index=True, init=False)
+
+
+class Meaning(Base):
+    """One meaning from Open English WordNet: words that share it, a definition, and what it is a kind of. These are
+    outside records with ids of their own, not entries: nobody here writes them, and they must not turn up in a search
+    for the word to use. Columns are the file's (`data/meanings/meanings.csv`), kept as written; lists in a cell are
+    separated by "|"."""
+
+    __tablename__ = "meanings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, init=False)
+    position: Mapped[int] = mapped_column(Integer)
+    key: Mapped[str] = mapped_column(String(40), unique=True)  # oewn-02141851-n
+    part_of_speech: Mapped[str] = mapped_column(String(20))
+    words: Mapped[str] = mapped_column(Text)
+    definition: Mapped[str] = mapped_column(Text)
+    topic: Mapped[str] = mapped_column(String(40))
+    kind_of: Mapped[str] = mapped_column(Text)
+    wikidata: Mapped[str] = mapped_column(String(20))
+    file_id: Mapped[int] = mapped_column(ForeignKey("files.id", ondelete="CASCADE"), index=True, init=False)
+
+
+class Use(Base):
+    """That a word, picture or place has a meaning (`data/meanings/links.csv`). `source` says which of the three `key`
+    is an id of: a word is its own id, a picture's is its id in the catalogue, a place's its Wikidata item. `meaning` is
+    blank, and `relation` is "none", where a reader looked and WordNet has nothing that fits."""
+
+    __tablename__ = "uses"
+    __table_args__ = (Index("ix_uses_source", "source", "key"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, init=False)
+    position: Mapped[int] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String(20))  # word, picture or place: the file's `list`
+    key: Mapped[str] = mapped_column(String(120))
+    label: Mapped[str] = mapped_column(String(300))
+    relation: Mapped[str] = mapped_column(String(20))
+    meaning: Mapped[str] = mapped_column(String(40), index=True)
+    use: Mapped[str] = mapped_column(String(20))  # main, also or blank
+    settled_by: Mapped[str] = mapped_column(String(40))
+    file_id: Mapped[int] = mapped_column(ForeignKey("files.id", ondelete="CASCADE"), index=True, init=False)

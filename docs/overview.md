@@ -1,30 +1,40 @@
-# Design brief
+# Design
 
-## 1. Goal
+## Goal
 
-Provide a clean, minimal starting point for full-stack local-first Python + React applications with the exact build, test, coverage-gate and multi-OS CI setup proven in `strata-360` and `strata-stills`.
+One place that holds every vocabulary (terms, facets, words, pictures), so they can be searched and linked together and grow past what suits hand-edited files, while the [taxonomies](https://github.com/jburnhams/taxonomies) repository goes on holding and publishing a chosen part in the format it has now.
 
-## 2. Architecture
+Why the files stay: agents working in the cloud, the validators of other repositories and the public site read them from GitHub, and cannot reach a private app.
 
-- **Python CLI and HTTP server (`src/app/`)**:
-  Everything shared (settings files, the web server's common routes and error answers, the CLI's common commands, the database plumbing, the test fixtures and the gate) is [strata-python](https://github.com/jburnhams/strata-python); this package is the app's own declarations and logic.
-  - `cli.py`: command-line interface (`doctor`, `hello`, `messages`, `set`, `serve`, `openapi`), invoked as `uv run app` (the `app` console script from `pyproject.toml`; `./app` and `app.cmd` wrap it).
-  - `server/app.py`: FastAPI application: strata-python's health, settings, system and docs routes and error answers, the app's typed `/api/*` routes, and the built React single-page app at every other path (falling back to `server/landing.html` when `web/` has not been built yet).
-  - `settings.py`: the app's settings declared on strata-python's `Settings` (`~/.app/settings.json`, `APP_HOME` override, a choice typed as an enum in the API).
-  - `models.py`, `migrations/`, `strata-db.toml`, `db.py`: the records (one SQLAlchemy table), their Alembic revisions and where the database is (a configured URL, else SQLite in the app home).
-  - `greet.py`: the "Hello, world!" business logic: formatting, and sending, listing, paging (a cursor, ids never reused) and removing kept greetings, answered as `ApiModel`s.
-  - `system.py`: the app's own numbers on the shared System page (greetings kept, size of its home).
-- **React frontend (`web/`)**, built on [strata-react](https://github.com/jburnhams/strata-react) (components, UX patterns, the token contract and the testing and screenshot tooling):
-  - React 19, TypeScript, Vite 8, Tailwind CSS v4 with Strata's token contract (Tailwind's stock colours, sizes and radii do not compile), a palette generated from the subject (`web/src/styles/`), bundled faces.
-  - React Router with real paths (`web/src/routes.tsx`, one tree shared by the app, the tests and the stories); URL state for sort and tabs. The server answers every page path with the app and a relative `<base>`, so one build works at `/` or behind a reverse proxy at `/<subpath>/` (`web.add_web` on the server, strata-react's `appBase()` and `createTypedApi` in the browser).
-  - Types from the server: `./app openapi` writes `web/openapi.json`, strata-react's `strata-api-types` writes `web/src/api.generated.ts`, and `createTypedApi<paths>()` checks every path, parameter, body and answer against it.
-  - Server data through TanStack Query (`useLoad`, `useInfiniteLoad` with `apiPage`), shown through `DataView`/`InfiniteList` so loading, empty and error states cannot be left out; writes through `useAsyncAction` with `validate` for field messages.
-  - Vite+ (`vp`) runs the web toolchain: Oxfmt formats and Oxlint (with type information) lints the web code, Vite 8 builds it and Vitest tests it. Its `vite`, `vitest` and `vite-plus` pins are npm `overrides` written by `vp migrate`.
-  - MSW handlers for every endpoint (`web/src/mocks/`) serve the jsdom tests, Storybook and the visual suite.
-  - `npm run build` outputs directly to `src/app/server/static/`.
+## The model
 
-## 3. Principles
+`Domain` → `File` → `Entry` → `Field` (`src/taxonomy/models.py`).
 
-- **Hermetic tests by default**: every test run gets an isolated home and data directory outside `tmp_path`, stripped environment overrides, and a socket guard that blocks outbound network calls.
-- **Two-tier test suites**: fast unit tests (`tests/unit/`, `web/tests/unit/`) and end-to-end integration tests (`tests/integration/`, `web/tests/integration/`), with clear file ownership so parallel agent branches never conflict.
-- **Ratcheting coverage floors**: Python unit coverage (`fail_under` in `pyproject.toml`) and web combined coverage (`web/coverage-floor.json`) only ratchet up.
+- **One table for all four kinds of entry** (term, facet, picture, word), so one search and one link table cover them. A new list or a new column in one needs no migration.
+- **Fields are kept as written.** `names` (other words that find an entry) and `links` are read out of the fields on import, for querying only.
+- **A link holds an address** (domain, file, key), not a row, so it survives its target not being there yet. Its kind is the name of the field it came from.
+- **An import keeps the row of every entry that is still there**, so anything that later points at an entry survives it.
+- **A key is unique in its file, not everywhere**: 29 term identifiers are used in more than one domain, sometimes for different ideas. The entry page lists the same word elsewhere and does not claim it is the same thing.
+
+## Import and export
+
+`grammar.py` splits a Markdown file into entries and the prose between them, and a list into rows, and refuses a file it could not write back byte for byte. `checkout.py` moves them to and from the database. An import is all or nothing.
+
+Each file has an `exported` mark. An export writes the marked files whose content differs, and compares each file on disk with the hash of what was last imported or exported: if somebody has edited it since, nothing is written until it is imported (or `--force`).
+
+Read: `glossary.md`, `facets.md`, `concepts.csv` and `wordlists/*.csv` of each domain. Not read: scope (but for its purpose), changelog, requests, rounds and samples. They record how a vocabulary was agreed and stay in the repository.
+
+## Outside sources and the second reader
+
+A term is checked against published definitions before it is defined here (taxonomies `design/reuse.md`). `outside.py` holds ten of them as pinned files in the app's home, not in the database, because they are other people's words and the trial that would give them tables is not judged yet.
+
+That trial needs a second reader for each term who has not seen the first one's answers. `taxonomy check-terms` queues a strata-agent run per term; the run looks things up through this app's MCP tools and answers with matches and a category. The outcome (adopt, narrow, invent) is worked out from the matches by one rule for both readers, and an answer that names an id that does not exist, or used no tools, is not counted.
+
+## Where vocabularies are written
+
+Today in the repository's files. They will be written here, with the files as a published copy, one domain at a time: [moving-the-master.md](moving-the-master.md).
+
+## Left open on purpose
+
+- **What an entry is.** Decided on 2026-12-24: outside sources supply definitions and identifiers first, and links use published relations, tried on 44 agents terms before anything else ([master-plan.md](master-plan.md)). Still open: whether a word, its meanings and the things in the world are separate records, and whether a domain is more than a tag. The tables above are meant to be added to, not replaced, by the answer.
+- **The look.** The palette is the template's.

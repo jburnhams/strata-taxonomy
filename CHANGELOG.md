@@ -2,119 +2,56 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
-## 2026-12-23
+## 2026-12-24
 
-**macOS CI runs in its own workflow, so nothing waits for it**
-Asked: still see real macOS failures, without waiting for runners that are slow to start.
+**Word lists and pictures other apps can read, joined by meaning (branch `claude/project-thread-iesqfr`)**
+Jonathan: "prioritise getting the word lists in so etch and new app threedee can switch. plus flashtap". Word lists and pictures now move before the glossaries.
 
-- **new** `.github/workflows/macos.yml`: the macOS jobs, moved as they were.
-- The other workflows no longer have macOS in their matrices; docs that describe CI say so.
+- **new** `src/taxonomy/wordlists.py`, `server/app.py`: `GET /api/v1/lists`, `/lists/{name}` (a whole list with every item's meaning, and a version that changes when either does), `/find?name=` (the pictures, meanings and lists for one everyday word) and `/meanings/{id}`.
+- `src/taxonomy/models.py`, **new** migration: `meanings` and `uses`, tables of their own for taxonomies' `data/meanings/`. They are WordNet's records, so they stay out of the search for which term to use.
+- `src/taxonomy/checkout.py`, `cli.py`: `import` and `export` cover `data/meanings/`; **new** commands `import-words` (learning-research's 5,000 ranked words, never exported, since that repository is private) and `find`.
+- **new** `tests/unit/test_wordlists.py`; `tests/utils/sample_checkout.py`, `test_checkout.py`: the sample word list names a picture. `web/openapi.json`, `web/src/api.generated.ts`: regenerated.
+- A word no reader has settled means what its picture shows ("bench" is the seat, not the judges). Of the 112 things strata-threedee's first models show, 111 are found.
+- `docs/moving-the-master.md`: the new order, and what Etch, threedee and Flashtap each read (**corrects** the row that said Etch keeps its own country names: it has a copy of taxonomies' places). `README.md`, `AGENTS.md`, `docs/deploying.md`: the commands.
 
-## 2026-12-20
+**The plan for making this app the master copy (branch `claude/project-thread-iesqfr`)**
+Jonathan: "end up with the master in new app and everything reading from there".
 
-**Every dependency current: strata-python 1.0, strata-react 2.7, the System screen on `SystemPanel` (branch `claude/project-thread-8dbn9d`)**
-Jonathan asked for the latest of every dependency and for the template to adopt what strata-python and strata-react have added since 2026-11-26. strata-python went 0.2.7 to 1.0.13 and strata-react 1.3.3 to 2.7.3; none of the breaking lines in strata-python's changelog (effects, stories, scores) touch the template, and strata-react's `UPGRADING.md` lists nothing the template used, so the move was the version bump and a refreshed lockfile.
+- **new** `docs/moving-the-master.md`: who reads the files today, the end state, and seven steps, switching one domain at a time.
+- `docs/master-plan.md`, `docs/overview.md`, `docs/implementation-plan.md`, `AGENTS.md`: they said the files stay the master, or that editing here waits for the ontology. Both are corrected.
 
-- `pyproject.toml`, `uv.lock`, `AGENTS.md`: `strata-python[db]>=1.0.13,<2` (the cap is the next major now that it is 1.x); the lock also moves fastapi, starlette, uvicorn, sqlalchemy, httpx, ruff, ty 1.4, coverage, hypothesis and diff-cover.
-- `web/package.json`, `web/package-lock.json`: `strata-react ^2.7.3`, `typescript7` ~7.1, the lock regenerated so every caret range sits on its newest release. Held back on purpose: `vite-plus` 1.8.0 / `vitest` 5.1.1 (the pins strata-react itself uses; 1.9 and later need vitest 5.1.2 and `npm install` failed on that pair here, so try it on Node 26), `msw-storybook-addon` pinned at 3.0.3 (3.0.4 declares a peer of msw ^2 while the template is on msw 3), `playwright` 1.65.1 (the Chromium the baselines are written with), Storybook at 10 (strata-react is on 10; 11 is out).
-- `web/src/screens/SystemScreen.tsx`: **changed** to strata-react's `SystemPanel` (server, folders with their disk, `facts` for the greetings count) read through `usePoll` with a `PauseButton`, instead of the hand-written Data disk and Running sections; the finding, the `CompositionBar` and the link cards stay. The stale notice now comes from the panel, and "Not answering" lives only in the finding.
-- `web/strata-visual.config.ts`: the clock is frozen (`time`), because `SystemPanel` prints the uptime from the current time and the System shots then differed on every run (found when the baselines workflow's own check failed).
-- `web/tests/integration/SystemScreen.test.tsx`: the meter is named by the panel (`home folder disk space used`); the Answering and unread-disk assertions follow the new screen.
-- `web/tests/integration/SystemScreen.test.tsx`, `pyproject.toml`: a test with fake timers that the poll reads each minute, stops while paused and reads at once on resume, and the strata-python comment now says a major release is what may break (an automated review's two findings).
-- Checked: `scripts/check` (24 unit tests, 100%), `pytest tests/integration` (9), `app openapi --check`, web `lint`, `typecheck`, `api-types:check`, `test:coverage:gate` (41 tests, 100%), `test:integration`, `build`, `build-storybook`. Not done: `test:visual --update`. This sandbox has Chromium 158, the baselines are 159, and 54 shots differ by under 0.2% of pixels (glyph edges, checkboxes) plus the System screen's new layout; run the manual `update-visual-baselines.yml` workflow on this branch so they are written on the CI runner.
+**Agents can ask over MCP, and strata-agent can be the second reader of the match tables (branch `claude/project-thread-iesqfr`)**
+Jonathan suggested exposing MCP tools here and running strata-agent jobs against them to check terms, on shared code from strata-python, adding a strata-agent client there if it had none (it had none).
 
-## 2026-11-26
+- **new** `src/taxonomy/outside.py`: ten published sources (MCP, MCP Apps, ACP, A2A, OpenTelemetry's AI conventions and overview, Agent Skills, Inspect, PROV, AIO), each pinned to a version and a SHA-256, downloaded to the app's home and searched there; Wikidata is asked over its query service and remembered for a week. No tables: the ontology trial is not judged yet.
+- **new** `src/taxonomy/server/mcp_tools.py`, `server/app.py`: `search_terms`, `read_term`, `search_outside` and `read_outside` at `/mcp`, read-only; `/mcp/blind` leaves out what the first reader decided.
+- **new** `src/taxonomy/reading.py`: a strata-agent run per term in a match table, the answers checked (every id must exist) and compared with the first reader's.
+- `src/taxonomy/cli.py`: `outside fetch`, `outside find`, `check-terms`.
+- `pyproject.toml`, `uv.lock`: PyYAML (OpenTelemetry publishes YAML); strata-python 1.0.35, the first release with `clients.agent`.
+- **new** `tests/unit/test_outside.py`, `test_mcp_tools.py`, `test_reading.py`, `tests/utils/outside_samples.py`; `test_cli.py`, `tests/integration/test_server_api.py`. `web/openapi.json`, `web/src/api.generated.ts`: regenerated.
+- `README.md`, `AGENTS.md`, `docs/overview.md`, `docs/implementation-plan.md`, `docs/deploying.md`: how to use it and what it needs.
 
-**Web toolchain on Vite+ (branch `claude/project-thread-wu2cpj`)**
-Jonathan asked whether the template used the full VoidZero stack and then to adopt Vite+ to standardise; strata-react did the same in jburnhams/strata-react#394. The template already had Vite 8, Vitest 5 and Oxlint; Biome did the formatting and the general linting. Dependencies: `vite-plus` added; `@biomejs/biome`, `oxlint` and `oxlint-tsgolint` removed (Vite+ brings Oxlint and its type-aware backend, and Oxfmt does the formatting).
+**The master plan's three decisions are adopted, and Wikidata becomes the identifier for everyday words (branch `claude/project-thread-iesqfr`)**
+Jonathan agreed to all three and asked why everyday words should not come from Wikidata, "as then has ontology behind it". A test on 108 words changed the plan. No code changes.
 
-- `web/package.json`: scripts call `vp` (`vp dev`, `vp build`, `vp test`), `lint` is `vp check --deny-warnings`, `format` is `vp fmt`. `vite` and `vitest` are `overrides` pointing at Vite+'s builds, and `vite-plus` is overridden to itself, because Storybook's optional peer `vite-plus ^0.1.15 || ^0.2.0` otherwise pulls in 0.2.9 and `vp migrate` then downgrades Vite and Vitest.
-- `web/vite.config.ts`: new `fmt` block (single quotes, no semicolons, width 140, the style the code already had) and `lint` block (the type-aware rules from the old `.oxlintrc.json`, plus Oxlint's default correctness rules, which Biome used to cover in part). `web/biome.json` and `web/.oxlintrc.json` deleted. Not carried over: Biome's own lint rules (accessibility and style rules among them); Strata's components carry the accessibility behaviour.
-- `web/tests/**`, `web/vitest*.config.ts`: imports of `vitest` rewritten to `vite-plus/test`; Oxfmt reformatted a few test files that Biome had formatted slightly differently. `web/.gitignore` **new** (`.vitest/`).
-- `.github/workflows/unit.yml`, `README.md`, `AGENTS.md`, `docs/overview.md`: wording for the new lint and format commands.
-- Checked: `npm run lint`, `typecheck`, `test:coverage:gate` (100% on every measure), `build`, and `test:visual` (78 of 78 shots match). `scripts/check` (lockfile, ruff, pyright, ty, 24 unit tests at 100% coverage): all passed.
+- `docs/master-plan.md`: status, decisions and progress; Wikidata for identity with WordNet for meanings and "kind of" (**corrects** the earlier choice of WordNet first); the count of technical terms with an outside match goes from 23 to 34 of 44; skill and permission mode moved to the category they were given.
+- `AGENTS.md`, `README.md`, `docs/overview.md`, `docs/implementation-plan.md`: the direction is decided; tables for it here wait for the trial in taxonomies.
 
-## 2026-11-23
+**A master plan, as a proposal (branch `claude/project-thread-iesqfr`)**
+Jonathan shared his master plan for the glossaries and an educational world model, and asked for Claude's own version of it here. No code changes; the ontology stays undecided until he adopts something.
 
-**strata-python 0.2.7: the system and page types come from the schema (branch `claude/project-thread-61o806`)**
-Jonathan asked for the template to take the strata-python release that fixed the two issues found in the move above (strata-python#45, #46), so the web app no longer writes those types by hand.
+- **new** `docs/master-plan.md`: adopt outside definitions first, narrow second, invent last, for technical terms and everyday words alike; what a first test of outside sources on our own terms found, the steps and what would stop them. Rewritten the same day: the first version leaned to the children's side, proposed records of our own and ruled out a reasoner, which Jonathan's correction and the tests overturned.
+- `docs/implementation-plan.md`, `README.md`, `AGENTS.md`: point to it.
 
-- `pyproject.toml`, `uv.lock`: `strata-python[db]>=0.2.7,<0.3`.
-- `src/app/server/app.py`: the `extra` callable returns `AppNumbers` and is annotated so, so `/api/system` is `PythonAppTemplateSystemInfo` in the schema with `greetings` and `home_bytes`.
-- `web/openapi.json`, `web/src/api.generated.ts`: regenerated; `Page.next`, `Page.total`, `Folder.free_bytes`/`total_bytes` and `SystemInfo.commit` are required (sent, possibly null).
-- `web/src/api.ts`: `SystemStatus` is `Schema<'PythonAppTemplateSystemInfo'>`, no hand-written fields.
-- `web/src/screens/LogScreen.tsx`: the `page.next ?? null` fill-in is gone.
-- `web/src/mocks/handlers.ts`, `web/tests/unit/logic.test.ts`: mock pages send `total: null` as the server does; a folder fixture names its unread disk fields.
+**The basics: import, search and export the taxonomies vocabularies (branch `claude/project-thread-iesqfr`)**
+Jonathan asked for a database app for the taxonomies, made from python-app-template, with a command to export a limited subset that lives in the repository and is published as now. He is still looking into the ontology question, so the model takes no position on it.
 
-**Latest strata-python and strata-react, every dependency current, the template as the example app (branch `claude/project-thread-61o806`)**
-Jonathan asked for the template to use the latest strata-python and strata-react, for every other dependency to be at its latest, and for it to adopt the working practices that make it a good starting point for new apps. That meant taking strata-python from PyPI rather than a git source, keeping the sample's greetings in a database through `strata_python.db`, typing the API end to end, and moving the web tooling onto leaflet-node's stack (Biome + oxlint). Correction: the earlier rule that the template ships no database is superseded; greetings now live in SQLite (or Postgres) and `data_dir` is gone.
-
-- `pyproject.toml`, `uv.lock`: `strata-python[db]>=0.2.6,<0.3` from PyPI, dev group `strata-python[dev]` plus hypothesis and diff-cover; lock upgraded; `[tool.strata-db]`; pytest `--import-mode=importlib` so both suites run together.
-- `.github/dependabot.yml`: grouped uv, npm and Actions updates. `.github/workflows/upgrade-strata-python.yml`: removed (Dependabot does it).
-- `src/app/strata-db.toml`, `src/app/models.py`, `src/app/db.py`, `src/app/migrations/`: **new**; the greetings table, its first revision, and where the records are (`STRATA_DB_URL`/`APP_DATABASE_URL`, else `~/.app/app.db`).
-- `src/app/settings.py`: `greeting` and `style` (`choices`); `data_dir` removed.
-- `src/app/greet.py`: `ApiModel` contracts (`Greeting`, `Sent`, `Cleared`), database reads and writes, a cursor-paged `Page[Sent]`; times read back from Postgres answered in UTC.
-- `src/app/system.py`: the app's own numbers on the shared `/api/system`.
-- `src/app/server/app.py`: `base_app(commit=)`, `add_error_handlers`, `add_database`, `add_system`; typed routes. `src/app/server/landing.html`: no data folder.
-- `src/app/cli.py`: `hello --save` and `messages` through `db.session()`; `openapi [--check]`.
-- `web/openapi.json`, `web/src/api.generated.ts`: **new**, generated (`uv run app openapi`, `npm run api-types`).
-- `web/package.json`, `web/package-lock.json`: strata-react 1.3.3 and every dependency at its latest (React Router 8, MSW 3, Vitest 5, Storybook 10.6, Playwright 1.65.1); the TypeScript 6/7 split; `lint`, `format`, `api-types`, `api-types:check`. `web/biome.json`, `web/.oxlintrc.json`: **new**.
-- `web/src/api.ts`, `web/src/main.tsx`, `web/src/screens/*`, `web/src/mocks/*`: `createTypedApi`, `appBase()`, `ButtonLink`, `useAsyncAction` field errors, `ChoiceGroup`, the system page from `/api/system`; mocks answer the new shapes (new `systemUnread` state).
-- `web/stories/`, `web/tests/`, `web/strata-visual.config.ts`: React Aria roles, `expectOneFilledButton`, new disk-unread story; the selected state presses Space on the row checkboxes.
-- `web/tests/visual/baselines/`: all 78 rewritten (React Aria controls, lucide 1.78, Chromium 159, the new system and settings screens).
-- `tests/`: the plugin's `db_session`/`db_env`/`live_app` and `strata_python.testing` (`run_cli`, `run_module`, `assert_openapi_current`, the standard database tests) replace the app's own helpers; `tests/utils/fakes.py` removed.
-- `.github/workflows/unit.yml`: `strata-db check`, `strata-public-check` on the tree and wheel, unit tests on Postgres, web lint and generated-types check. `update-visual-baselines.yml`: checkout v7.
-- `README.md`, `AGENTS.md`, `docs/*`, `deploy/app.service`, `tests/**/README.md`, `web/tests/README.md`: describe the database, the typed API and the new commands; `APP_DATA` and `withBase()` references removed.
-
-## 2026-11-09
-
-**Regenerate visual baselines on the CI runner (branch `claude/project-thread-iw7199`)**
-Jonathan wants every dependency kept current, including Dependabot's playwright and lucide-react bumps. Those change the Chromium or the icons behind every screenshot, and a laptop cannot reproduce the CI Chromium, so the baselines are now written by a manual workflow.
-
-- `.github/workflows/update-visual-baselines.yml`: **new**; manual run on a chosen branch: `test:visual:update`, then `test:visual` to prove stability, then commits `web/tests/visual/baselines` to that branch.
-- `AGENTS.md`: CI section mentions it.
-
-**Move onto the strata-python library (branch `claude/project-thread-iw7199`)**
-Jonathan asked for the shared server code to live in a `strata-python` project (like strata-react) so the template stops duplicating it, and for apps to track its latest. This replaces the template's own copies; behaviour is unchanged except where noted.
-
-- `pyproject.toml`, `uv.lock`: depend on `strata-python` as a git source tracking `main` (the lock pins the commit); pytest options `strata_env_prefix`/`strata_tuning_vars` configure the library's plugin.
-- `src/app/oslib.py`, `scripts/check.py`, `tests/utils/http_server.py`, `tests/unit/test_oslib.py`, `tests/unit/test_http_server.py`: **removed**, now `strata_python.oslib`, `strata-check` and the plugin's `http_server` fixture (the library tests them, with real processes and sockets).
-- `src/app/settings.py`: declares the two settings with `strata_python.settings.Settings`; same files and `APP_*` variables. Corrections: a bad `data_dir` or blank greeting now raises ValueError from `save` (the API answers 400, as it did for a relative path), `~` in `data_dir` is expanded when saved, and a bad stored or environment value falls back to the default instead of crashing.
-- `src/app/server/app.py`, `src/app/cli.py`: health, settings and page routes, `serve`, `doctor` and `set` come from the library; the app keeps its own routes and `hello`/`messages`.
-- `tests/conftest.py`: hermetic environment, no-network guard and `http_server` fixture removed (plugin). The `fake_*` fixtures stay as last resorts.
-- `scripts/check`, `.github/workflows/unit.yml`: run `strata-check`. `.github/workflows/upgrade-strata-python.yml` **new**: weekly lock upgrade that runs the gate and opens a PR.
-- `AGENTS.md`, `README.md`: describe the library, the tracking-main rule and the upgrade workflow.
-
-**Testing policy: real code over mocks (branch `claude/project-thread-iw7199`)**
-Asked to steer tests away from mocks towards real HTTP, embedded databases and installed tools, and to make skipping deliberate.
-
-- `AGENTS.md`: **new** Testing policy section (real by default; mocks only for true externals in quick many-case unit tests; install ffmpeg and the like instead of mocking; no silent skips, a skip is a marker with a reason and a switch; machine-heavy tests are marked and run where the machine is).
-- `tests/utils/http_server.py`, `tests/unit/test_http_server.py`: **new**. A real loopback HTTP server scripted per test (`http_server` fixture in `tests/conftest.py`); a request no route answers fails the test at teardown.
-- `tests/utils/fakes.py`: docstring marks the doubles as a last resort. `tests/README.md`: layout notes point to the policy.
-- `pyproject.toml`: ruff `TID` rules selected, `pytest.importorskip` banned with the reason.
-
-**AGENTS.md reorganised as the basis for apps made from the template (branch `claude/project-thread-iw7199`)**
-Asked to make the agent instructions suitable as the starting point for future apps, and to point database work at the shared database project.
-
-- `AGENTS.md`: regrouped into rules for every change (run `scripts/check`, changelog and docs in the same commit, comment the why, no secrets or machine-specific details, strict types, tests, report what was run), layout, Python tooling, tests, web, CI and a closing checklist. Says which parts to keep unchanged in a derived app. Content of the earlier bullets is kept.
-- `AGENTS.md`: **new** Database section. Apps use [jburnhams/database](https://github.com/jburnhams/database) (one shared database, one schema per app, models and migrations in the app repo, `dbtool check` in CI, never one database per app) and link its adoption guide rather than repeating it.
-
-**Generic deployment notes and a systemd unit example (branch `claude/project-thread-iw7199`)**
-A Docker image was dropped from the plan because apps are not deployed that way. These files are deliberately free of machine-specific details.
-
-- `deploy/app.service`: **new**. Example systemd user unit running `uv run --locked --no-dev app serve`.
-- `docs/deploying.md`: **new**. Build, install, run, reverse-proxy and how to keep a service file in step with the repo.
-- `AGENTS.md`: points to them; the stale `setup_env` mention is gone (corrects the earlier line left behind by the uv change).
-
-**Move the Python side to uv, typed strict, one gate (branch `claude/project-thread-iw7199`)**
-Asked for an evaluation of this template against current best practice; the tooling gaps it found are closed here. Behaviour of the app is unchanged.
-
-- `pyproject.toml`: now a real project (`[project]`, hatchling build, `app` console script, `[dependency-groups] dev`), with `--strict-markers --strict-config` for pytest, ruff rules `E,F,I,B,UP,SIM,RUF,C4,PT,S` at line length 120, and pyright strict.
-- `uv.lock`, `.python-version`: **new**. Builds are reproducible; CI installs with `uv sync --locked`.
-- `requirements.txt`, `requirements-test.txt`, `scripts/setup_env.sh`, `scripts/setup_env.ps1`: **removed**; `uv sync` replaces them. `app` and `app.cmd` stay as thin wrappers over `uv run app`.
-- `scripts/check`, `scripts/check.py`: **new**. The one gate (lockfile, ruff lint and format, pyright, ty, unit tests with coverage) for git hooks, agents and CI.
-- `src/app/`: fully annotated; `__version__` now reads the package metadata. `oslib.py` relaxes pyright for that one file because its Windows branches use APIs the Linux stubs lack. Formatting is `ruff format` (separate commit, no behaviour change).
-- `tests/`: new `test_version.py` and a partial-settings test (coverage is 100% again); a few asserts split for ruff's PT018.
-- `.github/workflows/unit.yml`, `integration.yml`: uv with cache; lint, format and types run once on Linux 3.13; weekly `uv audit`. `.github/dependabot.yml`: **new** (uv, npm, actions).
-- README, AGENTS.md, test READMEs, docs: commands updated to uv and `scripts/check`.
-- Not done yet: Dockerfile and systemd unit, copier conversion, release workflow (next phases).
+- **new** `src/taxonomy/models.py`, `migrations/`: domains, files, entries, fields, prose, names, links; replaces the template's greetings.
+- **new** `src/taxonomy/grammar.py`: reads and writes the repository's Markdown records and CSV lists, refusing what it could not write back exactly.
+- **new** `src/taxonomy/checkout.py`: import and export of a checkout, with a mark for what is exported and a refusal to overwrite files edited since.
+- **new** `src/taxonomy/vocabulary.py`: domains, ranked and paged search, an entry with its links both ways.
+- `src/taxonomy/{cli,settings,system}.py`, `server/app.py`, `server/landing.html`: the commands, one setting (`checkout`), the read-only API.
+- `web/`: **new** Domains, Search and Entry screens, their mocks, stories, tests and screenshots; the template's Greetings and Log screens are gone. The palette is still the template's.
+- `pyproject.toml`, `web/.npmrc`, `.github/dependabot.yml`: third-party releases are held for 48 hours.
+- `.github/workflows/integration.yml`: **new** job that imports the real taxonomies repository and checks an export would change nothing.
+- `README.md`, `AGENTS.md`, `docs/`: rewritten for this app; the template's progress log is gone.

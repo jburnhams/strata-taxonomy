@@ -6,10 +6,12 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
+from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi import FastAPI
+from strata_python.mcp import McpHttpClient
 from strata_python.testing import CliResult
 
 Cli = Callable[..., CliResult]  # the `cli` fixture (tests/integration/conftest.py)
@@ -17,7 +19,7 @@ Cli = Callable[..., CliResult]  # the `cli` fixture (tests/integration/conftest.
 
 @pytest.fixture
 def server(live_app: Callable[[FastAPI], AbstractContextManager[str]]) -> Iterator[str]:
-    from app.server.app import create_app
+    from taxonomy.server.app import create_app
 
     with live_app(create_app()) as base:
         yield base
@@ -33,33 +35,30 @@ def call(base: str, method: str, path: str, body: object = None) -> tuple[int, A
         return e.code, json.loads(e.read())
 
 
-def test_greetings_sent_over_http_are_kept_and_seen_by_the_cli(server: str, cli: Cli):
+def test_what_the_cli_imports_the_server_answers(server: str, cli: Cli, repo: Path):
     status, health = call(server, "GET", "/api/health")
     assert (status, health["ok"], health["version"]) == (200, True, "0.1.0")
-    for n in ("Ann", "Ben", "Cat"):
-        assert call(server, "POST", "/api/messages", {"name": n})[0] == 200
-    assert call(server, "DELETE", "/api/messages/2")[0] == 200
-    out = cli("messages").stdout
-    assert ("Hello, Ann!" in out, "Hello, Ben!" in out, "Hello, Cat!" in out) == (True, False, True)
-    assert call(server, "POST", "/api/messages", {"name": "Dee"})[1]["id"] == 4
-    status, page = call(server, "GET", "/api/messages/page?limit=2")
-    assert (status, [m["name"] for m in page["items"]], page["next"]) == (200, ["Dee", "Cat"], "3")
-    assert call(server, "GET", "/api/system")[1]["greetings"] == 3
+    assert call(server, "GET", "/api/domains") == (200, [])
+    cli("import", str(repo))
+    assert [d["name"] for d in call(server, "GET", "/api/domains")[1]] == ["agents", "pictures", "voice"]
+    assert call(server, "GET", "/api/entries?q=nudge")[1]["items"][0]["label"] == "steer"
+    assert call(server, "GET", "/api/system")[1]["entries"] == 11
 
 
 def test_errors_answer_with_the_sentence(server: str):
-    status, body = call(server, "POST", "/api/messages", {"name": "x" * 121})
-    assert (status, body) == (400, {"detail": "Use at most 120 characters for the name; this is 121.", "payload": None})
-    assert call(server, "DELETE", "/api/messages/99")[0] == 404
-    assert call(server, "PUT", "/api/settings", {"style": "loud"})[0] == 400
-
-
-def test_settings_changes_affect_later_greetings(server: str):
-    assert call(server, "PUT", "/api/settings", {"greeting": "Bonjour", "style": "calm"})[0] == 200
-    assert call(server, "GET", "/api/hello?name=Monde")[1]["message"] == "Bonjour, Monde."
+    detail = "There is no steer in agents/glossary."
+    assert call(server, "GET", "/api/entries/agents/glossary/steer") == (404, {"detail": detail, "payload": None})
+    assert call(server, "PUT", "/api/settings", {"checkout": "code"})[0] == 400
 
 
 def test_a_reload_on_any_screen_gets_the_app(server: str):
     with urllib.request.urlopen(server + "/settings?tab=appearance", timeout=10) as r:  # noqa: S310 - loopback
         assert r.status == 200
         assert '<base href="./">' in r.read().decode()
+
+
+def test_an_agent_asks_the_same_server_over_mcp(server: str, cli: Cli, repo: Path):
+    cli("import", str(repo))
+    for path in ("/mcp", "/mcp/blind"):
+        answer = McpHttpClient(server + path).call_tool("search_terms", {"words": "nudge"})
+        assert answer["content"][0]["text"].startswith("- steer [agents/glossary/steer]")

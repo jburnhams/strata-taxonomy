@@ -3,6 +3,57 @@
 // regenerate with `strata-api-types <schema> -o <this file>`; CI runs it with --check.
 
 export interface paths {
+    "/api/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Domains */
+        get: operations["get_domains_api_domains_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Entries */
+        get: operations["get_entries_api_entries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/entries/{domain}/{file}/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Entry */
+        get: operations["get_entry_api_entries__domain___file___key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -15,76 +66,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hello": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Hello */
-        get: operations["get_hello_api_hello_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/messages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Messages */
-        get: operations["get_messages_api_messages_get"];
-        put?: never;
-        /** Post Message */
-        post: operations["post_message_api_messages_post"];
-        /** Delete Messages */
-        delete: operations["delete_messages_api_messages_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/messages/page": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Messages Page */
-        get: operations["get_messages_page_api_messages_page_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/messages/{message_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Delete Message */
-        delete: operations["delete_message_api_messages__message_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -125,24 +106,209 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Find */
+        get: operations["get_find_api_v1_find_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Lists */
+        get: operations["get_lists_api_v1_lists_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lists/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get List */
+        get: operations["get_list_api_v1_lists__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meanings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Meaning */
+        get: operations["get_meaning_api_v1_meanings__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Mcp */
+        post: operations["post_mcp_mcp_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp/blind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Mcp */
+        post: operations["post_mcp_mcp_blind_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AppSettings */
-        AppSettings: {
-            /** Greeting */
-            greeting: string;
+        /** DomainSummary */
+        DomainSummary: {
+            /** Approved */
+            approved: number;
+            /** Candidates */
+            candidates: number;
+            /** Facets */
+            facets: number;
+            /** Files */
+            files: components["schemas"]["FileSummary"][];
+            /** Name */
+            name: string;
+            /** Pictures */
+            pictures: number;
+            /** Purpose */
+            purpose: string;
+            /** Terms */
+            terms: number;
+            /** Words */
+            words: number;
+        };
+        /** EntryDetail */
+        EntryDetail: {
+            /** Description */
+            description: string | null;
+            /** Domain */
+            domain: string;
+            /** Fields */
+            fields: components["schemas"]["FieldValue"][];
+            /** File */
+            file: string;
+            /** Key */
+            key: string;
             /**
-             * Style
+             * Kind
              * @enum {string}
              */
-            style: "excited" | "calm";
+            kind: "term" | "facet" | "picture" | "word";
+            /** Label */
+            label: string;
+            /** Linked From */
+            linked_from: components["schemas"]["LinkTo"][];
+            /** Links */
+            links: components["schemas"]["LinkTo"][];
+            /** Names */
+            names: components["schemas"]["OtherName"][];
+            /** Same Word */
+            same_word: components["schemas"]["EntrySummary"][];
+            /** Status */
+            status: string | null;
         };
-        /** Cleared */
-        Cleared: {
-            /** Cleared */
-            cleared: number;
+        /**
+         * EntrySummary
+         * @description An entry in a list. Its address is domain, file and key; `description` is its definition, or what stands in for
+         *     one.
+         */
+        EntrySummary: {
+            /** Description */
+            description: string | null;
+            /** Domain */
+            domain: string;
+            /** File */
+            file: string;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "term" | "facet" | "picture" | "word";
+            /** Label */
+            label: string;
+            /** Status */
+            status: string | null;
+        };
+        /** FieldValue */
+        FieldValue: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: string;
+        };
+        /** FileSummary */
+        FileSummary: {
+            /**
+             * Changed
+             * Format: date-time
+             */
+            changed: string;
+            /** Entries */
+            entries: number;
+            /** Exported */
+            exported: boolean;
+            /** Path */
+            path: string;
+            /** Slug */
+            slug: string;
         };
         /**
          * Folder
@@ -160,50 +326,261 @@ export interface components {
             /** Total Bytes */
             total_bytes: number | null;
         };
-        /**
-         * Greeting
-         * @description A formatted greeting.
-         */
-        Greeting: {
-            /** Greeting */
-            greeting: string;
-            /** Message */
-            message: string;
+        /** Found */
+        Found: {
+            /** Meanings */
+            meanings: components["schemas"]["FoundMeaning"][];
             /** Name */
             name: string;
+            /** Pictures */
+            pictures: components["schemas"]["FoundPicture"][];
+            /** Words */
+            words: components["schemas"]["ListedWord"][];
+        };
+        /**
+         * FoundMeaning
+         * @description `use` is `main` or `also` when a reader settled it for this word or its picture, and None when WordNet merely has the word there.
+         */
+        FoundMeaning: {
+            /** Definition */
+            definition: string;
+            /** Id */
+            id: string;
+            /** Kind Of */
+            kind_of: string[];
+            /** Part Of Speech */
+            part_of_speech: string;
+            /** Topic */
+            topic: string;
+            /** Use */
+            use: string | null;
+            /** Wikidata */
+            wikidata: string | null;
+            /** Words */
+            words: string[];
+        };
+        /**
+         * FoundPicture
+         * @description A picture concept, by the name Etch knows it by. `by` is how it was found, surest first: `chosen` for this word on
+         *     a word list, called the same `name` (its heading, or its plural), or with the same `meaning`. A variant ("cat face")
+         *     names the concept it belongs to.
+         */
+        FoundPicture: {
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "chosen" | "name" | "meaning";
+            /** Heading */
+            heading: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Relation */
+            relation: string | null;
+            /** Variant */
+            variant: string | null;
+            /** Variant Of */
+            variant_of: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /** MessageIn */
-        MessageIn: {
-            /** Greeting */
-            greeting?: string | null;
+        /**
+         * Hit
+         * @description An entry a search found. `found_by` is the other name that matched, when the label itself did not. Its kind
+         *     matters: an alias means "use this entry's label instead", a picture's keyword only that the two go together.
+         */
+        Hit: {
+            /** Description */
+            description: string | null;
+            /** Domain */
+            domain: string;
+            /** File */
+            file: string;
+            found_by: components["schemas"]["OtherName"] | null;
+            /** Id */
+            id: number;
+            /** Key */
+            key: string;
             /**
-             * Name
-             * @default World
+             * Kind
+             * @enum {string}
              */
-            name: string;
+            kind: "term" | "facet" | "picture" | "word";
+            /** Label */
+            label: string;
+            /** Status */
+            status: string | null;
         };
-        /** Page[Sent] */
-        Page_Sent_: {
+        /** Labelled */
+        Labelled: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * LinkTo
+         * @description A link to or from an entry. `label` is None when the target is not in the database.
+         */
+        LinkTo: {
+            /** Domain */
+            domain: string;
+            /** File */
+            file: string;
+            /** Key */
+            key: string;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string | null;
+        };
+        /**
+         * ListItem
+         * @description `meaning` is the main one and `also` others that are common; `relation` says how well it fits: `exact`, `close`
+         *     or `broad` (the item is one kind of it). `fields` is the item's row as the list has it, blank cells left out.
+         */
+        ListItem: {
+            /** Also */
+            also: string[];
+            /** Fields */
+            fields: {
+                [key: string]: string;
+            };
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Meaning */
+            meaning: string | null;
+            /** Names */
+            names: components["schemas"]["OtherName"][];
+            /** Relation */
+            relation: string | null;
+            /** Status */
+            status: string | null;
+        };
+        /** ListSummary */
+        ListSummary: {
+            /** Domain */
+            domain: string;
             /** Items */
-            items: components["schemas"]["Sent"][];
+            items: number;
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+            /** Version */
+            version: string;
+        };
+        /** ListedWord */
+        ListedWord: {
+            /** Fields */
+            fields: {
+                [key: string]: string;
+            };
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** List */
+            list: string;
+        };
+        /**
+         * MeaningDetail
+         * @description `above` runs from the nearest kind to the most general. `kinds` are the meanings directly below it here: only
+         *     those our lists use or that stand above one, not all of WordNet's.
+         */
+        MeaningDetail: {
+            /** Above */
+            above: components["schemas"]["MeaningText"][];
+            /** Definition */
+            definition: string;
+            /** Held By Pictures */
+            held_by_pictures: components["schemas"]["Labelled"][];
+            /** Held By Places */
+            held_by_places: components["schemas"]["Labelled"][];
+            /** Held By Words */
+            held_by_words: components["schemas"]["Labelled"][];
+            /** Id */
+            id: string;
+            /** Kind Of */
+            kind_of: string[];
+            /** Kinds */
+            kinds: components["schemas"]["MeaningText"][];
+            /** Part Of Speech */
+            part_of_speech: string;
+            /** Topic */
+            topic: string;
+            /** Wikidata */
+            wikidata: string | null;
+            /** Words */
+            words: string[];
+        };
+        /**
+         * MeaningText
+         * @description A meaning in WordNet's words. `kind_of` are the ids of the meanings directly above it.
+         */
+        MeaningText: {
+            /** Definition */
+            definition: string;
+            /** Id */
+            id: string;
+            /** Kind Of */
+            kind_of: string[];
+            /** Part Of Speech */
+            part_of_speech: string;
+            /** Topic */
+            topic: string;
+            /** Wikidata */
+            wikidata: string | null;
+            /** Words */
+            words: string[];
+        };
+        /** OtherName */
+        OtherName: {
+            /** Kind */
+            kind: string;
+            /** Text */
+            text: string;
+        };
+        /** Page[Hit] */
+        Page_Hit_: {
+            /** Items */
+            items: components["schemas"]["Hit"][];
             /** Next */
             next: string | null;
             /** Total */
             total: number | null;
         };
-        /** PythonAppTemplateSystemInfo */
-        PythonAppTemplateSystemInfo: {
+        /**
+         * ServiceStatus
+         * @description Another strata service this app calls, as its health endpoint answered just now.
+         */
+        ServiceStatus: {
+            /** Detail */
+            detail: string | null;
+            /** Name */
+            name: string;
+            /** Ok */
+            ok: boolean;
+            /** Url */
+            url: string;
+            /** Version */
+            version: string | null;
+        };
+        /** StrataTaxonomySystemInfo */
+        StrataTaxonomySystemInfo: {
             /** Commit */
             commit: string | null;
+            /** Entries */
+            entries: number;
             /** Folders */
             folders: components["schemas"]["Folder"][];
-            /** Greetings */
-            greetings: number;
             /** Home Bytes */
             home_bytes: number;
             /** Platform */
@@ -222,40 +599,10 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
-        /**
-         * Sent
-         * @description A greeting that was sent and kept. Ids grow with time and are never reused.
-         */
-        Sent: {
-            /**
-             * Created
-             * Format: date-time
-             */
-            created: string;
-            /** Greeting */
-            greeting: string;
-            /** Id */
-            id: number;
-            /** Message */
-            message: string;
-            /** Name */
-            name: string;
-        };
-        /**
-         * ServiceStatus
-         * @description Another strata service this app calls, as its health endpoint answered just now.
-         */
-        ServiceStatus: {
-            /** Detail */
-            detail: string | null;
-            /** Name */
-            name: string;
-            /** Ok */
-            ok: boolean;
-            /** Url */
-            url: string;
-            /** Version */
-            version: string | null;
+        /** TaxonomySettings */
+        TaxonomySettings: {
+            /** Checkout */
+            checkout: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -270,6 +617,26 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * WordList
+         * @description A whole list. `meanings` holds every meaning its items name, so a reader needs no second request.
+         */
+        WordList: {
+            /** Domain */
+            domain: string;
+            /** Items */
+            items: components["schemas"]["ListItem"][];
+            /** Meanings */
+            meanings: {
+                [key: string]: components["schemas"]["MeaningText"];
+            };
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+            /** Version */
+            version: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -279,6 +646,95 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_domains_api_domains_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainSummary"][];
+                };
+            };
+        };
+    };
+    get_entries_api_entries_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                domain?: string | null;
+                kind?: ("term" | "facet" | "picture" | "word") | null;
+                status?: string | null;
+                after?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Hit_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_entry_api_entries__domain___file___key__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain: string;
+                file: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_health_api_health_get: {
         parameters: {
             query?: never;
@@ -301,174 +757,6 @@ export interface operations {
             };
         };
     };
-    get_hello_api_hello_get: {
-        parameters: {
-            query?: {
-                name?: string;
-                greeting?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Greeting"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_messages_api_messages_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Sent"][];
-                };
-            };
-        };
-    };
-    post_message_api_messages_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MessageIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Sent"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_messages_api_messages_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Cleared"];
-                };
-            };
-        };
-    };
-    get_messages_page_api_messages_page_get: {
-        parameters: {
-            query?: {
-                after?: number | null;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Page_Sent_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_message_api_messages__message_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                message_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Sent"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_settings_api_settings_get: {
         parameters: {
             query?: never;
@@ -484,7 +772,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AppSettings"];
+                    "application/json": components["schemas"]["TaxonomySettings"];
                 };
             };
         };
@@ -510,7 +798,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AppSettings"];
+                    "application/json": components["schemas"]["TaxonomySettings"];
                 };
             };
             /** @description Validation Error */
@@ -539,7 +827,160 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PythonAppTemplateSystemInfo"];
+                    "application/json": components["schemas"]["StrataTaxonomySystemInfo"];
+                };
+            };
+        };
+    };
+    get_find_api_v1_find_get: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Found"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_lists_api_v1_lists_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListSummary"][];
+                };
+            };
+        };
+    };
+    get_list_api_v1_lists__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_meaning_api_v1_meanings__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeaningDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_mcp_mcp_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    post_mcp_mcp_blind_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

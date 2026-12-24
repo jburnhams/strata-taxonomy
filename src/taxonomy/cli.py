@@ -1,0 +1,261 @@
+"""Command line. From strata-python: `doctor` (versions and imports), `set` (a setting), `serve` (the web server) and
+`openapi` (the schema file the web app's types are generated from). The app's own: `import` and `export` (a checkout of
+the taxonomies repository), `import-words` (learning-research's ranked words), `find` (an everyday word),
+`set-exported` (what an export includes), `domains` and `lookup`, `outside` (the published
+sources a term is checked against) and `check-terms` (a second, blind reader for the match tables, on strata-agent)."""
+
+import argparse
+import json
+import sys
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from strata_python import cli as shared
+from strata_python.clients import agent
+from strata_python.http import HttpError
+
+from taxonomy import __version__, checkout, db, outside, reading, settings, vocabulary, wordlists
+
+if TYPE_CHECKING:
+    from fastapi import FastAPI
+
+STATES = {
+    "same": "same",
+    "differs": "differs from the database",
+    "edited": "changed in the checkout since the last import",
+}
+
+
+def run_server(host: str, port: int) -> None:
+    from taxonomy.server import app as server_app  # here, so the other commands do not import FastAPI's routes
+
+    server_app.main(["--host", host, "--port", str(port)])
+
+
+def create_app() -> "FastAPI":
+    from taxonomy.server.app import create_app as create  # only when `openapi` runs
+
+    return create()
+
+
+def said(fn: Callable[[argparse.Namespace], int]) -> Callable[[argparse.Namespace], int]:
+    """A command whose refusals (ValueError, KeyError) are its last line rather than a traceback, as the API says them,
+    and the same for a service or a site that did not answer."""
+
+    def run(args: argparse.Namespace) -> int:
+        try:
+            return fn(args)
+        except (ValueError, KeyError) as e:
+            sys.exit(str(e.args[0]))
+        except (agent.Unavailable, agent.Rejected, HttpError, TimeoutError) as e:
+            sys.exit(str(e))
+
+    return run
+
+
+def folder(args: argparse.Namespace) -> str:
+    chosen = args.checkout or settings.checkout()
+    if not chosen:
+        raise ValueError(
+            "Which checkout of the taxonomies repository? Give its folder, or set it: taxonomy set checkout FOLDER"
+        )
+    return chosen
+
+
+def cmd_import(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        reports = checkout.import_checkout(s, folder(args), args.domain)
+    for r in reports:
+        print(f"  {r.path}: {r.entries} entries, {r.added} added, {r.changed} changed, {r.removed} removed")
+    print(f"imported {sum(r.entries for r in reports)} entries from {len(reports)} files")
+    return 0
+
+
+def cmd_import_words(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        r = checkout.import_ranked_words(s, args.folder)
+    print(f"  {r.path}: {r.entries} words, {r.added} added, {r.changed} changed, {r.removed} removed")
+    return 0
+
+
+def cmd_find(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        f = wordlists.find(s, " ".join(args.words))
+    if args.json:
+        print(f.model_dump_json(indent=1))
+    else:
+        for p in f.pictures:
+            print(f"  picture: {p.name}  [by {p.by}]")
+        for w in f.words:
+            print(f"  on the list {w.list}: {w.label}")
+        for m in f.meanings:
+            print(f"  {m.part_of_speech}: {m.definition}  [{m.id}{', ' + m.use if m.use else ''}]")
+    if not (f.pictures or f.words or f.meanings):
+        print("  (nothing found)", file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_export(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        reports = checkout.export_checkout(s, folder(args), args.domain, check=args.check, force=args.force)
+    moved = [r for r in reports if r.state != "same"]
+    for r in moved:
+        print(f"  {r.path}: {STATES[r.state] if args.check else 'written'}")
+    same = len(reports) - len(moved)
+    print(f"{same} of {len(reports)} files {'match' if args.check else 'already matched'}")
+    return 1 if args.check and moved else 0
+
+
+def cmd_set_exported(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        for path in checkout.set_exported(s, args.name, args.exported == "yes"):
+            print(f"  {path}: {'exported' if args.exported == 'yes' else 'kept in the database only'}")
+    return 0
+
+
+def cmd_domains(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        items = vocabulary.domains(s)
+    if args.json:
+        print(json.dumps([d.model_dump(mode="json") for d in items], indent=1))
+        return 0
+    if not items:
+        print("  (nothing imported yet: taxonomy import FOLDER)")
+    for d in items:
+        print(f"  {d.name}: {d.terms} terms ({d.approved} approved), {d.facets} facets")
+        for f in d.files:
+            print(f"    {f.path}: {f.entries} entries{'' if f.exported else ', not exported'}")
+    return 0
+
+
+def cmd_lookup(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        hits = vocabulary.search(s, " ".join(args.words), domain=args.domain, limit=args.limit).items
+    if args.json:
+        print(json.dumps([h.model_dump(mode="json") for h in hits], indent=1))
+    for h in [] if args.json else hits:
+        found = f" ({'keyword' if h.found_by.kind == 'keyword' else 'for'} “{h.found_by.text}”)" if h.found_by else ""
+        print(f"  {h.label}{found}  [{h.domain} {h.kind}{', ' + h.status if h.status else ''}]")
+        if h.description:
+            print(f"      {h.description}")
+    if not hits and not args.json:
+        print("  (nothing found)")
+    return 0 if hits else 1
+
+
+def cmd_outside(args: argparse.Namespace) -> int:
+    if args.do == "fetch":
+        for source, n in outside.fetch():
+            print(f"  {source.name}: {n} items, {source.title} ({source.version})")
+        return 0
+    words = " ".join(args.words)
+    found = (
+        outside.wikidata_search(words) if args.source == outside.WIKIDATA else outside.search(words, only=args.source)
+    )
+    for i in found:
+        print(f"  {i.label}  [{i.id}]" + (f"\n      {i.text}" if i.text else ""))
+    if not found:
+        print("  (nothing found)")
+    return 0 if found else 1
+
+
+def cmd_check_terms(args: argparse.Namespace) -> int:
+    path = Path(args.readings)
+    client = agent.AgentClient(app="strata-taxonomy")
+    outside.fetch()  # before any run is queued: the runs search these files, and the ids they answer are looked up here
+    with db.session() as s:
+        first = reading.first_reader(s, Path(folder(args)), args.domain)
+        if unknown := [t for t in args.term if t not in first]:
+            raise ValueError(f"The match table has no {', '.join(unknown)}.")
+        terms = args.term or list(first)
+        new = reading.ask(s, client, path, args.domain, terms, model=args.model, mcp_url=args.mcp_url)
+    print(f"{new} runs queued on {client.url()}")
+    if args.no_wait:
+        return 0
+    reading.collect(client, path, timeout=args.timeout)
+    asked = reading.load(path)
+    rows = reading.compare(first, asked)
+    for r in rows:
+        if r.first != r.second or r.first_category != r.second_category:
+            print(f"  {r.term}: {r.first}, {r.first_category} | {r.second}, {r.second_category}")
+            print(f"      first: {', '.join(r.first_ids) or 'nothing'}")
+            print(f"      second: {', '.join(r.second_ids) or 'nothing'}")
+    for key, a in asked.items():
+        if a.problem:
+            print(f"  {key}: no reading (run {a.run}). {a.problem}")
+    for what, pairs in (
+        ("outcome", [(r.first, r.second) for r in rows]),
+        ("category", [(r.first_category or "none", r.second_category) for r in rows]),
+    ):
+        k = reading.kappa(pairs)
+        same = sum(a == b for a, b in pairs)
+        print(f"same {what}: {same} of {len(pairs)}" + (f", kappa {k:.2f}" if k is not None else ""))
+    return 0 if len(rows) == len(asked) else 1
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="taxonomy")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    shared.add_doctor(sub, "taxonomy", __version__, ("fastapi", "uvicorn", "pydantic", "sqlalchemy", "strata_python"))
+
+    def files_command(name: str, text: str, fn: Callable[[argparse.Namespace], int]) -> argparse.ArgumentParser:
+        c = sub.add_parser(name, help=text)
+        c.add_argument("checkout", nargs="?", help="folder of the taxonomies checkout (default: the checkout setting)")
+        c.add_argument("--domain", action="append", default=[], help="only this domain (repeat for more)")
+        c.set_defaults(fn=said(fn))
+        return c
+
+    files_command("import", "read the taxonomies files into the database", cmd_import)
+    e = files_command("export", "write the exported files back into a checkout", cmd_export)
+    e.add_argument("--check", action="store_true", help="write nothing; exit 1 when a file differs")
+    e.add_argument("--force", action="store_true", help="replace files edited in the checkout since the last import")
+    w = sub.add_parser("import-words", help="read learning-research's ranked words; they are never exported")
+    w.add_argument("folder", help="folder of a learning-research checkout")
+    w.set_defaults(fn=said(cmd_import_words))
+    n = sub.add_parser("find", help="an everyday word: its meanings, its pictures and the lists it is on")
+    n.add_argument("words", nargs="+")
+    n.add_argument("--json", action="store_true")
+    n.set_defaults(fn=said(cmd_find))
+    x = sub.add_parser("set-exported", help="choose whether a domain or a file is part of the export")
+    x.add_argument("name", help="a domain, or a file's path such as domains/pictures/concepts.csv")
+    x.add_argument("exported", choices=("yes", "no"))
+    x.set_defaults(fn=said(cmd_set_exported))
+    d = sub.add_parser("domains", help="list the domains and their files")
+    d.add_argument("--json", action="store_true")
+    d.set_defaults(fn=cmd_domains)
+    k = sub.add_parser("lookup", help="which word to use: search every domain; exit 1 when nothing is found")
+    k.add_argument("words", nargs="+")
+    k.add_argument("--domain", help="only this domain")
+    k.add_argument("--limit", type=int, default=10)
+    k.add_argument("--json", action="store_true")
+    k.set_defaults(fn=cmd_lookup)
+    o = sub.add_parser("outside", help="the published sources our terms are checked against")
+    actions = o.add_subparsers(dest="do", required=True)
+    actions.add_parser("fetch", help="download the pinned files (once; again when a pin changes)")
+    find = actions.add_parser("find", help="search them; exit 1 when nothing is found")
+    find.add_argument("words", nargs="+")
+    find.add_argument(
+        "--source", help=f"only this one: {', '.join(x.name for x in outside.SOURCES)}, {outside.WIKIDATA}"
+    )
+    o.set_defaults(fn=said(cmd_outside))
+    t = sub.add_parser(
+        "check-terms", help="have strata-agent read the terms of a match table again, blind, and compare"
+    )
+    t.add_argument("domain")
+    t.add_argument(
+        "--model", required=True, help="a strata-agent model or group, of another family than the first reader"
+    )
+    t.add_argument("--readings", required=True, help="JSON file to keep the readings in; the same file carries on")
+    t.add_argument("--term", action="append", default=[], help="only this term (repeat for more)")
+    t.add_argument("--checkout", help="folder of the taxonomies checkout (default: the checkout setting)")
+    t.add_argument("--mcp-url", default="http://127.0.0.1:8378/mcp/blind", help="this app, as strata-agent reaches it")
+    t.add_argument("--timeout", type=float, default=1800, help="seconds to wait for each run")
+    t.add_argument("--no-wait", action="store_true", help="queue the runs and stop; run the command again to collect")
+    t.set_defaults(fn=said(cmd_check_terms))
+    shared.add_set(sub, settings.SETTINGS)
+    shared.add_serve(sub, run_server, default_port=8378)
+    shared.add_openapi(sub, create_app)
+    a = p.parse_args(argv)
+    return a.fn(a)
