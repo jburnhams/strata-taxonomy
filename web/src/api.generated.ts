@@ -339,7 +339,7 @@ export interface components {
         };
         /**
          * FoundMeaning
-         * @description `use` is `main` or `also` when a reader settled it for this word, and None when WordNet merely has the word there.
+         * @description `use` is `main` or `also` when a reader settled it for this word or its picture, and None when WordNet merely has the word there.
          */
         FoundMeaning: {
             /** Definition */
