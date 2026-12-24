@@ -42,7 +42,8 @@ Work only from what the tools return, not from memory.
 3. Read the promising items with read_outside. A matching word is not a match: find an example that one definition lets
    in and the other keeps out. If there is one, the match is not exact.
 4. Record every item that is really about the same or a neighbouring concept, with its relation, read from our side:
-   exact: no example fits one definition but not the other, even if theirs leaves out a detail that ours gives.
+   exact: you found no such example. A detail that only one definition mentions does not matter when it is true of
+   everything the other lets in; when it keeps something out, that thing is your example and the match is not exact.
    close: nearly the same; each lets in something the other does not, or it is the same idea seen from another side.
    broad: the outside item is wider, and our definition could be written as theirs plus what differs. A very general word
    ("ability", "object") is not a match. narrow: every example of the outside item is one of ours, and ours has others.
