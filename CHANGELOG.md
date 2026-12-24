@@ -4,6 +4,11 @@ Newest first, grouped by day. One entry per change, in the same commit or PR as 
 
 ## 2026-12-24
 
+**A list of key concepts other apps check themselves against (branch `claude/project-thread-iesqfr`)**
+Jonathan: "strata-taxonomy should expose a list of key nouns / concepts for pictures and then each app can read to check it has them". The list routes already serve any word list, so there is no code change.
+
+- `README.md`: `GET /api/v1/lists/key-concepts`, and where the list is written.
+
 **The second reader is told what counts as the same (branch `claude/project-thread-iesqfr`)**
 Jonathan adopted taxonomies' J44 after the first blind reading, where 12 of 44 outcomes differed and most came from this not being said.
 
