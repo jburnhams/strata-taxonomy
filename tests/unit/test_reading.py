@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 from outside_samples import fake_agent
+from sample_checkout import edit
 from sqlalchemy.orm import Session
 from strata_python.clients import agent
 
@@ -65,11 +66,7 @@ def test_the_first_reader_is_the_match_table(db_session: Session, table: Path):
 def test_runs_are_asked_blind_once_and_again_after_a_problem(
     db_session: Session, table: Path, tmp_path: Path, live_app
 ):
-    glossary = table / "domains/agents/glossary.md"
-    text = glossary.read_text(encoding="utf-8")
-    glossary.write_text(
-        text.replace("- **Facet**: `area`", "- **Category**: plan\n- **Facet**: `area`"), encoding="utf-8"
-    )
+    edit(table, "domains/agents/glossary.md", "- **Facet**: `area`", "- **Category**: plan\n- **Facet**: `area`")
     checkout.import_checkout(db_session, str(table))
     path = tmp_path / "readings.json"
     said = {"check-terms agents/steer": answer(("ts:Tool", "close")), "check-terms agents/eval": "I think so"}
