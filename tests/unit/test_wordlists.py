@@ -107,6 +107,12 @@ def test_a_word_finds_its_pictures_surest_first(held: Session):
     assert ([(m.id, m.use) for m in beast.meanings], beast.words) == ([("oewn-2-n", None)], [])
 
 
+def test_a_word_nobody_settled_means_what_its_picture_shows(held: Session, repo: Path):
+    edit(repo, LINKS, "word,pig,pig,exact,oewn-3-n,main,all\nword,pig,pig,exact,oewn-5-v,also,majority\n", "")
+    checkout.import_checkout(held, repo)
+    assert [(m.id, m.use) for m in wordlists.find(held, "pig").meanings] == [("oewn-3-n", "main"), ("oewn-5-v", None)]
+
+
 def test_a_meaning_knows_its_place_and_who_has_it(held: Session):
     pig = wordlists.meaning(held, "oewn-3-n")
     assert [m.id for m in pig.above] == ["oewn-2-n", "oewn-1-n"]

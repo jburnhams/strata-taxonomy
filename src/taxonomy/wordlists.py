@@ -95,7 +95,7 @@ class ListedWord(ApiModel):
 
 
 class FoundMeaning(MeaningText):
-    """`use` is `main` or `also` when a reader settled it for this word, and None when WordNet merely has the word there."""
+    """`use` is `main` or `also` when a reader settled it for this word or its picture, and None when WordNet merely has the word there."""
 
     use: str | None
 
@@ -248,18 +248,26 @@ def find(db: Session, name: str) -> Found:
     options = (selectinload(Entry.fields), selectinload(Entry.names), selectinload(Entry.file))
     hits = list(db.scalars(q.order_by(Entry.folded != folded, Entry.position, Entry.id).options(*options)))
     words = [e for e in hits if e.kind == "word"]
-    meanings = _meanings_of(db, text, words)
 
     by: dict[int, tuple[Entry, By]] = {}
-    chosen = {ref for e in words if (ref := _fields(e).get(PICKED))}
-    same = {m.id for m in meanings if m.use == "main"}
     of = select(Entry).where(Entry.kind == "picture").order_by(Entry.position).options(*options)
-    if chosen:
+    if chosen := {ref for e in words if (ref := _fields(e).get(PICKED))}:
         heading = select(Name.entry_id).where(Name.text.in_(chosen), Name.kind == "alias")
         by |= {e.id: (e, "chosen") for e in db.scalars(of.where(or_(Entry.label.in_(chosen), Entry.id.in_(heading))))}
     for e in hits:
         if e.kind == "picture":
             by.setdefault(e.id, (e, "name"))
+
+    meanings = _meanings_of(db, text, words)
+    if not any(m.use == "main" for m in meanings):
+        # Nobody has settled the word, but its picture is settled: a "bench" we have a picture of is the seat.
+        shown = [e.key for e, _ in by.values()]
+        q = select(Use).where(Use.source == "picture", Use.key.in_(shown), Use.relation == "exact")
+        fits = {u.key: u.meaning for u in db.scalars(q)}
+        if first := next((fits[k] for k in shown if k in fits), None):
+            main = FoundMeaning(**_texts(db, [first])[first].model_dump(), use="main")
+            meanings = [main, *(m for m in meanings if m.id != first)]
+    same = {m.id for m in meanings if m.use == "main"}
     uses = {u.key: u for u in db.scalars(select(Use).where(Use.source == "picture", Use.meaning.in_(same)))}
     for e in db.scalars(of.where(Entry.key.in_(uses))):
         by.setdefault(e.id, (e, "meaning"))
