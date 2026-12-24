@@ -27,7 +27,7 @@ Jonathan suggested exposing MCP tools here and running strata-agent jobs against
 - **new** `src/taxonomy/server/mcp_tools.py`, `server/app.py`: `search_terms`, `read_term`, `search_outside` and `read_outside` at `/mcp`, read-only; `/mcp/blind` leaves out what the first reader decided.
 - **new** `src/taxonomy/reading.py`: a strata-agent run per term in a match table, the answers checked (every id must exist) and compared with the first reader's.
 - `src/taxonomy/cli.py`: `outside fetch`, `outside find`, `check-terms`.
-- `pyproject.toml`, `uv.lock`: PyYAML (OpenTelemetry publishes YAML); strata-python from its pull request 335 until `clients.agent` is released.
+- `pyproject.toml`, `uv.lock`: PyYAML (OpenTelemetry publishes YAML); strata-python 1.0.35, the first release with `clients.agent`.
 - **new** `tests/unit/test_outside.py`, `test_mcp_tools.py`, `test_reading.py`, `tests/utils/outside_samples.py`; `test_cli.py`, `tests/integration/test_server_api.py`. `web/openapi.json`, `web/src/api.generated.ts`: regenerated.
 - `README.md`, `AGENTS.md`, `docs/overview.md`, `docs/implementation-plan.md`, `docs/deploying.md`: how to use it and what it needs.
 
