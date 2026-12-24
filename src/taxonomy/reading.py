@@ -42,10 +42,12 @@ Work only from what the tools return, not from memory.
 3. Read the promising items with read_outside. A matching word is not a match: find an example that one definition lets
    in and the other keeps out. If there is one, the match is not exact.
 4. Record every item that is really about the same or a neighbouring concept, with its relation, read from our side:
-   exact: the two mean the same thing, and either definition could replace the other.
+   exact: no example fits one definition but not the other, even if theirs leaves out a detail that ours gives.
    close: nearly the same; each lets in something the other does not, or it is the same idea seen from another side.
-   broad: the outside item is wider than ours. narrow: the outside item is narrower than ours.
-   related: a link worth knowing, or a false friend. It does not count as a match.
+   broad: the outside item is wider, and our definition could be written as theirs plus what differs. A very general word
+   ("ability", "object") is not a match. narrow: every example of the outside item is one of ours, and ours has others.
+   related: a link worth knowing, or a false friend. It does not count as a match. A flag, field or message about the
+   thing is only related, unless it says what the thing is.
    Finding nothing is a good answer. Do not stretch an item to fit.
 5. Choose the category, by what the term's instances are:
    program: software that can run. information: something said, written or recorded. plan: a description of how something
