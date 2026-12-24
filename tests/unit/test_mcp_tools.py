@@ -1,0 +1,90 @@
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager
+from pathlib import Path
+
+import pytest
+from fastapi import FastAPI
+from outside_samples import write_sources
+from sample_checkout import edit
+from strata_python.mcp import McpHttpClient
+
+from taxonomy import cli, outside
+
+Tools = Callable[..., tuple[str, bool]]
+
+
+def caller(url: str) -> Tools:
+    client = McpHttpClient(url)
+
+    def call(name: str, **args: object) -> tuple[str, bool]:
+        answer = client.call_tool(name, args)
+        return str(answer["content"][0]["text"]), bool(answer.get("isError"))
+
+    return call
+
+
+@pytest.fixture
+def base(
+    db_env: str,
+    repo: Path,
+    live_app: Callable[[FastAPI], AbstractContextManager[str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[str]:
+    """The real server on a loopback port, holding the sample checkout and the sample outside sources."""
+    from taxonomy.server.app import create_app
+
+    edit(repo, "domains/agents/glossary.md", "- **Facet**: `area`", "- **Category**: plan\n- **Facet**: `area`")
+    assert cli.main(["import", str(repo)]) == 0
+    # The functions' defaults hold the real sources, so the sample ones are passed in their place.
+    pinned = write_sources(outside.folder())
+    search, read = outside.search, outside.read
+    monkeypatch.setattr(outside, "search", lambda words, **kw: search(words, sources=pinned, **kw))
+    monkeypatch.setattr(outside, "read", lambda item: read(item, sources=pinned))
+    with live_app(create_app()) as url:
+        yield url
+
+
+def test_the_tools_read_only_and_answer_our_terms(base: str):
+    tools = McpHttpClient(f"{base}/mcp").list_tools()
+    assert [t.name for t in tools] == ["search_terms", "read_term", "search_outside", "read_outside"]
+    assert all((t.annotations or {}).get("readOnlyHint") for t in tools)
+
+    call = caller(f"{base}/mcp")
+    found, _ = call("search_terms", words="nudge")
+    assert found.startswith("- steer [agents/glossary/steer]: A steer is a message")
+    assert found.endswith("(found by its alias “nudge”)")
+    assert call("search_terms", words="zebra")[0].startswith("Nothing found")
+    entry, _ = call("read_term", domain="agents", key="eval")
+    assert entry.startswith("eval [agents/glossary/eval]\nDefinition: An eval is a repeatable test")
+    assert "Linked from: Style (matches), steer (related), Area (values)" in entry
+    assert "The same word elsewhere: pictures/glossary/eval" in entry
+    assert call("read_term", domain="agents", key="zebra") == ("There is no zebra in agents/glossary.", True)
+
+
+def test_the_blind_tools_leave_the_first_readers_answers_out(base: str):
+    everything, _ = caller(f"{base}/mcp")("read_term", domain="agents", key="steer")
+    blind, _ = caller(f"{base}/mcp/blind")("read_term", domain="agents", key="steer")
+    assert "Category: plan" in everything
+    assert "History: " in everything
+    assert [x for x in everything.splitlines() if x not in blind.splitlines()] == [
+        x for x in everything.splitlines() if x.startswith(("Category", "History"))
+    ]
+
+
+def test_the_outside_sources(base: str, monkeypatch: pytest.MonkeyPatch):
+    call = caller(f"{base}/mcp/blind")
+    assert call("search_outside", words="tool") == (
+        "- Tool [ts:Tool]: Something the client can call. Tools are listed first.",
+        False,
+    )
+    assert call("search_outside", words="zebra")[0].startswith("Nothing found")
+    assert call("search_outside", words="tool", source="iso")[1]
+    assert call("read_outside", id="ts:Tool")[0].startswith("Tool [ts:Tool]\nSomething the client")
+    assert call("read_outside", id="owl:Plain") == ("Plain [owl:Plain]\nIt gives no definition.", False)
+    assert call("read_outside", id="ts:Hammer") == (
+        "There is no ts:Hammer in the outside sources. Search for it first.",
+        True,
+    )
+    item = outside.Item(id="wd:Q7", label="agent", text="x" * 301)
+    monkeypatch.setattr(outside, "wikidata_search", lambda words, limit: [item])
+    assert call("search_outside", words="agent", source="wd")[0] == f"- agent [wd:Q7]: {'x' * 300}…"

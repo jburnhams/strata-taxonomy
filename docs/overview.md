@@ -24,6 +24,12 @@ Each file has an `exported` mark. An export writes the marked files whose conten
 
 Read: `glossary.md`, `facets.md`, `concepts.csv` and `wordlists/*.csv` of each domain. Not read: scope (but for its purpose), changelog, requests, rounds and samples. They record how a vocabulary was agreed and stay in the repository.
 
+## Outside sources and the second reader
+
+A term is checked against published definitions before it is defined here (taxonomies `design/reuse.md`). `outside.py` holds ten of them as pinned files in the app's home, not in the database, because they are other people's words and the trial that would give them tables is not judged yet.
+
+That trial needs a second reader for each term who has not seen the first one's answers. `taxonomy check-terms` queues a strata-agent run per term; the run looks things up through this app's MCP tools and answers with matches and a category. The outcome (adopt, narrow, invent) is worked out from the matches by one rule for both readers, and an answer that names an id that does not exist, or used no tools, is not counted.
+
 ## Left open on purpose
 
 - **What an entry is.** Decided on 2026-12-24: outside sources supply definitions and identifiers first, and links use published relations, tried on 44 agents terms before anything else ([master-plan.md](master-plan.md)). Still open: whether a word, its meanings and the things in the world are separate records, and whether a domain is more than a tag. The tables above are meant to be added to, not replaced, by the answer.

@@ -7,7 +7,8 @@ The app is one process: `uv run taxonomy serve` (FastAPI plus the built React ap
 3. Choose where the records go. With nothing set they go to a SQLite file in the app's home, `~/.taxonomy/taxonomy.db` (move it with `TAXONOMY_HOME`), outside the checkout, so a fresh checkout keeps them. For the shared Postgres, give the service `TAXONOMY_DATABASE_URL` (or `STRATA_DB_URL`) and `STRATA_DB_LIVE=1` from an environment file only the service user can read; strata-python's README ("Database") has the rest. The schema is migrated when the server first needs it.
 4. Start `uv run --locked --no-dev taxonomy serve --host 127.0.0.1 --port <port>`. In a service, give uv's full path: systemd does not search `~/.local/bin`.
 5. Put a reverse proxy in front if you want TLS or a shared hostname. The app works under a path prefix (`/<prefix>/`) with no configuration: see "Reverse-proxy support" in [AGENTS.md](../AGENTS.md). Forward the prefix-stripped path to the app.
-6. Check `GET /api/health`: it returns `{"ok": true, "version": ..., "commit": ...}` (`commit` is the checkout's, or null for an installed wheel).
+6. For the outside sources, run `taxonomy outside fetch` once as the service's user (again after an update that moves a pin). `taxonomy check-terms` also needs `STRATA_AGENT_URL` where it runs, and `--mcp-url` when strata-agent's worker does not reach this app at `http://127.0.0.1:8378`.
+7. Check `GET /api/health`: it returns `{"ok": true, "version": ..., "commit": ...}` (`commit` is the checkout's, or null for an installed wheel).
 
 ## Keep the service and the repo in step
 

@@ -16,6 +16,8 @@ uv run taxonomy export ../taxonomies --check     # would an export change anythi
 uv run taxonomy export ../taxonomies             # write the exported files; --domain agents for one domain
 uv run taxonomy set-exported domains/pictures/concepts.csv no   # keep a file (or a domain) out of the export
 uv run taxonomy set checkout /home/ada/taxonomies               # then import and export need no folder
+uv run taxonomy outside fetch                    # download the published sources our terms are checked against
+uv run taxonomy outside find sub-agent           # what others call it; --source wd asks Wikidata
 uv run taxonomy serve                            # the web app and API on http://127.0.0.1:8378/
 ```
 
@@ -24,6 +26,10 @@ An export never replaces a file edited in the checkout since the last import: it
 The server code comes from [strata-python](https://github.com/jburnhams/strata-python) (`strata-python[db]`). Records are in a SQLite file in the app's home unless `STRATA_DB_URL` or `TAXONOMY_DATABASE_URL` names a database (the shared Postgres in a deployment). The API is typed end to end: `uv run taxonomy openapi` writes `web/openapi.json` and `cd web && npm run api-types` turns it into `web/src/api.generated.ts`.
 
 The API (see `/api/docs` on a running server): `GET /api/domains`, `GET /api/entries?q=&domain=&kind=&status=` (paged, best first), `GET /api/entries/{domain}/{file}/{key}`.
+
+Agents use the same server over MCP (`http://127.0.0.1:8378/mcp`): `search_terms` and `read_term` for our entries, `search_outside` and `read_outside` for the published sources and Wikidata. They only read.
+
+`uv run taxonomy check-terms agents --checkout ../taxonomies --model <model> --readings readings.json` has [strata-agent](https://github.com/jburnhams/strata-agent) (`STRATA_AGENT_URL`) read every term of that domain's match table again, one run each, without seeing the first reader's answers, and prints where the two differ. Name a model of another family than the first reader's. It needs `taxonomy serve` and a strata-agent worker running; the readings file is saved after each step, so the same command carries on, and asks again for any term with no usable answer.
 
 For hot-reload frontend development, run `./taxonomy serve` in one terminal and `cd web && npm run dev` in another. The web app is built into the Python package with `cd web && npm ci && npm run build`.
 

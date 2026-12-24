@@ -1,0 +1,133 @@
+"""The vocabularies as MCP tools (strata-python's `mcp.McpServer`, Streamable HTTP), so an agent can look a word up, and
+see what others mean by it, while it works. They only read, as the API does.
+
+- `search_terms`, `read_term`: our own entries;
+- `search_outside`, `read_outside`: the pinned standards, schemas and ontologies, and Wikidata (outside.py).
+
+They are served twice. `/mcp` answers everything. `/mcp/blind` leaves out what a first reader decided about a term
+(`HIDDEN`), for the second reader of `taxonomy check-terms`: someone who has seen the answer is not a second reader. An
+entry from the match tables cannot leak either way, because the app does not import them."""
+
+from collections.abc import Callable
+from contextlib import AbstractContextManager
+
+from fastapi import FastAPI
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
+from strata_python.mcp import McpServer
+
+from taxonomy import __version__, outside, vocabulary
+
+# What the reuse work wrote on an entry (taxonomies design/reuse.md): its category, its relations and the notes on both.
+HIDDEN = frozenset({"Category", "Relations", "History"})
+READS = {"readOnlyHint": True}
+
+
+class _Args(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class SearchTerms(_Args):
+    words: str = Field(min_length=1, max_length=200, description="The word or phrase, or words from a definition.")
+    domain: str | None = Field(None, description="Only this domain, for example 'agents'. Omit to search all of them.")
+    limit: int = Field(10, ge=1, le=50)
+
+
+class ReadTerm(_Args):
+    domain: str = Field(description="The part of the address before the first slash, for example 'agents'.")
+    key: str = Field(description="The last part of the address, for example 'tool-surface'.")
+    file: str = Field("glossary", description="The middle part of the address: 'glossary' for terms.")
+
+
+class SearchOutside(_Args):
+    words: str = Field(min_length=1, max_length=200, description="One or two words. Every word must match, so use few.")
+    source: str | None = Field(
+        None,
+        description="Only this source: " + ", ".join(f"{s.name} ({s.title})" for s in outside.SOURCES) + ", or wd "
+        "(Wikidata). Omit to search all but Wikidata, which must be asked for by name.",
+    )
+    limit: int = Field(10, ge=1, le=30)
+
+
+class ReadOutside(_Args):
+    id: str = Field(description="An id from search_outside, such as 'mcp:Tool' or 'wd:Q467707'.")
+
+
+def _line(label: str, address: str, text: str | None) -> str:
+    return f"- {label} [{address}]" + (f": {text[:300]}{'…' if len(text) > 300 else ''}" if text else "")
+
+
+def term_text(e: vocabulary.EntryDetail, hidden: frozenset[str]) -> str:
+    """An entry as a reader needs it: its fields, then what links to it."""
+    lines = [
+        f"{e.label} [{e.domain}/{e.file}/{e.key}]",
+        *(f"{f.name}: {f.value}" for f in e.fields if f.name not in hidden),
+    ]
+    if e.linked_from:
+        lines.append("Linked from: " + ", ".join(f"{x.label} ({x.kind.lower()})" for x in e.linked_from))
+    if e.same_word:
+        lines.append("The same word elsewhere: " + ", ".join(f"{o.domain}/{o.file}/{o.key}" for o in e.same_word))
+    return "\n".join(lines)
+
+
+def _add(
+    app: FastAPI, session: Callable[[], AbstractContextManager[Session]], path: str, hidden: frozenset[str]
+) -> None:
+    server = McpServer(name="strata-taxonomy", version=__version__)
+
+    def text_of(fn: Callable[[], str]) -> str:
+        try:
+            return fn()
+        except KeyError as e:
+            # Answered as a sentence, like a refused search. (`str` of a KeyError is its repr, quotes and all.)
+            raise ValueError(str(e.args[0])) from e
+
+    @server.tool(input=SearchTerms, annotations=READS)
+    def search_terms(a: SearchTerms) -> str:
+        """Which word to use for something: search the agreed vocabularies by word, alias or definition, best first.
+        Use the label an entry gives, not the alias that found it."""
+        with session() as s:
+            hits = vocabulary.search(s, a.words, domain=a.domain, limit=a.limit).items
+        found = [
+            _line(h.label, f"{h.domain}/{h.file}/{h.key}", h.description)
+            + (f" (found by its {h.found_by.kind.lower()} “{h.found_by.text}”)" if h.found_by else "")
+            for h in hits
+        ]
+        return "\n".join(found) or "Nothing found. Try one word, or a word its definition would use."
+
+    @server.tool(input=ReadTerm, annotations=READS)
+    def read_term(a: ReadTerm) -> str:
+        """Everything one of our entries says: definition, scope, aliases, near misses and the entries linked to it."""
+
+        def one() -> str:
+            with session() as s:
+                return term_text(vocabulary.entry(s, a.domain, a.file, a.key), hidden)
+
+        return text_of(one)
+
+    @server.tool(input=SearchOutside, annotations=READS)
+    def search_outside(a: SearchOutside) -> str:
+        """What others call something: search published standards, schemas and ontologies (MCP, ACP, A2A, OpenTelemetry,
+        PROV, the AI Ontology and more), or Wikidata. A matching word is not a matching meaning: read the item."""
+        if a.source == outside.WIKIDATA:
+            found = outside.wikidata_search(a.words, limit=a.limit)
+        else:
+            found = outside.search(a.words, only=a.source, limit=a.limit)
+        return "\n".join(_line(i.label, i.id, i.text) for i in found) or "Nothing found. Try one word, or a synonym."
+
+    @server.tool(input=ReadOutside, annotations=READS)
+    def read_outside(a: ReadOutside) -> str:
+        """One outside item in full, in its owner's words."""
+
+        def one() -> str:
+            i = outside.read(a.id)
+            return f"{i.label} [{i.id}]\n{i.text or 'It gives no definition.'}"
+
+        return text_of(one)
+
+    server.mount(app, path=path)
+
+
+def add_mcp(app: FastAPI, session: Callable[[], AbstractContextManager[Session]]) -> None:
+    _add(app, session, "/mcp", frozenset())
+    _add(app, session, "/mcp/blind", HIDDEN)

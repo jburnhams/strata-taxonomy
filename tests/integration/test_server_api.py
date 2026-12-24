@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from fastapi import FastAPI
+from strata_python.mcp import McpHttpClient
 from strata_python.testing import CliResult
 
 Cli = Callable[..., CliResult]  # the `cli` fixture (tests/integration/conftest.py)
@@ -54,3 +55,10 @@ def test_a_reload_on_any_screen_gets_the_app(server: str):
     with urllib.request.urlopen(server + "/settings?tab=appearance", timeout=10) as r:  # noqa: S310 - loopback
         assert r.status == 200
         assert '<base href="./">' in r.read().decode()
+
+
+def test_an_agent_asks_the_same_server_over_mcp(server: str, cli: Cli, repo: Path):
+    cli("import", str(repo))
+    for path in ("/mcp", "/mcp/blind"):
+        answer = McpHttpClient(server + path).call_tool("search_terms", {"words": "nudge"})
+        assert answer["content"][0]["text"].startswith("- steer [agents/glossary/steer]")

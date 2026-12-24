@@ -1009,6 +1009,38 @@
     },
     "summary": "Get System"
    }
+  },
+  "/mcp": {
+   "post": {
+    "operationId": "post_mcp_mcp_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Post Mcp"
+   }
+  },
+  "/mcp/blind": {
+   "post": {
+    "operationId": "post_mcp_mcp_blind_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Post Mcp"
+   }
   }
  }
 }

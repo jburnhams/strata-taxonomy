@@ -1,16 +1,20 @@
 """Command line. From strata-python: `doctor` (versions and imports), `set` (a setting), `serve` (the web server) and
 `openapi` (the schema file the web app's types are generated from). The app's own: `import` and `export` (a checkout of
-the taxonomies repository), `set-exported` (what an export includes), `domains` and `lookup`."""
+the taxonomies repository), `set-exported` (what an export includes), `domains` and `lookup`, `outside` (the published
+sources a term is checked against) and `check-terms` (a second, blind reader for the match tables, on strata-agent)."""
 
 import argparse
 import json
 import sys
 from collections.abc import Callable, Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from strata_python import cli as shared
+from strata_python.clients import agent
+from strata_python.http import HttpError
 
-from taxonomy import __version__, checkout, db, settings, vocabulary
+from taxonomy import __version__, checkout, db, outside, reading, settings, vocabulary
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -35,13 +39,16 @@ def create_app() -> "FastAPI":
 
 
 def said(fn: Callable[[argparse.Namespace], int]) -> Callable[[argparse.Namespace], int]:
-    """A command whose refusals (ValueError, KeyError) are its last line rather than a traceback, as the API says them."""
+    """A command whose refusals (ValueError, KeyError) are its last line rather than a traceback, as the API says them,
+    and the same for a service or a site that did not answer."""
 
     def run(args: argparse.Namespace) -> int:
         try:
             return fn(args)
         except (ValueError, KeyError) as e:
             sys.exit(str(e.args[0]))
+        except (agent.Unavailable, agent.Rejected, HttpError, TimeoutError) as e:
+            sys.exit(str(e))
 
     return run
 
@@ -112,6 +119,56 @@ def cmd_lookup(args: argparse.Namespace) -> int:
     return 0 if hits else 1
 
 
+def cmd_outside(args: argparse.Namespace) -> int:
+    if args.do == "fetch":
+        for source, n in outside.fetch():
+            print(f"  {source.name}: {n} items, {source.title} ({source.version})")
+        return 0
+    words = " ".join(args.words)
+    found = (
+        outside.wikidata_search(words) if args.source == outside.WIKIDATA else outside.search(words, only=args.source)
+    )
+    for i in found:
+        print(f"  {i.label}  [{i.id}]" + (f"\n      {i.text}" if i.text else ""))
+    if not found:
+        print("  (nothing found)")
+    return 0 if found else 1
+
+
+def cmd_check_terms(args: argparse.Namespace) -> int:
+    path = Path(args.readings)
+    client = agent.AgentClient(app="strata-taxonomy")
+    outside.fetch()  # before any run is queued: the runs search these files, and the ids they answer are looked up here
+    with db.session() as s:
+        first = reading.first_reader(s, Path(folder(args)), args.domain)
+        if unknown := [t for t in args.term if t not in first]:
+            raise ValueError(f"The match table has no {', '.join(unknown)}.")
+        terms = args.term or list(first)
+        new = reading.ask(s, client, path, args.domain, terms, model=args.model, mcp_url=args.mcp_url)
+    print(f"{new} runs queued on {client.url()}")
+    if args.no_wait:
+        return 0
+    reading.collect(client, path, timeout=args.timeout)
+    asked = reading.load(path)
+    rows = reading.compare(first, asked)
+    for r in rows:
+        if r.first != r.second or r.first_category != r.second_category:
+            print(f"  {r.term}: {r.first}, {r.first_category} | {r.second}, {r.second_category}")
+            print(f"      first: {', '.join(r.first_ids) or 'nothing'}")
+            print(f"      second: {', '.join(r.second_ids) or 'nothing'}")
+    for key, a in asked.items():
+        if a.problem:
+            print(f"  {key}: no reading (run {a.run}). {a.problem}")
+    for what, pairs in (
+        ("outcome", [(r.first, r.second) for r in rows]),
+        ("category", [(r.first_category or "none", r.second_category) for r in rows]),
+    ):
+        k = reading.kappa(pairs)
+        same = sum(a == b for a, b in pairs)
+        print(f"same {what}: {same} of {len(pairs)}" + (f", kappa {k:.2f}" if k is not None else ""))
+    return 0 if len(rows) == len(asked) else 1
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="taxonomy")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -141,6 +198,29 @@ def main(argv: Sequence[str] | None = None) -> int:
     k.add_argument("--limit", type=int, default=10)
     k.add_argument("--json", action="store_true")
     k.set_defaults(fn=cmd_lookup)
+    o = sub.add_parser("outside", help="the published sources our terms are checked against")
+    actions = o.add_subparsers(dest="do", required=True)
+    actions.add_parser("fetch", help="download the pinned files (once; again when a pin changes)")
+    find = actions.add_parser("find", help="search them; exit 1 when nothing is found")
+    find.add_argument("words", nargs="+")
+    find.add_argument(
+        "--source", help=f"only this one: {', '.join(x.name for x in outside.SOURCES)}, {outside.WIKIDATA}"
+    )
+    o.set_defaults(fn=said(cmd_outside))
+    t = sub.add_parser(
+        "check-terms", help="have strata-agent read the terms of a match table again, blind, and compare"
+    )
+    t.add_argument("domain")
+    t.add_argument(
+        "--model", required=True, help="a strata-agent model or group, of another family than the first reader"
+    )
+    t.add_argument("--readings", required=True, help="JSON file to keep the readings in; the same file carries on")
+    t.add_argument("--term", action="append", default=[], help="only this term (repeat for more)")
+    t.add_argument("--checkout", help="folder of the taxonomies checkout (default: the checkout setting)")
+    t.add_argument("--mcp-url", default="http://127.0.0.1:8378/mcp/blind", help="this app, as strata-agent reaches it")
+    t.add_argument("--timeout", type=float, default=1800, help="seconds to wait for each run")
+    t.add_argument("--no-wait", action="store_true", help="queue the runs and stop; run the command again to collect")
+    t.set_defaults(fn=said(cmd_check_terms))
     shared.add_set(sub, settings.SETTINGS)
     shared.add_serve(sub, run_server, default_port=8378)
     shared.add_openapi(sub, create_app)

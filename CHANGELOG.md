@@ -4,6 +4,17 @@ Newest first, grouped by day. One entry per change, in the same commit or PR as 
 
 ## 2026-12-24
 
+**Agents can ask over MCP, and strata-agent can be the second reader of the match tables (branch `claude/project-thread-iesqfr`)**
+Jonathan suggested exposing MCP tools here and running strata-agent jobs against them to check terms, on shared code from strata-python, adding a strata-agent client there if it had none (it had none).
+
+- **new** `src/taxonomy/outside.py`: ten published sources (MCP, MCP Apps, ACP, A2A, OpenTelemetry's AI conventions and overview, Agent Skills, Inspect, PROV, AIO), each pinned to a version and a SHA-256, downloaded to the app's home and searched there; Wikidata is asked over its query service and remembered for a week. No tables: the ontology trial is not judged yet.
+- **new** `src/taxonomy/server/mcp_tools.py`, `server/app.py`: `search_terms`, `read_term`, `search_outside` and `read_outside` at `/mcp`, read-only; `/mcp/blind` leaves out what the first reader decided.
+- **new** `src/taxonomy/reading.py`: a strata-agent run per term in a match table, the answers checked (every id must exist) and compared with the first reader's.
+- `src/taxonomy/cli.py`: `outside fetch`, `outside find`, `check-terms`.
+- `pyproject.toml`, `uv.lock`: PyYAML (OpenTelemetry publishes YAML); strata-python from its pull request 335 until `clients.agent` is released.
+- **new** `tests/unit/test_outside.py`, `test_mcp_tools.py`, `test_reading.py`, `tests/utils/outside_samples.py`; `test_cli.py`, `tests/integration/test_server_api.py`. `web/openapi.json`, `web/src/api.generated.ts`: regenerated.
+- `README.md`, `AGENTS.md`, `docs/overview.md`, `docs/implementation-plan.md`, `docs/deploying.md`: how to use it and what it needs.
+
 **The master plan's three decisions are adopted, and Wikidata becomes the identifier for everyday words (branch `claude/project-thread-iesqfr`)**
 Jonathan agreed to all three and asked why everyday words should not come from Wikidata, "as then has ontology behind it". A test on 108 words changed the plan. No code changes.
 

@@ -3,9 +3,10 @@ import json
 from pathlib import Path
 
 import pytest
+from outside_samples import fake_agent, write_sources
 from sample_checkout import edit
 
-from taxonomy import cli
+from taxonomy import cli, outside
 from taxonomy.server import app as server_app
 
 
@@ -87,3 +88,59 @@ def test_set_serve_and_openapi_commands(
     out = tmp_path / "openapi.json"
     assert cli.main(["openapi", "-o", str(out)]) == 0
     assert '"/api/entries"' in out.read_text(encoding="utf8")
+
+
+def test_outside_fetches_and_finds(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch):
+    pinned = write_sources(outside.folder())
+    monkeypatch.setattr(outside, "fetch", lambda: [(pinned[0], 2)])
+    search = outside.search
+    monkeypatch.setattr(outside, "search", lambda words, only: search(words, sources=pinned, only=only))
+    monkeypatch.setattr(outside, "wikidata_search", lambda words: [outside.Item(id="wd:Q7", label="agent", text="")])
+    assert cli.main(["outside", "fetch"]) == 0
+    assert capsys.readouterr().out == "  ts: 2 items, The ts source (1)\n"
+    assert cli.main(["outside", "find", "tool"]) == 0
+    assert capsys.readouterr().out.startswith("  Tool  [ts:Tool]\n      Something the client can call.")
+    assert cli.main(["outside", "find", "zebra"]) == 1
+    assert capsys.readouterr().out == "  (nothing found)\n"
+    assert cli.main(["outside", "find", "agent", "--source", "wd"]) == 0
+    assert capsys.readouterr().out == "  agent  [wd:Q7]\n"
+
+
+def test_check_terms_asks_strata_agent_and_compares(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    db_env: str,
+    repo: Path,
+    tmp_path: Path,
+    live_app,
+):
+    table = "subject_id\tpredicate_id\tobject_id\nagents:steer\tskos:closeMatch\tts:Tool\nagents:eval\tskos:exactMatch\tsssom:NoTermFound\n"
+    (repo / "domains/agents/matches.sssom.tsv").write_text(table, encoding="utf-8")
+    cli.main(["import", str(repo)])
+    capsys.readouterr()
+    monkeypatch.setattr(outside, "fetch", lambda: [])
+    said = {
+        "check-terms agents/steer": '{"matches": [], "category": "plan"}',
+        "check-terms agents/eval": "no idea",
+    }
+    app, bodies = fake_agent(lambda subject: said[subject])
+    readings = str(tmp_path / "readings.json")
+    command = ["check-terms", "agents", "--checkout", str(repo), "--model", "other", "--readings", readings]
+    with live_app(app) as base:
+        monkeypatch.setenv("STRATA_AGENT_URL", base)
+        with pytest.raises(SystemExit, match="The match table has no zebra"):
+            cli.main([*command, "--term", "zebra"])
+        assert cli.main([*command, "--no-wait"]) == 0
+        assert capsys.readouterr().out == f"2 runs queued on {base}\n"
+        assert cli.main(command) == 1  # one term still has no reading
+        out = capsys.readouterr().out
+        assert out.startswith(f"0 runs queued on {base}\n  steer: narrow, None | invent, plan\n")
+        assert "      first: ts:Tool (close)\n      second: nothing\n" in out
+        assert "  eval: no reading (run 2). Run 2 did not answer with a JSON object" in out
+        assert "same outcome: 0 of 1, kappa 0.00\n" in out
+        said["check-terms agents/eval"] = '{"matches": [], "category": "plan"}'
+        assert cli.main([*command, "--term", "eval"]) == 0
+    assert len(bodies) == 3
+    monkeypatch.setenv("STRATA_AGENT_URL", "http://127.0.0.1:1")
+    with pytest.raises(SystemExit, match="is not reachable"):
+        cli.main([*command[:-1], str(tmp_path / "new.json")])

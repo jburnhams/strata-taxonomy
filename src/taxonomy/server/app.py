@@ -8,6 +8,7 @@ error answers ({detail, payload}) and the web app's pages. This app's own routes
     GET /api/domains                  every domain, what it holds and which files are exported
     GET /api/entries?q=&domain=&kind=&status=&after=&limit=   entries for some words, best first (a Page: items, next)
     GET /api/entries/{domain}/{file}/{key}   one entry with its links both ways
+    /mcp, /mcp/blind                  the same and the outside sources as MCP tools for agents (mcp_tools.py)
 
 The API only reads. Vocabularies change through `taxonomy import`, because the taxonomies repository's files are still
 where they are written.
@@ -28,6 +29,7 @@ from strata_python.contracts import Page
 from strata_python.db.web import DbSession, add_database
 
 from taxonomy import __version__, db, settings, system, vocabulary
+from taxonomy.server.mcp_tools import add_mcp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
@@ -70,6 +72,7 @@ def create_app() -> FastAPI:
     def get_entry(domain: str, file: str, key: str, s: DbSession) -> vocabulary.EntryDetail:
         return vocabulary.entry(s, domain, file, key)
 
+    add_mcp(app, lambda: Session(records.engine()))
     web.add_web(app, STATIC, LANDING)  # last: its catch-all serves the web app at every other path
     return app
 
