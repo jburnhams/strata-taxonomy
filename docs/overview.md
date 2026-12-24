@@ -16,6 +16,10 @@ Why the files stay: agents working in the cloud, the validators of other reposit
 - **An import keeps the row of every entry that is still there**, so anything that later points at an entry survives it.
 - **A key is unique in its file, not everywhere**: 29 term identifiers are used in more than one domain, sometimes for different ideas. The entry page lists the same word elsewhere and does not claim it is the same thing.
 
+## Concepts
+
+An app with assets (Etch's pictures, threedee's models) keeps only a concept's id beside each one. The names, variants, meaning and description are here (`concepts.py`). A concept's variants are asset tags, not concepts of their own. The catalogue's rows come in with each import; the rest (flags, maps, models' things) apps add over `/api/v1/concepts`. That part is not in any published file yet, so the database's backup is what keeps it.
+
 ## Import and export
 
 `grammar.py` splits a Markdown file into entries and the prose between them, and a list into rows, and refuses a file it could not write back byte for byte. `checkout.py` moves them to and from the database. An import is all or nothing.

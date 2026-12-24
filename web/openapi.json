@@ -1,6 +1,213 @@
 {
  "components": {
   "schemas": {
+   "Book": {
+    "properties": {
+     "concepts": {
+      "items": {
+       "$ref": "#/components/schemas/ConceptOut"
+      },
+      "title": "Concepts",
+      "type": "array"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version",
+     "concepts"
+    ],
+    "title": "Book",
+    "type": "object"
+   },
+   "Change": {
+    "description": "Only what is given is changed.",
+    "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "heading": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Heading"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "enum": [
+         "illustration",
+         "diagram",
+         "map"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kind"
+     },
+     "meaning": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Meaning"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "plural": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plural"
+     },
+     "subject_group": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Subject Group"
+     },
+     "variants": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Variants"
+     }
+    },
+    "title": "Change",
+    "type": "object"
+   },
+   "ConceptOut": {
+    "description": "A concept as apps read it. `merged` are the ids of concepts found to be this one, each with the tags of the\nassets it meant, so an app holding an old id still finds the thing.",
+    "properties": {
+     "category": {
+      "title": "Category",
+      "type": "string"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "heading": {
+      "title": "Heading",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "meaning": {
+      "title": "Meaning",
+      "type": "string"
+     },
+     "merged": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Merged",
+      "type": "object"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "names": {
+      "items": {
+       "$ref": "#/components/schemas/Name-Output"
+      },
+      "title": "Names",
+      "type": "array"
+     },
+     "plural": {
+      "title": "Plural",
+      "type": "string"
+     },
+     "subject_group": {
+      "title": "Subject Group",
+      "type": "string"
+     },
+     "variants": {
+      "title": "Variants",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "heading",
+     "plural",
+     "kind",
+     "category",
+     "subject_group",
+     "meaning",
+     "description",
+     "variants",
+     "names",
+     "merged"
+    ],
+    "title": "ConceptOut",
+    "type": "object"
+   },
    "DomainSummary": {
     "properties": {
      "approved": {
@@ -55,6 +262,29 @@
      "files"
     ],
     "title": "DomainSummary",
+    "type": "object"
+   },
+   "Ensured": {
+    "description": "`tags` are what the name asked for stands for (\"double bed\" answers bed, `double`).",
+    "properties": {
+     "concept": {
+      "$ref": "#/components/schemas/ConceptOut"
+     },
+     "created": {
+      "title": "Created",
+      "type": "boolean"
+     },
+     "tags": {
+      "title": "Tags",
+      "type": "string"
+     }
+    },
+    "required": [
+     "concept",
+     "tags",
+     "created"
+    ],
+    "title": "Ensured",
     "type": "object"
    },
    "EntryDetail": {
@@ -949,6 +1179,145 @@
     "title": "MeaningText",
     "type": "object"
    },
+   "Merge": {
+    "properties": {
+     "other": {
+      "title": "Other",
+      "type": "integer"
+     },
+     "tags": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Tags",
+      "type": "array"
+     }
+    },
+    "required": [
+     "other"
+    ],
+    "title": "Merge",
+    "type": "object"
+   },
+   "Name-Input": {
+    "properties": {
+     "source": {
+      "default": "added",
+      "title": "Source",
+      "type": "string"
+     },
+     "tags": {
+      "default": "",
+      "title": "Tags",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "Name",
+    "type": "object"
+   },
+   "Name-Output": {
+    "properties": {
+     "source": {
+      "default": "added",
+      "title": "Source",
+      "type": "string"
+     },
+     "tags": {
+      "default": "",
+      "title": "Tags",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text",
+     "tags",
+     "source"
+    ],
+    "title": "Name",
+    "type": "object"
+   },
+   "NewConcept": {
+    "description": "What an app knows of a thing it has an asset of. `strict` matches an existing concept by its own name or heading\nonly, for an app handing over concepts it held itself, two of which may share a looser name.",
+    "properties": {
+     "category": {
+      "default": "",
+      "title": "Category",
+      "type": "string"
+     },
+     "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+     },
+     "heading": {
+      "default": "",
+      "title": "Heading",
+      "type": "string"
+     },
+     "kind": {
+      "default": "illustration",
+      "enum": [
+       "illustration",
+       "diagram",
+       "map"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "meaning": {
+      "default": "",
+      "title": "Meaning",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "names": {
+      "items": {
+       "$ref": "#/components/schemas/Name-Input"
+      },
+      "title": "Names",
+      "type": "array"
+     },
+     "plural": {
+      "default": "",
+      "title": "Plural",
+      "type": "string"
+     },
+     "strict": {
+      "default": false,
+      "title": "Strict",
+      "type": "boolean"
+     },
+     "subject_group": {
+      "default": "",
+      "title": "Subject Group",
+      "type": "string"
+     },
+     "variants": {
+      "default": "",
+      "title": "Variants",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "NewConcept",
+    "type": "object"
+   },
    "OtherName": {
     "properties": {
      "kind": {
@@ -1174,6 +1543,19 @@
      "type"
     ],
     "title": "ValidationError",
+    "type": "object"
+   },
+   "Version": {
+    "properties": {
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version"
+    ],
+    "title": "Version",
     "type": "object"
    },
    "WordList": {
@@ -1544,6 +1926,310 @@
      }
     },
     "summary": "Get System"
+   }
+  },
+  "/api/v1/concepts": {
+   "get": {
+    "operationId": "get_concepts_api_v1_concepts_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Book"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Concepts"
+   },
+   "post": {
+    "operationId": "post_concept_api_v1_concepts_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewConcept"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ensured"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Post Concept"
+   }
+  },
+  "/api/v1/concepts/version": {
+   "get": {
+    "operationId": "get_concepts_version_api_v1_concepts_version_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Version"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Concepts Version"
+   }
+  },
+  "/api/v1/concepts/{id}": {
+   "get": {
+    "operationId": "get_concept_api_v1_concepts__id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConceptOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Concept"
+   },
+   "patch": {
+    "operationId": "patch_concept_api_v1_concepts__id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Change"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConceptOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Patch Concept"
+   }
+  },
+  "/api/v1/concepts/{id}/merge": {
+   "post": {
+    "operationId": "post_concept_merge_api_v1_concepts__id__merge_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Merge"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConceptOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Post Concept Merge"
+   }
+  },
+  "/api/v1/concepts/{id}/names": {
+   "delete": {
+    "operationId": "delete_concept_name_api_v1_concepts__id__names_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "text",
+      "required": true,
+      "schema": {
+       "maxLength": 200,
+       "minLength": 1,
+       "title": "Text",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConceptOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Concept Name"
+   },
+   "post": {
+    "operationId": "post_concept_name_api_v1_concepts__id__names_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Name-Input"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConceptOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Post Concept Name"
    }
   },
   "/api/v1/find": {

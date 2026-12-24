@@ -4,6 +4,13 @@ Newest first, grouped by day. One entry per change, in the same commit or PR as 
 
 ## 2026-12-24
 
+**Concepts the apps hold assets of (branch `claude/concepts`)**
+Jonathan: Etch and threedee should not keep their own words and concepts; each asset holds a reference to the entry here, with its variants.
+
+- **new** `src/taxonomy/concepts.py`, `models.py`, migration: `concepts`, `concept_names` and a revision number. An import fills them from the picture catalogue (a `variant_of` row becomes tagged names of its concept) and keeps ids and whatever apps added.
+- `server/app.py`: `/api/v1/concepts`, read and write. The first routes here that write; vocabularies still change only by import.
+- **new** `tests/unit/test_concepts.py`. strata-python 1.0.36 (`assets.names`).
+
 **Word lists and pictures other apps can read, joined by meaning (branch `claude/project-thread-iesqfr`)**
 Jonathan: "prioritise getting the word lists in so etch and new app threedee can switch. plus flashtap". Word lists and pictures now move before the glossaries.
 

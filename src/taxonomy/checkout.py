@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from strata_python.contracts import ApiModel
 from strata_python.files import write_bytes_atomic
 
-from taxonomy import grammar
+from taxonomy import concepts, grammar
 from taxonomy.grammar import Record, fold
 from taxonomy.models import Domain, Entry, Field, File, Link, Meaning, Name, Prose, Use
 
@@ -321,6 +321,7 @@ def import_checkout(db: Session, folder: str | Path, domains: Sequence[str] = ()
                     reports.append(_import_file(db, domain, path, rel))
                 except ValueError as e:
                     raise ValueError(f"{rel}: {e}") from e
+        concepts.sync(db)
         db.commit()
     except BaseException:
         db.rollback()
@@ -416,6 +417,7 @@ def import_ranked_words(db: Session, folder: str | Path) -> ImportedFile:
     report = _update(file, entries)
     if file.sha256 != _sha(text):
         file.sha256, file.changed = _sha(text), datetime.datetime.now(datetime.UTC)
+    concepts.sync(db)  # a ranked word can be another word for a picture
     db.commit()
     return report
 

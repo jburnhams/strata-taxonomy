@@ -185,3 +185,53 @@ class Use(Base):
     use: Mapped[str] = mapped_column(String(20))  # main, also or blank
     settled_by: Mapped[str] = mapped_column(String(40))
     file_id: Mapped[int] = mapped_column(ForeignKey("files.id", ondelete="CASCADE"), index=True, init=False)
+
+
+class Concept(Base):
+    """A thing an app has assets of (a picture, a 3D model), and everything said about it. Apps keep only its `id`, so a
+    row is never deleted: one found to be another thing is `merged_into` it, and `merged_tags` says which of its assets
+    that was ("sliced"). Filled from the picture catalogue on import (`catalogue` is the row's id there) and added to by
+    apps, which the catalogue's files do not hold: `concepts.py`."""
+
+    __tablename__ = "concepts"
+    __table_args__ = {"sqlite_autoincrement": True}  # noqa: RUF012 - an id an app holds never comes to mean another
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, init=False)
+    name: Mapped[str] = mapped_column(String(120), unique=True)
+    heading: Mapped[str] = mapped_column(String(160), default="")
+    plural: Mapped[str] = mapped_column(String(120), default="")
+    kind: Mapped[str] = mapped_column(String(20), default="illustration")  # illustration, diagram or map
+    category: Mapped[str] = mapped_column(String(60), default="")
+    subject_group: Mapped[str] = mapped_column(String(40), default="")
+    meaning: Mapped[str] = mapped_column(String(40), default="", index=True)  # oewn-02141851-n, when it fits exactly
+    description: Mapped[str] = mapped_column(String(400), default="")
+    variants: Mapped[str] = mapped_column(String(400), default="")  # "cut: whole sliced"
+    catalogue: Mapped[str] = mapped_column(String(40), default="", index=True)
+    merged_into: Mapped[int | None] = mapped_column(ForeignKey("concepts.id"), default=None, index=True)
+    merged_tags: Mapped[str] = mapped_column(String(400), default="")
+    names: Mapped[list["ConceptName"]] = relationship(
+        cascade="all, delete-orphan", order_by="ConceptName.id", default_factory=list
+    )
+
+
+class ConceptName(Base):
+    """Another word for a concept. `source` says who gave it: the catalogue's own are replaced on each import, every
+    other is kept. `tags` are the assets it means: "double bed" is bed, tagged double."""
+
+    __tablename__ = "concept_names"
+    __table_args__ = (UniqueConstraint("concept_id", "text"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, init=False)
+    text: Mapped[str] = mapped_column(String(120), index=True)
+    source: Mapped[str] = mapped_column(String(20))
+    tags: Mapped[str] = mapped_column(String(400), default="")
+    concept_id: Mapped[int] = mapped_column(ForeignKey("concepts.id", ondelete="CASCADE"), index=True, init=False)
+
+
+class Revision(Base):
+    """One row, counted up with every change to the concepts, so an app can ask whether the copy it holds is current."""
+
+    __tablename__ = "revisions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    number: Mapped[int] = mapped_column(Integer)
