@@ -54,7 +54,7 @@ def test_an_import_updates_in_place_and_says_what_changed(db_session: Session, r
     before = ids(db_session)
     edit(repo, GLOSSARY, "nudge, mid-run message", "nudge")
     edit(repo, GLOSSARY, "### eval (`eval`)", "### agent eval (`eval`)")
-    edit(repo, WORDS, "boat,boat,,transport,ship,boats,candidate\n", "duck,duck,,animal,,ducks,candidate\n")
+    edit(repo, WORDS, "boat,boat,,transport,ship,boats,,candidate\n", "duck,duck,,animal,,ducks,,candidate\n")
     reports = {r.path: (r.added, r.changed, r.removed) for r in checkout.import_checkout(db_session, repo)}
     assert reports[GLOSSARY] == (0, 2, 0)
     assert reports[WORDS] == (1, 0, 1)
@@ -112,7 +112,7 @@ def test_a_file_that_cannot_be_read_leaves_the_database_as_it_was(db_session: Se
     checkout.import_checkout(db_session, repo)
     edit(repo, "domains/agents/facets.md", "about?", "for?")
     with (repo / WORDS).open("a", encoding="utf8", newline="") as f:
-        f.write("pig,pig,,animal,,pigs,approved\n")
+        f.write("pig,pig,,animal,,pigs,,approved\n")
     with pytest.raises(ValueError, match=r"picture-words\.csv: these identifiers are used more than once: pig"):
         checkout.import_checkout(db_session, repo)
     area = vocabulary.entry(db_session, "agents", "facets", "area")

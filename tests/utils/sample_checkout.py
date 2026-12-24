@@ -100,10 +100,29 @@ CONCEPTS = "\r\n".join(
 )
 
 WORDS = """\
-id,word,aliases,category,related_confusables,plural,status
-boat,boat,,transport,ship,boats,candidate
-ship,ship,,transport,boat,ships,candidate
-pig,pig,"hog, swine",animal,,pigs,approved
+id,word,aliases,category,related_confusables,plural,picture_ref,status
+boat,boat,,transport,ship,boats,,candidate
+ship,ship,,transport,boat,ships,milk,candidate
+pig,pig,"hog, swine",animal,,pigs,,approved
+"""
+
+MEANINGS = """\
+id,part_of_speech,words,definition,topic,kind_of,wikidata
+oewn-1-n,noun,thing,what there is,Tops,,
+oewn-2-n,noun,animal|beast,a living thing that moves,Tops,oewn-1-n,Q729
+oewn-3-n,noun,pig|hog,a farm animal,animal,oewn-2-n,Q787
+oewn-4-n,noun,milk,"a white drink, from a cow",food,oewn-1-n,
+oewn-5-v,verb,pig,to eat greedily,consumption,,
+"""
+
+LINKS = """\
+list,id,label,relation,meaning,use,settled_by
+picture,10,milk,exact,oewn-4-n,main,all
+picture,12,pig,exact,oewn-3-n,main,all
+place,Q21,England,exact,oewn-1-n,main,wikidata
+word,pig,pig,exact,oewn-3-n,main,all
+word,pig,pig,exact,oewn-5-v,also,majority
+word,the,the,none,,,not in WordNet
 """
 
 FILES = {
@@ -125,6 +144,14 @@ def write_checkout(root: Path) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(text.encode("utf8"))
     return root
+
+
+def write_meanings(root: Path) -> None:
+    """What the words and pictures mean (`data/meanings`), for the tests that are about it."""
+    folder = root / "data" / "meanings"
+    folder.mkdir(parents=True)
+    for name, text in {"meanings.csv": MEANINGS, "links.csv": LINKS, "README.md": "# Meanings\n"}.items():
+        (folder / name).write_bytes(text.encode("utf8"))
 
 
 def edit(root: Path, rel: str, old: str, new: str) -> None:

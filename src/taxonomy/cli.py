@@ -1,6 +1,7 @@
 """Command line. From strata-python: `doctor` (versions and imports), `set` (a setting), `serve` (the web server) and
 `openapi` (the schema file the web app's types are generated from). The app's own: `import` and `export` (a checkout of
-the taxonomies repository), `set-exported` (what an export includes), `domains` and `lookup`, `outside` (the published
+the taxonomies repository), `import-words` (learning-research's ranked words), `find` (an everyday word),
+`set-exported` (what an export includes), `domains` and `lookup`, `outside` (the published
 sources a term is checked against) and `check-terms` (a second, blind reader for the match tables, on strata-agent)."""
 
 import argparse
@@ -14,7 +15,7 @@ from strata_python import cli as shared
 from strata_python.clients import agent
 from strata_python.http import HttpError
 
-from taxonomy import __version__, checkout, db, outside, reading, settings, vocabulary
+from taxonomy import __version__, checkout, db, outside, reading, settings, vocabulary, wordlists
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -68,6 +69,31 @@ def cmd_import(args: argparse.Namespace) -> int:
     for r in reports:
         print(f"  {r.path}: {r.entries} entries, {r.added} added, {r.changed} changed, {r.removed} removed")
     print(f"imported {sum(r.entries for r in reports)} entries from {len(reports)} files")
+    return 0
+
+
+def cmd_import_words(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        r = checkout.import_ranked_words(s, args.folder)
+    print(f"  {r.path}: {r.entries} words, {r.added} added, {r.changed} changed, {r.removed} removed")
+    return 0
+
+
+def cmd_find(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        f = wordlists.find(s, " ".join(args.words))
+    if args.json:
+        print(f.model_dump_json(indent=1))
+    else:
+        for p in f.pictures:
+            print(f"  picture: {p.name}  [by {p.by}]")
+        for w in f.words:
+            print(f"  on the list {w.list}: {w.label}")
+        for m in f.meanings:
+            print(f"  {m.part_of_speech}: {m.definition}  [{m.id}{', ' + m.use if m.use else ''}]")
+    if not (f.pictures or f.words or f.meanings):
+        print("  (nothing found)", file=sys.stderr)
+        return 1
     return 0
 
 
@@ -185,6 +211,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     e = files_command("export", "write the exported files back into a checkout", cmd_export)
     e.add_argument("--check", action="store_true", help="write nothing; exit 1 when a file differs")
     e.add_argument("--force", action="store_true", help="replace files edited in the checkout since the last import")
+    w = sub.add_parser("import-words", help="read learning-research's ranked words; they are never exported")
+    w.add_argument("folder", help="folder of a learning-research checkout")
+    w.set_defaults(fn=said(cmd_import_words))
+    n = sub.add_parser("find", help="an everyday word: its meanings, its pictures and the lists it is on")
+    n.add_argument("words", nargs="+")
+    n.add_argument("--json", action="store_true")
+    n.set_defaults(fn=said(cmd_find))
     x = sub.add_parser("set-exported", help="choose whether a domain or a file is part of the export")
     x.add_argument("name", help="a domain, or a file's path such as domains/pictures/concepts.csv")
     x.add_argument("exported", choices=("yes", "no"))

@@ -4,7 +4,8 @@ The repository's files are what every reader uses (agents without access to this
 site), so an export must give them back exactly: an entry nobody changed is written byte for byte as it was read. Only
 files marked as exported are written, which is what lets the database hold more than the repository publishes.
 
-What is read: each domain's `glossary.md` and `facets.md`, and its lists (`concepts.csv`, `wordlists/*.csv`). A domain's
+What is read: each domain's `glossary.md` and `facets.md`, and its lists (`concepts.csv`, `wordlists/*.csv`); and
+`data/meanings/`, which says what each word, picture and place means, as a domain of its own called `meanings`. A domain's
 scope, changelog, requests and rounds stay in the repository only: they are the record of how a vocabulary was agreed,
 not the vocabulary."""
 
@@ -22,7 +23,7 @@ from strata_python.files import write_bytes_atomic
 
 from taxonomy import grammar
 from taxonomy.grammar import Record, fold
-from taxonomy.models import Domain, Entry, Field, File, Link, Name, Prose
+from taxonomy.models import Domain, Entry, Field, File, Link, Meaning, Name, Prose, Use
 
 # A domain's old name, still used in some links (taxonomies tools/term.py, RENAMED).
 RENAMED = {"prompts": "agents"}
@@ -36,6 +37,20 @@ LINK_FIELDS = {
 }
 # The same for a list's columns: entries of the same list.
 LINK_COLUMNS = {"same_as_ids": "Same as", "variant_of": "Variant of", "related_confusables": "Confusable with"}
+
+MEANINGS = "meanings"
+# The files of data/meanings that have tables of their own: each column and the attribute it is kept in.
+MEANING_COLUMNS = {
+    "id": "key",
+    **{c: c for c in ("part_of_speech", "words", "definition", "topic", "kind_of", "wikidata")},
+}
+USE_COLUMNS = {
+    "list": "source",
+    "id": "key",
+    **{c: c for c in ("label", "relation", "meaning", "use", "settled_by")},
+}
+
+RANKED_WORDS = "design/priority-words.csv"
 
 ADDRESS = re.compile(r"`(?:([\w-]+):)?([\w-]+)`")
 
@@ -75,6 +90,8 @@ def _root(folder: str | Path) -> Path:
 
 
 def _sources(folder: Path) -> list[Path]:
+    if folder.parent.name == "data":
+        return [p for n in ("meanings.csv", "links.csv") if (p := folder / n).is_file()]
     named = [folder / n for n in ("glossary.md", "facets.md", "concepts.csv")]
     return [p for p in named if p.is_file()] + sorted((folder / "wordlists").glob("*.csv"))
 
@@ -192,12 +209,55 @@ def _update(file: File, entries: list[Entry]) -> ImportedFile:
     return ImportedFile(path=file.path, entries=len(kept), added=added, changed=changed, removed=len(old))
 
 
+def _import_rows(db: Session, file: File, text: str) -> ImportedFile:
+    """A file of data/meanings. Nothing points at its rows by row, so a changed file's are simply replaced."""
+    before = {_row(r) for r in _data_rows(file)}
+    report = ImportedFile(path=file.path, entries=len(before), added=0, changed=0, removed=0)
+    if file.sha256 == _sha(text):
+        return report
+    table = grammar.parse_csv(text)
+    columns = _data_columns(file.path)
+    if table.columns != list(columns):
+        raise ValueError(f"its columns are {', '.join(table.columns)}; expected {', '.join(columns)}")
+    rows = [{columns[c]: v for c, v in r.items()} for r in table.rows]
+    keys = [r["key"] for r in rows]
+    if columns is MEANING_COLUMNS and len(set(keys)) < len(keys):
+        raise ValueError("a meaning is listed twice")
+    file.columns, file.newline, file.meanings, file.uses = table.columns, table.newline, [], []
+    db.flush()  # the old rows go before the new ones come, since a meaning's id is unique
+    if columns is MEANING_COLUMNS:
+        file.meanings = [Meaning(position=i, **r) for i, r in enumerate(rows)]
+    else:
+        file.uses = [Use(position=i, **r) for i, r in enumerate(rows)]
+    file.sha256, file.changed = _sha(text), datetime.datetime.now(datetime.UTC)
+    db.flush()
+    after = {_row(r) for r in _data_rows(file)}
+    # A changed row counts as one gone and one added: a word's rows have no id that would pair them.
+    return ImportedFile(
+        path=file.path, entries=len(rows), added=len(after - before), changed=0, removed=len(before - after)
+    )
+
+
+def _data_columns(path: str) -> dict[str, str]:
+    return MEANING_COLUMNS if path.endswith("/meanings.csv") else USE_COLUMNS
+
+
+def _data_rows(file: File) -> Sequence[Meaning | Use]:
+    return file.meanings if _data_columns(file.path) is MEANING_COLUMNS else file.uses
+
+
+def _row(r: Meaning | Use) -> tuple[str, ...]:
+    return tuple(getattr(r, a) for a in (MEANING_COLUMNS if isinstance(r, Meaning) else USE_COLUMNS).values())
+
+
 def _import_file(db: Session, domain: Domain, path: Path, rel: str) -> ImportedFile:
     text, slug = _read(path), path.stem
     file = next((f for f in domain.files if f.path == rel), None)
     if file is None:
         file = File(path=rel, slug=slug, sha256="", changed=datetime.datetime.now(datetime.UTC))
         domain.files.append(file)
+    if domain.name == MEANINGS:
+        return _import_rows(db, file, text)
     prose: list[Prose] = []
     entries: list[Entry] = []
     if path.suffix == ".csv":
@@ -226,18 +286,24 @@ def _import_file(db: Session, domain: Domain, path: Path, rel: str) -> ImportedF
     return report
 
 
+def _size(file: File) -> int:
+    return len(file.entries) + len(file.meanings) + len(file.uses)
+
+
 def import_checkout(db: Session, folder: str | Path, domains: Sequence[str] = ()) -> list[ImportedFile]:
     """Read the chosen domains (all of them by default) into the database, replacing what it holds of them. All or
     nothing: one file that cannot be read exactly leaves the database as it was."""
     root = _root(folder)
     there = sorted(p.parent.name for p in (root / "domains").glob("*/glossary.md"))
+    if (root / "data" / MEANINGS).is_dir():
+        there.append(MEANINGS)
     for name in domains:
         if name not in there:
             raise ValueError(f"There is no domain {name} in {root}. It has: {', '.join(there)}.")
     reports: list[ImportedFile] = []
     try:
         for name in domains or there:
-            home = root / "domains" / name
+            home = root / ("data" if name == MEANINGS else "domains") / name
             domain = db.scalar(select(Domain).where(Domain.name == name))
             if domain is None:
                 domain = Domain(name=name)
@@ -248,9 +314,7 @@ def import_checkout(db: Session, folder: str | Path, domains: Sequence[str] = ()
                 # Gone from the repository, so gone here too, or the next export would bring it back. A file that has
                 # never been in the repository (kept here only, or not exported yet) is not judged by its absence.
                 if file.path not in sources and file.exported and file.sha256:
-                    reports.append(
-                        ImportedFile(path=file.path, entries=0, added=0, changed=0, removed=len(file.entries))
-                    )
+                    reports.append(ImportedFile(path=file.path, entries=0, added=0, changed=0, removed=_size(file)))
                     domain.files.remove(file)
             for rel, path in sources.items():
                 try:
@@ -269,6 +333,9 @@ def import_checkout(db: Session, folder: str | Path, domains: Sequence[str] = ()
 
 def render(file: File) -> str:
     """The file's text, from the database alone."""
+    if file.columns is not None and file.domain.name == MEANINGS:
+        rows = [dict(zip(file.columns, _row(r), strict=True)) for r in _data_rows(file)]
+        return grammar.render_csv(grammar.Table(columns=file.columns, newline=file.newline, rows=rows))
     if file.columns is not None:
         rows = [{f.name: f.value for f in e.fields} for e in file.entries]
         return grammar.render_csv(grammar.Table(columns=file.columns, newline=file.newline, rows=rows))
@@ -319,6 +386,38 @@ def export_checkout(
         file.sha256, file.changed = _sha(text), datetime.datetime.now(datetime.UTC)
     db.commit()
     return reports
+
+
+def import_ranked_words(db: Session, folder: str | Path) -> ImportedFile:
+    """Read learning-research's ranked words (`design/priority-words.csv`) as a list of the `learning` domain. That
+    repository is private and owns them, so they are kept here only and never exported. A word is its own id there."""
+    path = Path(folder) / RANKED_WORDS
+    if not path.is_file():
+        raise ValueError(f"{folder} is not a checkout of learning-research: it has no {RANKED_WORDS}.")
+    domain = db.scalar(select(Domain).where(Domain.name == "learning"))
+    if domain is None:
+        raise ValueError("Import the taxonomies repository first: there is no learning domain to put the words in.")
+    text, rel = _read(path), f"learning-research/{RANKED_WORDS}"
+    table = grammar.parse_csv(text)
+    if missing := {"word", "lemma", "rank"} - set(table.columns):
+        raise ValueError(f"{path} lacks the column(s) {', '.join(sorted(missing))}.")
+    file = next((f for f in domain.files if f.path == rel), None)
+    if file is None:
+        file = File(path=rel, slug=path.stem, sha256="", changed=datetime.datetime.now(datetime.UTC), exported=False)
+        domain.files.append(file)
+    file.columns, file.newline = table.columns, table.newline
+    entries: list[Entry] = []
+    for i, r in enumerate(table.rows):
+        e = _from_row({"id": r["word"], **r}, table.columns, domain.name, file.slug)
+        e.position = i
+        entries.append(e)
+    if len({e.key for e in entries}) < len(entries):
+        raise ValueError(f"{path} lists a word twice.")
+    report = _update(file, entries)
+    if file.sha256 != _sha(text):
+        file.sha256, file.changed = _sha(text), datetime.datetime.now(datetime.UTC)
+    db.commit()
+    return report
 
 
 def set_exported(db: Session, name: str, on: bool) -> list[str]:

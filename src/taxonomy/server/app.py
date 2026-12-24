@@ -8,7 +8,13 @@ error answers ({detail, payload}) and the web app's pages. This app's own routes
     GET /api/domains                  every domain, what it holds and which files are exported
     GET /api/entries?q=&domain=&kind=&status=&after=&limit=   entries for some words, best first (a Page: items, next)
     GET /api/entries/{domain}/{file}/{key}   one entry with its links both ways
+    GET /api/v1/lists                 the word lists and the picture catalogue, each with the version of what it holds
+    GET /api/v1/lists/{name}          one of them whole, with every item's meaning: what an app loads and keeps
+    GET /api/v1/find?name=            one everyday word: its pictures, meanings and the lists it is on
+    GET /api/v1/meanings/{id}         one meaning: what it is a kind of, its kinds, and what of ours has it
     /mcp, /mcp/blind                  the same and the outside sources as MCP tools for agents (mcp_tools.py)
+
+The routes under /api/v1 are for other apps (Etch, threedee, Flashtap): a field there is added, never renamed or removed.
 
 The API only reads. Vocabularies change through `taxonomy import`, because the taxonomies repository's files are still
 where they are written.
@@ -28,7 +34,7 @@ from strata_python import web
 from strata_python.contracts import Page
 from strata_python.db.web import DbSession, add_database
 
-from taxonomy import __version__, db, settings, system, vocabulary
+from taxonomy import __version__, db, settings, system, vocabulary, wordlists
 from taxonomy.server.mcp_tools import add_mcp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -71,6 +77,23 @@ def create_app() -> FastAPI:
     @app.get("/api/entries/{domain}/{file}/{key}")
     def get_entry(domain: str, file: str, key: str, s: DbSession) -> vocabulary.EntryDetail:
         return vocabulary.entry(s, domain, file, key)
+
+    @app.get("/api/v1/lists")
+    def get_lists(s: DbSession) -> list[wordlists.ListSummary]:
+        return wordlists.lists(s)
+
+    @app.get("/api/v1/lists/{name}")
+    def get_list(name: str, s: DbSession) -> wordlists.WordList:
+        return wordlists.read(s, name)
+
+    # The name is a query value, not part of the path, so "9/11" and "fish & chips" arrive as they are.
+    @app.get("/api/v1/find")
+    def get_find(s: DbSession, name: Annotated[str, Query(min_length=1, max_length=200)]) -> wordlists.Found:
+        return wordlists.find(s, name)
+
+    @app.get("/api/v1/meanings/{id}")
+    def get_meaning(id: str, s: DbSession) -> wordlists.MeaningDetail:
+        return wordlists.meaning(s, id)
 
     add_mcp(app, lambda: Session(records.engine()))
     web.add_web(app, STATIC, LANDING)  # last: its catch-all serves the web app at every other path

@@ -106,6 +106,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Find */
+        get: operations["get_find_api_v1_find_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Lists */
+        get: operations["get_lists_api_v1_lists_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lists/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get List */
+        get: operations["get_list_api_v1_lists__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meanings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Meaning */
+        get: operations["get_meaning_api_v1_meanings__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mcp": {
         parameters: {
             query?: never;
@@ -258,6 +326,64 @@ export interface components {
             /** Total Bytes */
             total_bytes: number | null;
         };
+        /** Found */
+        Found: {
+            /** Meanings */
+            meanings: components["schemas"]["FoundMeaning"][];
+            /** Name */
+            name: string;
+            /** Pictures */
+            pictures: components["schemas"]["FoundPicture"][];
+            /** Words */
+            words: components["schemas"]["ListedWord"][];
+        };
+        /**
+         * FoundMeaning
+         * @description `use` is `main` or `also` when a reader settled it for this word, and None when WordNet merely has the word there.
+         */
+        FoundMeaning: {
+            /** Definition */
+            definition: string;
+            /** Id */
+            id: string;
+            /** Kind Of */
+            kind_of: string[];
+            /** Part Of Speech */
+            part_of_speech: string;
+            /** Topic */
+            topic: string;
+            /** Use */
+            use: string | null;
+            /** Wikidata */
+            wikidata: string | null;
+            /** Words */
+            words: string[];
+        };
+        /**
+         * FoundPicture
+         * @description A picture concept, by the name Etch knows it by. `by` is how it was found, surest first: `chosen` for this word on
+         *     a word list, called the same `name` (its heading, or its plural), or with the same `meaning`. A variant ("cat face")
+         *     names the concept it belongs to.
+         */
+        FoundPicture: {
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "chosen" | "name" | "meaning";
+            /** Heading */
+            heading: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Relation */
+            relation: string | null;
+            /** Variant */
+            variant: string | null;
+            /** Variant Of */
+            variant_of: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -290,6 +416,13 @@ export interface components {
             /** Status */
             status: string | null;
         };
+        /** Labelled */
+        Labelled: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
         /**
          * LinkTo
          * @description A link to or from an entry. `label` is None when the target is not in the database.
@@ -305,6 +438,108 @@ export interface components {
             kind: string;
             /** Label */
             label: string | null;
+        };
+        /**
+         * ListItem
+         * @description `meaning` is the main one and `also` others that are common; `relation` says how well it fits: `exact`, `close`
+         *     or `broad` (the item is one kind of it). `fields` is the item's row as the list has it, blank cells left out.
+         */
+        ListItem: {
+            /** Also */
+            also: string[];
+            /** Fields */
+            fields: {
+                [key: string]: string;
+            };
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Meaning */
+            meaning: string | null;
+            /** Names */
+            names: components["schemas"]["OtherName"][];
+            /** Relation */
+            relation: string | null;
+            /** Status */
+            status: string | null;
+        };
+        /** ListSummary */
+        ListSummary: {
+            /** Domain */
+            domain: string;
+            /** Items */
+            items: number;
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+            /** Version */
+            version: string;
+        };
+        /** ListedWord */
+        ListedWord: {
+            /** Fields */
+            fields: {
+                [key: string]: string;
+            };
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** List */
+            list: string;
+        };
+        /**
+         * MeaningDetail
+         * @description `above` runs from the nearest kind to the most general. `kinds` are the meanings directly below it here: only
+         *     those our lists use or that stand above one, not all of WordNet's.
+         */
+        MeaningDetail: {
+            /** Above */
+            above: components["schemas"]["MeaningText"][];
+            /** Definition */
+            definition: string;
+            /** Held By Pictures */
+            held_by_pictures: components["schemas"]["Labelled"][];
+            /** Held By Places */
+            held_by_places: components["schemas"]["Labelled"][];
+            /** Held By Words */
+            held_by_words: components["schemas"]["Labelled"][];
+            /** Id */
+            id: string;
+            /** Kind Of */
+            kind_of: string[];
+            /** Kinds */
+            kinds: components["schemas"]["MeaningText"][];
+            /** Part Of Speech */
+            part_of_speech: string;
+            /** Topic */
+            topic: string;
+            /** Wikidata */
+            wikidata: string | null;
+            /** Words */
+            words: string[];
+        };
+        /**
+         * MeaningText
+         * @description A meaning in WordNet's words. `kind_of` are the ids of the meanings directly above it.
+         */
+        MeaningText: {
+            /** Definition */
+            definition: string;
+            /** Id */
+            id: string;
+            /** Kind Of */
+            kind_of: string[];
+            /** Part Of Speech */
+            part_of_speech: string;
+            /** Topic */
+            topic: string;
+            /** Wikidata */
+            wikidata: string | null;
+            /** Words */
+            words: string[];
         };
         /** OtherName */
         OtherName: {
@@ -381,6 +616,26 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * WordList
+         * @description A whole list. `meanings` holds every meaning its items name, so a reader needs no second request.
+         */
+        WordList: {
+            /** Domain */
+            domain: string;
+            /** Items */
+            items: components["schemas"]["ListItem"][];
+            /** Meanings */
+            meanings: {
+                [key: string]: components["schemas"]["MeaningText"];
+            };
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+            /** Version */
+            version: string;
         };
     };
     responses: never;
@@ -573,6 +828,119 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StrataTaxonomySystemInfo"];
+                };
+            };
+        };
+    };
+    get_find_api_v1_find_get: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Found"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_lists_api_v1_lists_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListSummary"][];
+                };
+            };
+        };
+    };
+    get_list_api_v1_lists__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_meaning_api_v1_meanings__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeaningDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

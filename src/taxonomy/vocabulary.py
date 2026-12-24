@@ -11,6 +11,7 @@ from sqlalchemy import and_, case, exists, func, literal, or_, select
 from sqlalchemy.orm import Session, selectinload
 from strata_python.contracts import ApiModel, Page
 
+from taxonomy.checkout import MEANINGS
 from taxonomy.grammar import fold
 from taxonomy.models import Domain, Entry, Field, File, Link, Name
 
@@ -95,7 +96,8 @@ def _utc(t: datetime.datetime) -> datetime.datetime:
 
 
 def domains(db: Session) -> list[DomainSummary]:
-    """Every domain by name, with how much is in it and which of its files are exported."""
+    """Every domain by name, with how much is in it and which of its files are exported. `meanings` is left out: its rows
+    are WordNet's, not a vocabulary of ours (wordlists.py serves them)."""
     counts: dict[tuple[int, str, str | None], int] = {}
     per_file: dict[int, int] = {}
     q = select(Entry.file_id, Entry.kind, Entry.status, func.count()).group_by(Entry.file_id, Entry.kind, Entry.status)
@@ -103,7 +105,9 @@ def domains(db: Session) -> list[DomainSummary]:
         counts[file_id, kind, status] = n
         per_file[file_id] = per_file.get(file_id, 0) + n
     out: list[DomainSummary] = []
-    for d in db.scalars(select(Domain).options(selectinload(Domain.files)).order_by(Domain.name)):
+    for d in db.scalars(
+        select(Domain).options(selectinload(Domain.files)).where(Domain.name != MEANINGS).order_by(Domain.name)
+    ):
         ids = {f.id for f in d.files}
 
         def count(kind: Kind, status: str | None = None, ids: set[int] = ids) -> int:

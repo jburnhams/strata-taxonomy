@@ -324,6 +324,182 @@
     "title": "Folder",
     "type": "object"
    },
+   "Found": {
+    "properties": {
+     "meanings": {
+      "items": {
+       "$ref": "#/components/schemas/FoundMeaning"
+      },
+      "title": "Meanings",
+      "type": "array"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "pictures": {
+      "items": {
+       "$ref": "#/components/schemas/FoundPicture"
+      },
+      "title": "Pictures",
+      "type": "array"
+     },
+     "words": {
+      "items": {
+       "$ref": "#/components/schemas/ListedWord"
+      },
+      "title": "Words",
+      "type": "array"
+     }
+    },
+    "required": [
+     "name",
+     "pictures",
+     "words",
+     "meanings"
+    ],
+    "title": "Found",
+    "type": "object"
+   },
+   "FoundMeaning": {
+    "description": "`use` is `main` or `also` when a reader settled it for this word, and None when WordNet merely has the word there.",
+    "properties": {
+     "definition": {
+      "title": "Definition",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind_of": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Kind Of",
+      "type": "array"
+     },
+     "part_of_speech": {
+      "title": "Part Of Speech",
+      "type": "string"
+     },
+     "topic": {
+      "title": "Topic",
+      "type": "string"
+     },
+     "use": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Use"
+     },
+     "wikidata": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Wikidata"
+     },
+     "words": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Words",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "part_of_speech",
+     "words",
+     "definition",
+     "topic",
+     "kind_of",
+     "wikidata",
+     "use"
+    ],
+    "title": "FoundMeaning",
+    "type": "object"
+   },
+   "FoundPicture": {
+    "description": "A picture concept, by the name Etch knows it by. `by` is how it was found, surest first: `chosen` for this word on\na word list, called the same `name` (its heading, or its plural), or with the same `meaning`. A variant (\"cat face\")\nnames the concept it belongs to.",
+    "properties": {
+     "by": {
+      "enum": [
+       "chosen",
+       "name",
+       "meaning"
+      ],
+      "title": "By",
+      "type": "string"
+     },
+     "heading": {
+      "title": "Heading",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "relation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Relation"
+     },
+     "variant": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Variant"
+     },
+     "variant_of": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Variant Of"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "heading",
+     "by",
+     "relation",
+     "variant_of",
+     "variant"
+    ],
+    "title": "FoundPicture",
+    "type": "object"
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -417,6 +593,24 @@
     "title": "Hit",
     "type": "object"
    },
+   "Labelled": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label"
+    ],
+    "title": "Labelled",
+    "type": "object"
+   },
    "LinkTo": {
     "description": "A link to or from an entry. `label` is None when the target is not in the database.",
     "properties": {
@@ -456,6 +650,303 @@
      "label"
     ],
     "title": "LinkTo",
+    "type": "object"
+   },
+   "ListItem": {
+    "description": "`meaning` is the main one and `also` others that are common; `relation` says how well it fits: `exact`, `close`\nor `broad` (the item is one kind of it). `fields` is the item's row as the list has it, blank cells left out.",
+    "properties": {
+     "also": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Also",
+      "type": "array"
+     },
+     "fields": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Fields",
+      "type": "object"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "meaning": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Meaning"
+     },
+     "names": {
+      "items": {
+       "$ref": "#/components/schemas/OtherName"
+      },
+      "title": "Names",
+      "type": "array"
+     },
+     "relation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Relation"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "status",
+     "names",
+     "fields",
+     "meaning",
+     "relation",
+     "also"
+    ],
+    "title": "ListItem",
+    "type": "object"
+   },
+   "ListSummary": {
+    "properties": {
+     "domain": {
+      "title": "Domain",
+      "type": "string"
+     },
+     "items": {
+      "title": "Items",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "domain",
+     "path",
+     "items",
+     "version"
+    ],
+    "title": "ListSummary",
+    "type": "object"
+   },
+   "ListedWord": {
+    "properties": {
+     "fields": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Fields",
+      "type": "object"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "list": {
+      "title": "List",
+      "type": "string"
+     }
+    },
+    "required": [
+     "list",
+     "id",
+     "label",
+     "fields"
+    ],
+    "title": "ListedWord",
+    "type": "object"
+   },
+   "MeaningDetail": {
+    "description": "`above` runs from the nearest kind to the most general. `kinds` are the meanings directly below it here: only\nthose our lists use or that stand above one, not all of WordNet's.",
+    "properties": {
+     "above": {
+      "items": {
+       "$ref": "#/components/schemas/MeaningText"
+      },
+      "title": "Above",
+      "type": "array"
+     },
+     "definition": {
+      "title": "Definition",
+      "type": "string"
+     },
+     "held_by_pictures": {
+      "items": {
+       "$ref": "#/components/schemas/Labelled"
+      },
+      "title": "Held By Pictures",
+      "type": "array"
+     },
+     "held_by_places": {
+      "items": {
+       "$ref": "#/components/schemas/Labelled"
+      },
+      "title": "Held By Places",
+      "type": "array"
+     },
+     "held_by_words": {
+      "items": {
+       "$ref": "#/components/schemas/Labelled"
+      },
+      "title": "Held By Words",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind_of": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Kind Of",
+      "type": "array"
+     },
+     "kinds": {
+      "items": {
+       "$ref": "#/components/schemas/MeaningText"
+      },
+      "title": "Kinds",
+      "type": "array"
+     },
+     "part_of_speech": {
+      "title": "Part Of Speech",
+      "type": "string"
+     },
+     "topic": {
+      "title": "Topic",
+      "type": "string"
+     },
+     "wikidata": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Wikidata"
+     },
+     "words": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Words",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "part_of_speech",
+     "words",
+     "definition",
+     "topic",
+     "kind_of",
+     "wikidata",
+     "above",
+     "kinds",
+     "held_by_words",
+     "held_by_pictures",
+     "held_by_places"
+    ],
+    "title": "MeaningDetail",
+    "type": "object"
+   },
+   "MeaningText": {
+    "description": "A meaning in WordNet's words. `kind_of` are the ids of the meanings directly above it.",
+    "properties": {
+     "definition": {
+      "title": "Definition",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind_of": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Kind Of",
+      "type": "array"
+     },
+     "part_of_speech": {
+      "title": "Part Of Speech",
+      "type": "string"
+     },
+     "topic": {
+      "title": "Topic",
+      "type": "string"
+     },
+     "wikidata": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Wikidata"
+     },
+     "words": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Words",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "part_of_speech",
+     "words",
+     "definition",
+     "topic",
+     "kind_of",
+     "wikidata"
+    ],
+    "title": "MeaningText",
     "type": "object"
    },
    "OtherName": {
@@ -683,6 +1174,51 @@
      "type"
     ],
     "title": "ValidationError",
+    "type": "object"
+   },
+   "WordList": {
+    "description": "A whole list. `meanings` holds every meaning its items name, so a reader needs no second request.",
+    "properties": {
+     "domain": {
+      "title": "Domain",
+      "type": "string"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ListItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "meanings": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/MeaningText"
+      },
+      "title": "Meanings",
+      "type": "object"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "domain",
+     "path",
+     "version",
+     "items",
+     "meanings"
+    ],
+    "title": "WordList",
     "type": "object"
    }
   }
@@ -1008,6 +1544,147 @@
      }
     },
     "summary": "Get System"
+   }
+  },
+  "/api/v1/find": {
+   "get": {
+    "operationId": "get_find_api_v1_find_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "maxLength": 200,
+       "minLength": 1,
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Found"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Find"
+   }
+  },
+  "/api/v1/lists": {
+   "get": {
+    "operationId": "get_lists_api_v1_lists_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ListSummary"
+         },
+         "title": "Response Get Lists Api V1 Lists Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Lists"
+   }
+  },
+  "/api/v1/lists/{name}": {
+   "get": {
+    "operationId": "get_list_api_v1_lists__name__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WordList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get List"
+   }
+  },
+  "/api/v1/meanings/{id}": {
+   "get": {
+    "operationId": "get_meaning_api_v1_meanings__id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MeaningDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Meaning"
    }
   },
   "/mcp": {

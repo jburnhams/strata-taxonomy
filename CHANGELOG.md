@@ -4,6 +4,15 @@ Newest first, grouped by day. One entry per change, in the same commit or PR as 
 
 ## 2026-12-24
 
+**Word lists and pictures other apps can read, joined by meaning (branch `claude/project-thread-iesqfr`)**
+Jonathan: "prioritise getting the word lists in so etch and new app threedee can switch. plus flashtap". Word lists and pictures now move before the glossaries.
+
+- **new** `src/taxonomy/wordlists.py`, `server/app.py`: `GET /api/v1/lists`, `/lists/{name}` (a whole list with every item's meaning, and a version that changes when either does), `/find?name=` (the pictures, meanings and lists for one everyday word) and `/meanings/{id}`.
+- `src/taxonomy/models.py`, **new** migration: `meanings` and `uses`, tables of their own for taxonomies' `data/meanings/`. They are WordNet's records, so they stay out of the search for which term to use.
+- `src/taxonomy/checkout.py`, `cli.py`: `import` and `export` cover `data/meanings/`; **new** commands `import-words` (learning-research's 5,000 ranked words, never exported, since that repository is private) and `find`.
+- **new** `tests/unit/test_wordlists.py`; `tests/utils/sample_checkout.py`, `test_checkout.py`: the sample word list names a picture. `web/openapi.json`, `web/src/api.generated.ts`: regenerated.
+- `docs/moving-the-master.md`: the new order, and what Etch, threedee and Flashtap each read (**corrects** the row that said Etch keeps its own country names: it has a copy of taxonomies' places). `README.md`, `AGENTS.md`, `docs/deploying.md`: the commands.
+
 **The plan for making this app the master copy (branch `claude/project-thread-iesqfr`)**
 Jonathan: "end up with the master in new app and everything reading from there".
 

@@ -11,6 +11,8 @@ uv sync                                          # creates .venv from uv.lock (i
 uv run taxonomy doctor                           # check the environment
 uv run taxonomy import ../taxonomies             # read a checkout into the database (~/.taxonomy/taxonomy.db); again to update
 uv run taxonomy lookup nudge                     # which word to use: steer
+uv run taxonomy import-words ../learning-research # 5,000 ranked words, kept here only
+uv run taxonomy find torch                       # an everyday word: its pictures, meanings and lists
 uv run taxonomy domains                          # what is held, and which files are exported
 uv run taxonomy export ../taxonomies --check     # would an export change anything? exit 1 if so
 uv run taxonomy export ../taxonomies             # write the exported files; --domain agents for one domain
@@ -25,7 +27,7 @@ An export never replaces a file edited in the checkout since the last import: it
 
 The server code comes from [strata-python](https://github.com/jburnhams/strata-python) (`strata-python[db]`). Records are in a SQLite file in the app's home unless `STRATA_DB_URL` or `TAXONOMY_DATABASE_URL` names a database (the shared Postgres in a deployment). The API is typed end to end: `uv run taxonomy openapi` writes `web/openapi.json` and `cd web && npm run api-types` turns it into `web/src/api.generated.ts`.
 
-The API (see `/api/docs` on a running server): `GET /api/domains`, `GET /api/entries?q=&domain=&kind=&status=` (paged, best first), `GET /api/entries/{domain}/{file}/{key}`.
+The API (see `/api/docs` on a running server): `GET /api/domains`, `GET /api/entries?q=&domain=&kind=&status=` (paged, best first), `GET /api/entries/{domain}/{file}/{key}`. For other apps, through `strata_python.clients.taxonomy`: `GET /api/v1/lists/{name}` (a word list or the picture catalogue whole, with what each item means and a version to keep), `GET /api/v1/find?name=` (what there is for one everyday word) and `GET /api/v1/meanings/{id}`.
 
 Agents use the same server over MCP (`http://127.0.0.1:8378/mcp`): `search_terms` and `read_term` for our entries, `search_outside` and `read_outside` for the published sources and Wikidata. They only read.
 

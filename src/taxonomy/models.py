@@ -62,6 +62,13 @@ class File(Base):
     prose: Mapped[list["Prose"]] = relationship(
         cascade="all, delete-orphan", order_by="Prose.position", default_factory=list
     )
+    # The rows of `data/meanings/`, loaded only when asked for: there are thousands, and few readers want them all.
+    meanings: Mapped[list["Meaning"]] = relationship(
+        cascade="all, delete-orphan", order_by="Meaning.position", default_factory=list
+    )
+    uses: Mapped[list["Use"]] = relationship(
+        cascade="all, delete-orphan", order_by="Use.position", default_factory=list
+    )
 
 
 class Entry(Base):
@@ -138,3 +145,43 @@ class Link(Base):
     slug: Mapped[str] = mapped_column(String(60))
     key: Mapped[str] = mapped_column(String(120))
     entry_id: Mapped[int] = mapped_column(ForeignKey("entries.id", ondelete="CASCADE"), index=True, init=False)
+
+
+class Meaning(Base):
+    """One meaning from Open English WordNet: words that share it, a definition, and what it is a kind of. These are
+    outside records with ids of their own, not entries: nobody here writes them, and they must not turn up in a search
+    for the word to use. Columns are the file's (`data/meanings/meanings.csv`), kept as written; lists in a cell are
+    separated by "|"."""
+
+    __tablename__ = "meanings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, init=False)
+    position: Mapped[int] = mapped_column(Integer)
+    key: Mapped[str] = mapped_column(String(40), unique=True)  # oewn-02141851-n
+    part_of_speech: Mapped[str] = mapped_column(String(20))
+    words: Mapped[str] = mapped_column(Text)
+    definition: Mapped[str] = mapped_column(Text)
+    topic: Mapped[str] = mapped_column(String(40))
+    kind_of: Mapped[str] = mapped_column(Text)
+    wikidata: Mapped[str] = mapped_column(String(20))
+    file_id: Mapped[int] = mapped_column(ForeignKey("files.id", ondelete="CASCADE"), index=True, init=False)
+
+
+class Use(Base):
+    """That a word, picture or place has a meaning (`data/meanings/links.csv`). `source` says which of the three `key`
+    is an id of: a word is its own id, a picture's is its id in the catalogue, a place's its Wikidata item. `meaning` is
+    blank, and `relation` is "none", where a reader looked and WordNet has nothing that fits."""
+
+    __tablename__ = "uses"
+    __table_args__ = (Index("ix_uses_source", "source", "key"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, init=False)
+    position: Mapped[int] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String(20))  # word, picture or place: the file's `list`
+    key: Mapped[str] = mapped_column(String(120))
+    label: Mapped[str] = mapped_column(String(300))
+    relation: Mapped[str] = mapped_column(String(20))
+    meaning: Mapped[str] = mapped_column(String(40), index=True)
+    use: Mapped[str] = mapped_column(String(20))  # main, also or blank
+    settled_by: Mapped[str] = mapped_column(String(40))
+    file_id: Mapped[int] = mapped_column(ForeignKey("files.id", ondelete="CASCADE"), index=True, init=False)
