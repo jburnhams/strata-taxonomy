@@ -26,6 +26,6 @@ Read: `glossary.md`, `facets.md`, `concepts.csv` and `wordlists/*.csv` of each d
 
 ## Left open on purpose
 
-- **What an entry is.** Whether a word, its meanings and the things in the world are separate records, which kinds of link there are, whether a domain is more than a tag, and whether outside sources (Wikidata, WordNet) supply identifiers. The owner is deciding; the tables above are meant to be added to, not replaced, by the answer.
+- **What an entry is.** Decided on 2026-12-24: outside sources supply definitions and identifiers first, and links use published relations, tried on 44 agents terms before anything else ([master-plan.md](master-plan.md)). Still open: whether a word, its meanings and the things in the world are separate records, and whether a domain is more than a tag. The tables above are meant to be added to, not replaced, by the answer.
 - **Where vocabularies are written.** Today in the repository's files. Editing here would come after that decision, and needs the weekly intake of term requests to move too.
 - **The look.** The palette is the template's.

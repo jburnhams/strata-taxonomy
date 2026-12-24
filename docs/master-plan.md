@@ -1,6 +1,6 @@
 # Master plan
 
-Status: **proposal**, 2026-12-24, second version. Written by Claude at Jonathan's request as an alternative to his own master plan (revision 2, the same day). Nothing here is adopted until he says so.
+Status: **the three decisions below are adopted** (Jonathan, 2026-12-24); the steps are the plan for carrying them out. Written by Claude at Jonathan's request as an alternative to his own master plan (revision 2, the same day). The rule itself now lives with the method, in [taxonomies `design/reuse.md`](https://github.com/jburnhams/taxonomies/blob/main/design/reuse.md), and arrives there with [taxonomies #219](https://github.com/jburnhams/taxonomies/pull/219).
 
 The first version leaned towards the children's side and proposed records of our own. Jonathan's correction: technical concepts need the same rigour, and **the point is to reuse what experts have already built**. This version starts from that.
 
@@ -51,7 +51,7 @@ So I was wrong to rule out a reasoner. Nobody has to write OWL by hand: we gener
 
 I took the 44 core terms of the agents glossary and looked for each one in the MCP schema, the Agent Skills specification, OpenTelemetry's AI conventions, PROV-O, the Artificial Intelligence Ontology and Wikidata. This is a first pass by one reader, so treat the matches as candidates.
 
-**23 of 44 have a candidate:**
+**23 of 44 had a candidate** (a fuller search the same day, with the Agent Client Protocol, A2A, MCP Apps and Inspect AI added, raised it to 34: 6 to adopt and 28 to narrow. The [match table](https://github.com/jburnhams/taxonomies/pull/219) replaces the lists below):
 
 | Source | Our terms |
 |---|---|
@@ -77,12 +77,12 @@ Three things this showed:
 | Category | Taken from | Examples |
 |---|---|---|
 | Program | Software Ontology (SEON), IAO `software` | harness, MCP server |
-| Information | DUL `InformationObject` | transcript, context file, tool result |
-| Plan or description | DUL `Description`, `Plan`; PROV `Plan` | pipeline, skill, eval, permission mode |
+| Information | DUL `InformationObject` | transcript, context file, skill |
+| Plan or description | DUL `Description`, `Plan`; PROV `Plan` | pipeline, eval, MCP |
 | Happening | DUL `Event`; PROV `Activity` | run, approval, compaction |
 | Role | DUL `Role` | sub-agent, orchestrator |
 | Quality | DUL `Quality` | attendance, harness richness |
-| Limit or setting | DUL `Parameter` | run budget, effort level |
+| Limit or setting | DUL `Parameter` | effort level, permission mode |
 
 This settles real questions. A pipeline is a plan, and one execution of it is a happening. A skill is a set of files, not an ability. An MCP server is a program, and the copy running now is something else.
 
@@ -136,16 +136,31 @@ Then I checked its "kind of" links against the categories we typed by hand. Of 1
 
 **Choosing the right meaning still needs care.** For 31 of the 110, the right meaning was there but not listed first: "milk" is first a river in Montana, and "fox" an English statesman. So the work is choosing a meaning, not writing one.
 
+### Wikidata for identity, WordNet for "kind of"
+
+Jonathan asked why not Wikidata, since it has an ontology behind it. I ran the same words through both, using the 108 whose WordNet meaning was in the right category:
+
+| | Wikidata | WordNet |
+|---|---|---|
+| Right category reached | 93 of the 96 it links to | all 108, by how they were chosen |
+| Typical number of ancestors for a word | 128 | 12 |
+| Milk is a kind of | dairy product, food, and also beauty, complex emotion and accomplishment | dairy product, food, liquid, substance |
+| Lion is an animal | only by also following its separate biology links | directly |
+
+Wikidata's structure is edited by many people and joins several upper ontologies at the top, so nothing keeps its parents consistent. It is still the better identifier: it has pictures, facts, many languages and links to other datasets, and it already stores WordNet's identifiers, which paired 96 of the 108 with no work from us. A few pairs are wrong: "dolphin" led to a fish called mahi-mahi.
+
+**So a concept gets a Wikidata identifier for what it is, and a WordNet one for its meaning and its parents.** A person looks where they disagree.
+
 | Need | Reuse |
 |---|---|
-| Concepts and "kind of" | Open English WordNet (CC BY 4.0) |
-| Names, pictures, links to other data | Wikidata |
+| Identity, names, pictures, links to other data | Wikidata |
+| Meanings and "kind of" | Open English WordNet (CC BY 4.0) |
 | Linking a word, its forms and its meanings | OntoLex-Lemon, the W3C community model |
 | British sounds and spelling | Revision 2's list: Britfone, Brooks, the national curriculum appendices |
 | How common a word is for children | CYP-LEX, CPB-LEX |
 | Drawing a scene and checking an answer | Already ours: strata-python `scene.py`, strata-react `PictureScene` |
 
-"Glass of milk" then needs nothing new. Milk is a WordNet concept, the glass is a variant of the picture in Etch, and *this* glass is a thing in a scene.
+"Glass of milk" then needs nothing new. Milk is a concept in both, the glass is a variant of the picture in Etch, and *this* glass is a thing in a scene.
 
 ### The rule for questions
 
@@ -181,15 +196,15 @@ The two tracks do not wait for each other. I would start with technical concepts
 
 ### T. Technical concepts
 
-1. **Match the 44 core agents terms.** Two independent reviewers decide adopt, narrow or invent for each, with a boundary example. *Done when* every term has a recorded outcome and we know how often the reviewers agree.
-2. **Give them the backbone**: a category, a parent where the definition names one, and typed relations in place of "Related". Fix the two gaps in the checks and add the reasoner. *Done when* there are no contradictions and no unexplained "Related".
+1. **Match the 44 core agents terms.** *First reader done ([taxonomies #219](https://github.com/jburnhams/taxonomies/pull/219)); the second is still to do.* Two independent reviewers decide adopt, narrow or invent for each, with a boundary example. *Done when* every term has a recorded outcome and we know how often the reviewers agree.
+2. **Give them the backbone** *(done in the same change, bar 45 "Related" mentions that no published relation fits, and two terms that fit no category)*: a category, a parent where the definition names one, and typed relations in place of "Related". Fix the two gaps in the checks and add the reasoner. *Done when* there are no contradictions and no unexplained "Related".
 3. **Test whether it helped.** Give fresh examples to reviewers using the old entries and others using the new ones. *Stop or cut back* if the new entries do not lead to fewer mistakes or disagreements.
 4. **Then the other domains**, starting with the 21 labels that more than one domain uses. "Our proposal" is split into two questions on the way: is it adopted, and is it tested?
 
 ### W. Everyday concepts
 
-1. **Match the word lists to WordNet**: 192 picture words and 278 spelling words. A program suggests a meaning, and two checks agree it. *Done when* we know the error rate on a reviewed sample.
-2. **One scene, end to end**: a child, a brown table, and a blue table with a broken leg that is later mended. Its concepts come from WordNet. *Done when* the right questions are asked and the impossible ones are refused, such as "which one is made of wood?" when both are.
+1. **Match the word lists to Wikidata and WordNet**: 192 picture words and 278 spelling words. A program suggests a meaning, and two checks agree it. *Done when* we know the error rate on a reviewed sample.
+2. **One scene, end to end**: a child, a brown table, and a blue table with a broken leg that is later mended. Its concepts come from the matched lists. *Done when* the right questions are asked and the impossible ones are refused, such as "which one is made of wood?" when both are.
 3. **Replace what we typed by hand** (categories, plurals, "kind of") with what we adopted.
 
 ## Not doing
@@ -199,11 +214,13 @@ The two tracks do not wait for each other. I would start with technical concepts
 - Publishing outside data in bulk. taxonomies and Flashtap are public, so each source's licence is checked first. WordNet, DUL and the Artificial Intelligence Ontology state CC BY 4.0. The rest are not yet checked.
 - A new way to record research. The research ontology pilot stays a tool for disputed claims, and it already builds on SEPIO and PROV.
 
-## Decisions for Jonathan
+## Decisions
 
-1. **Is "adopt, narrow, invent" the rule for every new and existing term?** I recommend yes. It changes the method, so it needs his word.
-2. **May the glossary format gain a category, typed relations and outside matches?** I recommend yes, tried on the 44 core terms before anything else changes.
-3. **Start with technical concepts?** I recommend yes.
+Jonathan agreed to all three on 2026-12-24.
+
+1. **Is "adopt, narrow, invent" the rule for every new and existing term?** **Yes** (J38 in taxonomies).
+2. **May the glossary format gain a category, typed relations and outside matches?** **Yes, tried on the 44 core terms before anything else changes** (J39).
+3. **Start with technical concepts?** **Yes** (J40).
 
 ## Compared with revision 2
 
@@ -213,5 +230,5 @@ The two tracks do not wait for each other. I would start with technical concepts
 | DUL and OntoUML as references for questions | A short backbone taken from DUL, PROV-O, IAO and SEON, recorded on each entry |
 | OWL reasoning only for a named inference | Used now, for one: contradictions between categories and parents |
 | 40-term trial across eight domains | 44 core terms of one domain, so that the relations between them can be checked too |
-| World model from Wikidata, OntoLex and others | Kept. WordNet moves to the front, because it covered our lists best |
+| World model from Wikidata, OntoLex and others | Kept: Wikidata as the identifier, with WordNet for meanings and "kind of" |
 | Trial of the research format on five papers | Not a step; used when a real dispute comes up |

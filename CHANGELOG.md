@@ -4,6 +4,12 @@ Newest first, grouped by day. One entry per change, in the same commit or PR as 
 
 ## 2026-12-24
 
+**The master plan's three decisions are adopted, and Wikidata becomes the identifier for everyday words (branch `claude/project-thread-iesqfr`)**
+Jonathan agreed to all three and asked why everyday words should not come from Wikidata, "as then has ontology behind it". A test on 108 words changed the plan. No code changes.
+
+- `docs/master-plan.md`: status, decisions and progress; Wikidata for identity with WordNet for meanings and "kind of" (**corrects** the earlier choice of WordNet first); the count of technical terms with an outside match goes from 23 to 34 of 44; skill and permission mode moved to the category they were given.
+- `AGENTS.md`, `README.md`, `docs/overview.md`, `docs/implementation-plan.md`: the direction is decided; tables for it here wait for the trial in taxonomies.
+
 **A master plan, as a proposal (branch `claude/project-thread-iesqfr`)**
 Jonathan shared his master plan for the glossaries and an educational world model, and asked for Claude's own version of it here. No code changes; the ontology stays undecided until he adopts something.
 
