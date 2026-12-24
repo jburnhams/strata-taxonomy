@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>strata-taxonomy</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1c1c1e;--mut:#6b6b70;--line:#d8d8dc;--acc:#2a6df4}
+@media(prefers-color-scheme:dark){:root{--bg:#161618;--fg:#ececee;--mut:#9a9aa2;--line:#33333a;--acc:#6f9bff}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:32px 16px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:24px 0 8px}.mut{color:var(--mut)}
+.card{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:10px 0}
+#err{color:#d33}
+</style></head><body><main>
+<h1>strata-taxonomy</h1><p class="mut">Build the web app (cd web &amp;&amp; npm run build) to search and browse.</p><div id="err"></div>
+<h2>Domains</h2><div id="list"></div>
+</main><script>
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function load(){const r=await fetch('/api/domains');if(!r.ok)throw new Error(r.statusText);const ds=await r.json();
+ $('list').innerHTML=ds.length?ds.map(d=>`<div class="card"><b>${esc(d.name)}</b> <span class="mut">${d.terms} terms</span><br>${esc(d.purpose)}</div>`).join(''):'<p class="mut">Nothing imported yet: taxonomy import FOLDER</p>'}
+load().catch(x=>{$('err').textContent=x.message});
+</script></body></html>

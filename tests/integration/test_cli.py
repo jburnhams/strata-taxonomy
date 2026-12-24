@@ -2,37 +2,38 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
+from sample_checkout import edit
 from strata_python.testing import CliResult
 
-from app import settings
+from taxonomy import settings
 
 Cli = Callable[..., CliResult]  # the `cli` fixture (tests/integration/conftest.py)
 
 
 def test_doctor_reports_the_environment(cli: Cli):
     r = cli("doctor", check=False)
-    assert "app 0.1.0" in r.stdout
+    assert "taxonomy 0.1.0" in r.stdout
     assert "sqlalchemy" in r.stdout
     assert r.code == 0
 
 
-def test_kept_greetings_live_in_the_fallback_database_in_the_app_home(cli: Cli):
-    assert cli("hello", "World").stdout.strip() == "Hello, World!"
-    rec = json.loads(cli("hello", "Grace", "--greeting", "Welcome", "--save", "--json").stdout)
-    assert (rec["id"], rec["message"]) == (1, "Welcome, Grace!")
+def test_a_checkout_goes_in_and_comes_out_the_same(cli: Cli, repo: Path):
+    before = {p: p.read_bytes() for p in repo.rglob("*") if p.is_file()}
+    assert "imported 11 entries from 6 files" in cli("import", str(repo)).stdout
     # no database configured: SQLite in the app's home, migrated on first use
-    assert (Path(settings.SETTINGS.home()) / "app.db").is_file()
-    assert [m["name"] for m in json.loads(cli("messages", "--json").stdout)] == ["Grace"]
-    assert "cleared 1 greeting(s)" in cli("messages", "--clear").stdout
-    assert json.loads(cli("messages", "--json").stdout) == []
+    assert (Path(settings.SETTINGS.home()) / "taxonomy.db").is_file()
+    assert "6 of 6 files already matched" in cli("export", str(repo)).stdout
+    assert {p: p.read_bytes() for p in repo.rglob("*") if p.is_file()} == before
+    assert json.loads(cli("lookup", "nudge", "--json").stdout)[0]["label"] == "steer"
 
 
-def test_settings_are_viewed_and_updated_from_the_command_line(cli: Cli):
-    assert "style = calm" in cli("set", "style", "CALM").stdout
-    assert cli("hello", "Ada").stdout.strip() == "Hello, Ada."
-    assert cli("set", "style", "loud", check=False).stderr == "style: must be one of excited, calm\n"
-    assert "style = excited" in cli("set", "style", "default").stdout
-    assert cli("set", "nope", "x", check=False).code != 0
+def test_a_refused_export_says_why_and_fails(cli: Cli, repo: Path):
+    cli("import", str(repo))
+    edit(repo, "domains/agents/facets.md", "about?", "for?")
+    r = cli("export", str(repo), check=False)
+    assert r.code != 0
+    assert "Changed in the checkout since the last import: domains/agents/facets.md." in r.stderr
+    assert cli("set", "checkout", "code", check=False).stderr == "checkout: must be an absolute path\n"
 
 
 def test_the_committed_schema_check_passes(cli: Cli):
@@ -40,7 +41,7 @@ def test_the_committed_schema_check_passes(cli: Cli):
     assert cli("openapi", "--check").code == 0
 
 
-def test_the_command_line_runs_as_a_real_process(cli_subprocess: Cli):
-    assert "app 0.1.0" in cli_subprocess("doctor").stdout
-    assert cli_subprocess("hello", "Subprocess", "--save").stdout.strip() == "Hello, Subprocess!"
-    assert "Hello, Subprocess!" in cli_subprocess("messages").stdout
+def test_the_command_line_runs_as_a_real_process(cli_subprocess: Cli, repo: Path):
+    assert "taxonomy 0.1.0" in cli_subprocess("doctor").stdout
+    assert "imported 11 entries" in cli_subprocess("import", str(repo)).stdout
+    assert "steer (for “nudge”)" in cli_subprocess("lookup", "nudge").stdout

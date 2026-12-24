@@ -32,6 +32,25 @@ jobs:
       - name: Integration tests (CLI and HTTP API end-to-end)
         run: uv run pytest tests/integration -n auto --durations=10
 
+  # The sample checkout in the tests is made up. This reads the real files (public) and checks they come back unchanged,
+  # so a shape this app cannot keep is found here before an export would meet it.
+  taxonomies:
+    name: The real taxonomies files come back unchanged
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: jburnhams/taxonomies
+          path: out/taxonomies
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: '3.13'
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run taxonomy import out/taxonomies
+      - run: uv run taxonomy export out/taxonomies --check
+
   audit:
     name: Dependency audit (weekly)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

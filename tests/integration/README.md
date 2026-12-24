@@ -8,8 +8,8 @@ These run the program's boundaries end to end: the command line (in-process and 
 
 | Fixture | What it gives you |
 | --- | --- |
-| `cli` | `cli('hello', 'World', '--json')` -> `CliResult(stdout, stderr, code, out)`, **in process** (fast; `strata_python.testing.run_cli`). Raises with the output on a non-zero exit unless `check=False`. |
-| `cli_subprocess` | The same through a real `python -m app` process (`run_module`): entry-point smoke test, and anything that must not share this process's state. |
+| `cli` | `cli('lookup', 'nudge', '--json')` -> `CliResult(stdout, stderr, code, out)`, **in process** (fast; `strata_python.testing.run_cli`). Raises with the output on a non-zero exit unless `check=False`. |
+| `cli_subprocess` | The same through a real `python -m taxonomy` process (`run_module`): entry-point smoke test, and anything that must not share this process's state. |
 | `server` (in `test_server_api.py`) | The app under uvicorn on a free loopback port (the plugin's `live_app`); its base URL. |
 
 ## Coverage
@@ -18,5 +18,5 @@ Not gated. `pytest tests/integration -n auto --cov --cov-fail-under=0 --cov-repo
 
 | Area | Tests |
 | --- | --- |
-| `cli.py` | `test_cli.py`: doctor, the SQLite fallback in the app home, settings with choices, `openapi --check`, real subprocess |
-| `server/app.py` | `test_server_api.py`: health, greetings kept over HTTP and seen by the CLI, paging, error bodies, settings, a reload on any screen |
+| `cli.py` | `test_cli.py`: doctor, a checkout in and out unchanged, a refused export, the SQLite fallback in the app home, `openapi --check`, real subprocess |
+| `server/app.py` | `test_server_api.py`: health, what the CLI imports is answered over HTTP, error bodies, a reload on any screen |

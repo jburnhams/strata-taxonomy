@@ -2,14 +2,15 @@
 // strata-react/testing) and the stories build their routers from the same objects: a test that
 // hand-copied the tree would keep passing after the app's routes changed.
 //
-// Routes are real paths (/log, /settings?tab=appearance), not #hashes: the server answers every
-// page path with the app (src/app/server/app.py), so a reload or a shared link opens that screen,
-// and anything a person would link to (sort, tab, page) lives in the URL's search.
+// Routes are real paths (/search?q=steer, /settings?tab=appearance), not #hashes: the server answers every
+// page path with the app (src/taxonomy/server/app.py), so a reload or a shared link opens that screen,
+// and anything a person would link to (a search, a tab) lives in the URL's search.
 import type { RouteObject } from 'react-router'
-import { GreetingsScreen } from './screens/GreetingsScreen'
+import { DomainsScreen } from './screens/DomainsScreen'
+import { EntryScreen } from './screens/EntryScreen'
 import { Layout } from './screens/Layout'
-import { LogScreen } from './screens/LogScreen'
 import { NotFoundScreen } from './screens/NotFoundScreen'
+import { SearchScreen } from './screens/SearchScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { SystemScreen } from './screens/SystemScreen'
 
@@ -17,8 +18,9 @@ export const routes: RouteObject[] = [
   {
     element: <Layout />,
     children: [
-      { index: true, element: <GreetingsScreen /> },
-      { path: 'log', element: <LogScreen /> },
+      { index: true, element: <DomainsScreen /> },
+      { path: 'search', element: <SearchScreen /> },
+      { path: 'entries/:domain/:file/:key', element: <EntryScreen /> },
       { path: 'system', element: <SystemScreen /> },
       { path: 'settings', element: <SettingsScreen /> },
       { path: '*', element: <NotFoundScreen /> },

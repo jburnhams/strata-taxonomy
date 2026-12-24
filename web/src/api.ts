@@ -1,4 +1,4 @@
-// The server's endpoints, typed from the server itself. `./app openapi` writes web/openapi.json from the
+// The server's endpoints, typed from the server itself. `./taxonomy openapi` writes web/openapi.json from the
 // FastAPI routes, and `npm run api-types` (strata-react's strata-api-types) turns it into
 // api.generated.ts, which is committed and never edited: a route or model change on the Python side
 // shows up here as a type error, and CI fails a stale file on both sides (`app openapi --check`,
@@ -12,39 +12,48 @@
 import { createTypedApi } from 'strata-react'
 import type { paths, Schema } from './api.generated'
 
-export type Settings = Schema<'AppSettings'>
-export type Style = Settings['style']
-export type Greeting = Schema<'Greeting'>
-export type Sent = Schema<'Sent'>
-export type SentPage = Schema<'Page_Sent_'>
+export type Settings = Schema<'TaxonomySettings'>
+export type DomainSummary = Schema<'DomainSummary'>
+export type EntrySummary = Schema<'EntrySummary'>
+export type EntryDetail = Schema<'EntryDetail'>
+export type Hit = Schema<'Hit'>
+export type HitPage = Schema<'Page_Hit_'>
+export type LinkTo = Schema<'LinkTo'>
+export type Kind = Hit['kind']
 export type Folder = Schema<'Folder'>
-/** `GET /api/system`: strata-python's SystemInfo plus this app's own numbers (src/app/system.py AppNumbers),
+/** `GET /api/system`: strata-python's SystemInfo plus this app's own numbers (src/taxonomy/system.py AppNumbers),
  *  merged into one schema by `add_system`, so nothing here is written by hand. */
-export type SystemStatus = Schema<'PythonAppTemplateSystemInfo'>
+export type SystemStatus = Schema<'StrataTaxonomySystemInfo'>
 
 export const api = createTypedApi<paths>()
 
-/** The query keys the screens share, so a write can invalidate every read it changes. */
+/** The query keys the screens share. */
 export const keys = {
   system: ['system'],
   settings: ['settings'],
-  messages: ['messages'],
-  log: ['messages', 'log'],
+  domains: ['domains'],
+  entries: ['entries'],
+  entry: (domain: string, file: string, key: string) => ['entries', domain, file, key],
 } as const
 
-/** The styles in the order the settings form offers them, each with what it does. */
-export const styles: { value: Style; label: string; example: string }[] = [
-  { value: 'excited', label: 'Excited', example: 'Hello, Ada!' },
-  { value: 'calm', label: 'Calm', example: 'Hello, Ada.' },
+/** The kinds of entry in the order the search offers them, as a person says them. */
+export const kinds: { value: Kind; label: string }[] = [
+  { value: 'term', label: 'Term' },
+  { value: 'facet', label: 'Facet' },
+  { value: 'word', label: 'Word' },
+  { value: 'picture', label: 'Picture' },
 ]
 
-/** The server's own limits (src/app/greet.py), checked here too so a person sees the reason before
- *  sending. The server refuses with the same sentence, which reaches the field as the error's reason. */
-export const limits = { name: 120, greeting: 60 } as const
+export const statuses = [
+  { value: 'approved', label: 'Approved' },
+  { value: 'candidate', label: 'Candidate' },
+  { value: 'deprecated', label: 'Deprecated' },
+]
 
-/** What is wrong with a greeting's name or word, in the server's words, or undefined when it can be sent. */
-export function greetingProblem(field: 'name' | 'greeting', value: string): string | undefined {
-  const max = limits[field]
-  const length = value.trim().length
-  return length > max ? `Use at most ${max} characters for the ${field}; this is ${length}.` : undefined
-}
+/** An entry's own page. */
+export const entryPath = (e: { domain: string; file: string; key: string }) =>
+  `/entries/${[e.domain, e.file, e.key].map(encodeURIComponent).join('/')}`
+
+/** "word in learning, candidate": which vocabulary an entry is in, what it is, and how settled it is. */
+export const placeOf = (e: { domain: string; kind: Kind; status: string | null }) =>
+  `${e.kind} in ${e.domain}${e.status ? `, ${e.status}` : ''}`

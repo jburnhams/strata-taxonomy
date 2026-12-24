@@ -3,6 +3,57 @@
 // regenerate with `strata-api-types <schema> -o <this file>`; CI runs it with --check.
 
 export interface paths {
+    "/api/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Domains */
+        get: operations["get_domains_api_domains_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Entries */
+        get: operations["get_entries_api_entries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/entries/{domain}/{file}/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Entry */
+        get: operations["get_entry_api_entries__domain___file___key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -15,76 +66,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hello": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Hello */
-        get: operations["get_hello_api_hello_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/messages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Messages */
-        get: operations["get_messages_api_messages_get"];
-        put?: never;
-        /** Post Message */
-        post: operations["post_message_api_messages_post"];
-        /** Delete Messages */
-        delete: operations["delete_messages_api_messages_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/messages/page": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Messages Page */
-        get: operations["get_messages_page_api_messages_page_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/messages/{message_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Delete Message */
-        delete: operations["delete_message_api_messages__message_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -129,20 +110,103 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AppSettings */
-        AppSettings: {
-            /** Greeting */
-            greeting: string;
+        /** DomainSummary */
+        DomainSummary: {
+            /** Approved */
+            approved: number;
+            /** Candidates */
+            candidates: number;
+            /** Facets */
+            facets: number;
+            /** Files */
+            files: components["schemas"]["FileSummary"][];
+            /** Name */
+            name: string;
+            /** Pictures */
+            pictures: number;
+            /** Purpose */
+            purpose: string;
+            /** Terms */
+            terms: number;
+            /** Words */
+            words: number;
+        };
+        /** EntryDetail */
+        EntryDetail: {
+            /** Description */
+            description: string | null;
+            /** Domain */
+            domain: string;
+            /** Fields */
+            fields: components["schemas"]["FieldValue"][];
+            /** File */
+            file: string;
+            /** Key */
+            key: string;
             /**
-             * Style
+             * Kind
              * @enum {string}
              */
-            style: "excited" | "calm";
+            kind: "term" | "facet" | "picture" | "word";
+            /** Label */
+            label: string;
+            /** Linked From */
+            linked_from: components["schemas"]["LinkTo"][];
+            /** Links */
+            links: components["schemas"]["LinkTo"][];
+            /** Names */
+            names: components["schemas"]["OtherName"][];
+            /** Same Word */
+            same_word: components["schemas"]["EntrySummary"][];
+            /** Status */
+            status: string | null;
         };
-        /** Cleared */
-        Cleared: {
-            /** Cleared */
-            cleared: number;
+        /**
+         * EntrySummary
+         * @description An entry in a list. Its address is domain, file and key; `description` is its definition, or what stands in for
+         *     one.
+         */
+        EntrySummary: {
+            /** Description */
+            description: string | null;
+            /** Domain */
+            domain: string;
+            /** File */
+            file: string;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "term" | "facet" | "picture" | "word";
+            /** Label */
+            label: string;
+            /** Status */
+            status: string | null;
+        };
+        /** FieldValue */
+        FieldValue: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: string;
+        };
+        /** FileSummary */
+        FileSummary: {
+            /**
+             * Changed
+             * Format: date-time
+             */
+            changed: string;
+            /** Entries */
+            entries: number;
+            /** Exported */
+            exported: boolean;
+            /** Path */
+            path: string;
+            /** Slug */
+            slug: string;
         };
         /**
          * Folder
@@ -160,50 +224,94 @@ export interface components {
             /** Total Bytes */
             total_bytes: number | null;
         };
-        /**
-         * Greeting
-         * @description A formatted greeting.
-         */
-        Greeting: {
-            /** Greeting */
-            greeting: string;
-            /** Message */
-            message: string;
-            /** Name */
-            name: string;
-        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /** MessageIn */
-        MessageIn: {
-            /** Greeting */
-            greeting?: string | null;
+        /**
+         * Hit
+         * @description An entry a search found. `found_by` is the other name that matched, when the label itself did not. Its kind
+         *     matters: an alias means "use this entry's label instead", a picture's keyword only that the two go together.
+         */
+        Hit: {
+            /** Description */
+            description: string | null;
+            /** Domain */
+            domain: string;
+            /** File */
+            file: string;
+            found_by: components["schemas"]["OtherName"] | null;
+            /** Id */
+            id: number;
+            /** Key */
+            key: string;
             /**
-             * Name
-             * @default World
+             * Kind
+             * @enum {string}
              */
-            name: string;
+            kind: "term" | "facet" | "picture" | "word";
+            /** Label */
+            label: string;
+            /** Status */
+            status: string | null;
         };
-        /** Page[Sent] */
-        Page_Sent_: {
+        /**
+         * LinkTo
+         * @description A link to or from an entry. `label` is None when the target is not in the database.
+         */
+        LinkTo: {
+            /** Domain */
+            domain: string;
+            /** File */
+            file: string;
+            /** Key */
+            key: string;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string | null;
+        };
+        /** OtherName */
+        OtherName: {
+            /** Kind */
+            kind: string;
+            /** Text */
+            text: string;
+        };
+        /** Page[Hit] */
+        Page_Hit_: {
             /** Items */
-            items: components["schemas"]["Sent"][];
+            items: components["schemas"]["Hit"][];
             /** Next */
             next: string | null;
             /** Total */
             total: number | null;
         };
-        /** PythonAppTemplateSystemInfo */
-        PythonAppTemplateSystemInfo: {
+        /**
+         * ServiceStatus
+         * @description Another strata service this app calls, as its health endpoint answered just now.
+         */
+        ServiceStatus: {
+            /** Detail */
+            detail: string | null;
+            /** Name */
+            name: string;
+            /** Ok */
+            ok: boolean;
+            /** Url */
+            url: string;
+            /** Version */
+            version: string | null;
+        };
+        /** StrataTaxonomySystemInfo */
+        StrataTaxonomySystemInfo: {
             /** Commit */
             commit: string | null;
+            /** Entries */
+            entries: number;
             /** Folders */
             folders: components["schemas"]["Folder"][];
-            /** Greetings */
-            greetings: number;
             /** Home Bytes */
             home_bytes: number;
             /** Platform */
@@ -222,40 +330,10 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
-        /**
-         * Sent
-         * @description A greeting that was sent and kept. Ids grow with time and are never reused.
-         */
-        Sent: {
-            /**
-             * Created
-             * Format: date-time
-             */
-            created: string;
-            /** Greeting */
-            greeting: string;
-            /** Id */
-            id: number;
-            /** Message */
-            message: string;
-            /** Name */
-            name: string;
-        };
-        /**
-         * ServiceStatus
-         * @description Another strata service this app calls, as its health endpoint answered just now.
-         */
-        ServiceStatus: {
-            /** Detail */
-            detail: string | null;
-            /** Name */
-            name: string;
-            /** Ok */
-            ok: boolean;
-            /** Url */
-            url: string;
-            /** Version */
-            version: string | null;
+        /** TaxonomySettings */
+        TaxonomySettings: {
+            /** Checkout */
+            checkout: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -279,6 +357,95 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_domains_api_domains_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainSummary"][];
+                };
+            };
+        };
+    };
+    get_entries_api_entries_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                domain?: string | null;
+                kind?: ("term" | "facet" | "picture" | "word") | null;
+                status?: string | null;
+                after?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Hit_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_entry_api_entries__domain___file___key__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain: string;
+                file: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_health_api_health_get: {
         parameters: {
             query?: never;
@@ -301,174 +468,6 @@ export interface operations {
             };
         };
     };
-    get_hello_api_hello_get: {
-        parameters: {
-            query?: {
-                name?: string;
-                greeting?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Greeting"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_messages_api_messages_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Sent"][];
-                };
-            };
-        };
-    };
-    post_message_api_messages_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MessageIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Sent"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_messages_api_messages_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Cleared"];
-                };
-            };
-        };
-    };
-    get_messages_page_api_messages_page_get: {
-        parameters: {
-            query?: {
-                after?: number | null;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Page_Sent_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_message_api_messages__message_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                message_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Sent"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_settings_api_settings_get: {
         parameters: {
             query?: never;
@@ -484,7 +483,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AppSettings"];
+                    "application/json": components["schemas"]["TaxonomySettings"];
                 };
             };
         };
@@ -510,7 +509,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AppSettings"];
+                    "application/json": components["schemas"]["TaxonomySettings"];
                 };
             };
             /** @description Validation Error */
@@ -539,7 +538,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PythonAppTemplateSystemInfo"];
+                    "application/json": components["schemas"]["StrataTaxonomySystemInfo"];
                 };
             };
         };

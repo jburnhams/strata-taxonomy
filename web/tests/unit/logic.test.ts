@@ -1,42 +1,50 @@
 import { readFileSync } from 'node:fs'
 import { colorSchemeScript, format } from 'strata-react'
 import { describe, expect, it } from 'vite-plus/test'
-import { greetingProblem } from '../../src/api'
-import { initialMessages, makeMessages, systemNearlyFull, systemStatus } from '../../src/mocks/fixtures'
-import { messagePage } from '../../src/mocks/handlers'
-import { describeLatest, favouriteWord } from '../../src/screens/GreetingsScreen'
+import { entryPath, placeOf } from '../../src/api'
+import { domains, entries, manyHits, systemNearlyFull, systemStatus } from '../../src/mocks/fixtures'
+import { hitPage } from '../../src/mocks/handlers'
+import { describeDomains, describeExport } from '../../src/screens/DomainsScreen'
+import { byKind, restOf } from '../../src/screens/EntryScreen'
 import { describeDisk, homeDisk, ofSize } from '../../src/screens/SystemScreen'
 
-describe('api helpers', () => {
-  it("says what is wrong with a name or greeting that is too long, in the server's words, and nothing otherwise", () => {
-    expect(greetingProblem('name', 'Ada')).toBeUndefined()
-    expect(greetingProblem('name', `  ${'x'.repeat(120)}  `)).toBeUndefined()
-    expect(greetingProblem('name', 'x'.repeat(121))).toBe('Use at most 120 characters for the name; this is 121.')
-    expect(greetingProblem('greeting', 'g'.repeat(61))).toBe('Use at most 60 characters for the greeting; this is 61.')
+describe('an entry in a list', () => {
+  it('has an address and a place', () => {
+    const e = { domain: 'agents', file: 'glossary', key: 'a/b', kind: 'term', status: 'approved' } as const
+    expect(entryPath(e)).toBe('/entries/agents/glossary/a%2Fb')
+    expect(placeOf(e)).toBe('term in agents, approved')
+    expect(placeOf({ ...e, status: null })).toBe('term in agents')
   })
 })
 
-describe('the Greetings finding and figures', () => {
-  it('counts greetings and people and names the latest', () => {
-    const two = [
-      { id: 2, name: 'Ada', greeting: 'Hi', message: 'Hi, Ada!', created: '2026-11-09T09:12:00Z' },
-      {
-        id: 1,
-        name: 'Ada',
-        greeting: 'Hello',
-        message: 'Hello, Ada!',
-        created: '2026-11-08T09:12:00Z',
-      },
-    ]
-    expect(describeLatest(two)).toBe(
-      `${format.count(2, 'greeting')} to ${format.count(1, 'person', 'people')}. The latest, “Hi, Ada!”, went out on ${format.dateTime('2026-11-09T09:12:00Z')}.`,
-    )
-    expect(describeLatest([])).toBe('No greetings have gone out yet. Send the first one below.')
+describe('the Domains finding', () => {
+  it('counts terms and what waits for approval', () => {
+    expect(describeDomains(domains)).toBe(`${format.count(546, 'term')} in ${format.count(3, 'domain')}. 214 still to approve.`)
+    expect(describeDomains([domains[2]])).toBe(`${format.count(54, 'term')} in ${format.count(1, 'domain')}. None is waiting for approval.`)
   })
 
-  it('finds the most used greeting word', () => {
-    expect(favouriteWord(initialMessages)).toEqual({ word: 'Hello', times: 4 })
-    expect(favouriteWord([])).toBeUndefined()
+  it('says how much of a domain is exported', () => {
+    expect(domains.map(describeExport)).toEqual(['Exported', '2 of 3 files', 'Kept here only'])
+  })
+})
+
+describe('an entry page', () => {
+  it('lists only the fields that are not said elsewhere on it', () => {
+    expect(restOf(entries[0]).map(f => f.name)).toEqual(['Scope', 'Near miss'])
+    const matched = {
+      ...entries[0],
+      fields: [{ name: 'Matches', value: 'Like `voice:x`.' }],
+      links: [{ ...entries[0].links[0], kind: 'Matches' }],
+    }
+    expect(restOf(matched).map(f => f.name)).toEqual(['Matches'])
+  })
+
+  it('groups links by kind, in order', () => {
+    const [one, two] = entries[0].links
+    expect(byKind([one, { ...two, kind: 'Facet' }, two])).toEqual([
+      ['Related', [one, two]],
+      ['Facet', [{ ...two, kind: 'Facet' }]],
+    ])
   })
 })
 
@@ -51,7 +59,7 @@ describe('the System finding', () => {
     ).toBeUndefined()
     expect(ofSize(301.6e9, 512e9)).toBe(`${format.bytes(301.6e9, 'GB')} of ${format.bytes(512e9, 'GB')}`)
     expect(describeDisk(systemStatus)).toBe(`Everything is running. The data disk is 59% full, with ${format.bytes(210.4e9)} free.`)
-    expect(describeDisk(systemNearlyFull)).toMatch(/^The data disk is 96% full, .* Free space before greetings stop saving\.$/)
+    expect(describeDisk(systemNearlyFull)).toMatch(/^The data disk is 96% full, .* Free space before the next import\.$/)
     const filling = {
       ...systemStatus,
       folders: [{ name: 'home', path: '/x', exists: true, total_bytes: 100, free_bytes: 15 }],
@@ -67,20 +75,13 @@ describe('the System finding', () => {
 })
 
 describe('the mock server', () => {
-  it("pages the log after a cursor with the server's own next, as greet.page does", () => {
-    const log = makeMessages(5) // ids 5..1, newest first
-    const url = (q: string) => `http://x/api/messages/page?${q}`
-    expect(messagePage(url('limit=2'), log)).toEqual({
-      items: log.slice(0, 2),
-      next: '4',
-      total: null,
-    })
-    expect(messagePage(url('after=2&limit=2'), log)).toEqual({
-      items: log.slice(4),
-      next: null,
-      total: null,
-    })
-    expect(messagePage(url(''), log).items).toHaveLength(5)
+  it("pages entries after a cursor with the server's own next, as vocabulary.search does", () => {
+    const five = manyHits.slice(0, 5)
+    const page = (q: string) => hitPage(`http://x/api/entries?${q}`, five)
+    expect(page('limit=2')).toEqual({ items: five.slice(0, 2), next: '2', total: null })
+    expect(page('after=4&limit=2')).toEqual({ items: five.slice(4), next: null, total: null })
+    expect(page('domain=agents').items).toEqual([])
+    expect(page('q=word%203').items).toHaveLength(1)
   })
 })
 

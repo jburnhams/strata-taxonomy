@@ -10,7 +10,7 @@ htmlcov/
 .pytest_cache/
 .ruff_cache/
 web/node_modules/
-src/app/server/static/
+src/taxonomy/server/static/
 web/coverage/
 data/
 out/
@@ -18,3 +18,4 @@ web/storybook-static/
 web/dist-visual/
 web/tests/visual/output/
 dist/
+.hypothesis/

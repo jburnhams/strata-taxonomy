@@ -21,7 +21,7 @@ describe('System', () => {
   it('names the threshold a nearly full disk has crossed, and what to do', async () => {
     server.use(systemNearlyFull)
     openApp('/system')
-    expect(await screen.findByText(/Free space before greetings stop saving/)).toBeInTheDocument()
+    expect(await screen.findByText(/Free space before the next import/)).toBeInTheDocument()
     expect(screen.getByText('Nearly full')).toBeInTheDocument()
   })
 
@@ -38,7 +38,7 @@ describe('System', () => {
     expect(
       await screen.findByRole('link', {
         name: /^Settings/,
-        description: /Change the default greeting and how greetings end/,
+        description: /Say which checkout imports and exports use/,
       }),
     ).toHaveAttribute('href', '/settings')
     expect(screen.getByRole('link', { name: /API reference/ })).toHaveAttribute('href', '/api/docs')

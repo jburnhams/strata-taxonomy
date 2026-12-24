@@ -2,6 +2,13 @@ version = 1
 revision = 3
 requires-python = ">=3.11"
 
+[options]
+exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
+exclude-newer-span = "PT48H"
+
+[options.exclude-newer-package]
+strata-python = false
+
 [[package]]
 name = "alembic"
 version = "1.20.1"
@@ -950,35 +957,6 @@ wheels = [
 ]
 
 [[package]]
-name = "python-app-template"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "strata-python", extra = ["db"] },
-    { name = "tzdata", marker = "sys_platform == 'win32'" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "diff-cover" },
-    { name = "hypothesis" },
-    { name = "strata-python", extra = ["dev"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "strata-python", extras = ["db"], specifier = ">=1.0.13,<2" },
-    { name = "tzdata", marker = "sys_platform == 'win32'" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "diff-cover", specifier = ">=9" },
-    { name = "hypothesis", specifier = ">=6" },
-    { name = "strata-python", extras = ["dev"] },
-]
-
-[[package]]
 name = "ruff"
 version = "0.17.8"
 source = { registry = "https://pypi.org/simple" }
@@ -1138,6 +1116,35 @@ dev = [
     { name = "pytest-xdist" },
     { name = "ruff" },
     { name = "ty" },
+]
+
+[[package]]
+name = "strata-taxonomy"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "strata-python", extra = ["db"] },
+    { name = "tzdata", marker = "sys_platform == 'win32'" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "diff-cover" },
+    { name = "hypothesis" },
+    { name = "strata-python", extra = ["dev"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "strata-python", extras = ["db"], specifier = ">=1.0.13,<2" },
+    { name = "tzdata", marker = "sys_platform == 'win32'" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "diff-cover", specifier = ">=9" },
+    { name = "hypothesis", specifier = ">=6" },
+    { name = "strata-python", extras = ["dev"] },
 ]
 
 [[package]]

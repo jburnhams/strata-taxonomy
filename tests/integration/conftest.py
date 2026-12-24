@@ -1,4 +1,4 @@
-"""Integration-suite fixtures: the CLI in this process and as a real `python -m app` process (strata_python.testing's
+"""Integration-suite fixtures: the CLI in this process and as a real `python -m taxonomy` process (strata_python.testing's
 runners), over the real settings file and the SQLite fallback database in the test's own home folder."""
 
 from collections.abc import Callable
@@ -15,7 +15,7 @@ Cli = Callable[..., CliResult]
 @pytest.fixture
 def cli() -> Cli:
     """`cli("hello", "World", "--json")` -> CliResult(stdout, stderr, code); AssertionError on a non-zero exit unless `check=False`."""
-    from app import cli as app_cli
+    from taxonomy import cli as app_cli
 
     return lambda *args, check=True: run_cli(app_cli.main, *args, check=check)
 
@@ -23,4 +23,4 @@ def cli() -> Cli:
 @pytest.fixture
 def cli_subprocess(isolated_env: Path) -> Cli:
     """The same through a real process: the entry-point smoke test and anything that must not share this process's state."""
-    return lambda *args, check=True: run_module("app", *args, src=SRC, check=check)
+    return lambda *args, check=True: run_module("taxonomy", *args, src=SRC, check=check)
