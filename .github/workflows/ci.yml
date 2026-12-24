@@ -1,0 +1,97 @@
+# The one job a PR waits for. Jobs queue for a runner far longer than they run, so everything a merge needs is in this
+# single Linux job, with parallel steps where the work is independent. Add checks as steps here, not as new jobs.
+# Other platforms run apart, in extended.yml, which nothing waits for.
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: jburnhams/taxonomies
+          path: out/taxonomies
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: '3.13'
+          enable-cache: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.x
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - parallel:
+          - name: Python dependencies
+            run: uv sync --locked
+          - name: Web dependencies and Chromium
+            working-directory: web
+            # The Chromium pinned by package.json's exact playwright version: the one the baselines were written in.
+            run: npm ci && npx playwright install --with-deps chromium
+
+      - parallel:
+          - name: Python checks and tests
+            env:
+              # The template is public: no email addresses, home paths, private addresses or the owner's own names (the
+              # secret, when the repository has it) in the tree or the wheel. An app keeps this check.
+              STRATA_PUBLIC_DENY: ${{ secrets.STRATA_PUBLIC_DENY }}
+            # The unit tests run again on a throwaway Postgres (--pg): a deployment may use the shared Postgres, and
+            # SQLite alone would hide Postgres-only behaviour (types, time zones, locking).
+            run: |
+              uv run --locked strata-check --fast
+              uv run --locked strata-db check
+              uv build
+              uv run --locked strata-public-check . dist/*
+              uv run --locked pytest tests/unit -n auto --cov --cov-report=term --cov-report=xml
+              ls /usr/lib/postgresql/*/bin/initdb || (sudo apt-get update && sudo apt-get install -y postgresql)
+              uv run --locked pytest tests/unit --pg -q
+              uv run --locked pytest tests/integration -n auto --durations=10
+          - name: Web checks and tests
+            working-directory: web
+            # web/openapi.json is checked against the server by the Python unit tests; api-types:check checks the types
+            # made from it. The coverage gate runs the unit and jsdom component tests together.
+            run: |
+              npm run lint
+              npm run typecheck
+              npm run api-types:check
+              npm run test:coverage:gate -- --coverage.reporter=text --coverage.reporter=json-summary
+              npm run test:integration
+
+      # The sample checkout in the tests is made up. This reads the real files (public) and checks they come back unchanged.
+      # out/ is git-ignored, and this runs after the checks above so they never see it half made.
+      - name: The real taxonomies files come back unchanged
+        run: |
+          uv run --no-sync taxonomy import out/taxonomies
+          uv run --no-sync taxonomy export out/taxonomies --check
+
+      # After the Python tests: the build writes into src/app/server/static/, which they must not see half made.
+      - name: Build
+        working-directory: web
+        run: npm run build
+      # strata-visual screenshots every story and route state and compares them with tests/visual/baselines/.
+      - name: Visual regression (also builds Storybook)
+        working-directory: web
+        run: npm run test:visual
+
+      - name: Upload screenshots that differ
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-diffs
+          path: web/tests/visual/output/
+          if-no-files-found: ignore
+      - name: Upload coverage
+        uses: actions/upload-artifact@v7
+        with:
+          name: python-coverage
+          path: coverage.xml
