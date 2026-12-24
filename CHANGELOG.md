@@ -4,6 +4,12 @@ Newest first, grouped by day. One entry per change, in the same commit or PR as 
 
 ## 2026-12-24
 
+**A master plan, as a proposal (branch `claude/project-thread-iesqfr`)**
+Jonathan shared his master plan for the glossaries and an educational world model, and asked for Claude's own version of it here. No code changes; the ontology stays undecided until he adopts something.
+
+- **new** `docs/master-plan.md`: a small store of concepts and words in this app, tried first on one scene; what already exists in the other repositories, what is missing, the steps and what would stop them.
+- `docs/implementation-plan.md`, `README.md`, `AGENTS.md`: point to it.
+
 **The basics: import, search and export the taxonomies vocabularies (branch `claude/project-thread-iesqfr`)**
 Jonathan asked for a database app for the taxonomies, made from python-app-template, with a command to export a limited subset that lives in the repository and is published as now. He is still looking into the ontology question, so the model takes no position on it.
 
