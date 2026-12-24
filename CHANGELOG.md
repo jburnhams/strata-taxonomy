@@ -18,6 +18,17 @@ Jonathan: Etch and threedee should not keep their own words and concepts; each a
 - `server/app.py`: `/api/v1/concepts`, read and write. The first routes here that write; vocabularies still change only by import.
 - **new** `tests/unit/test_concepts.py`. strata-python 1.0.36 (`assets.names`).
 
+**A list of key concepts other apps check themselves against (branch `claude/project-thread-iesqfr`)**
+Jonathan: "strata-taxonomy should expose a list of key nouns / concepts for pictures and then each app can read to check it has them". The list routes already serve any word list, so there is no code change.
+
+- `README.md`: `GET /api/v1/lists/key-concepts`, and where the list is written.
+
+**The second reader is told what counts as the same (branch `claude/project-thread-iesqfr`)**
+Jonathan adopted taxonomies' J44 after the first blind reading, where 12 of 44 outcomes differed and most came from this not being said.
+
+- `src/taxonomy/reading.py`: `exact` is now "no example fits one but not the other". It said "either definition could replace the other", which marked down a source for leaving out a detail. A very general word is not a wider match, and a flag about a thing is only related.
+- The first reading was made with the old words, so a new one is not comparable with it term by term.
+
 **Word lists and pictures other apps can read, joined by meaning (branch `claude/project-thread-iesqfr`)**
 Jonathan: "prioritise getting the word lists in so etch and new app threedee can switch. plus flashtap". Word lists and pictures now move before the glossaries.
 

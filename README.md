@@ -29,6 +29,8 @@ The server code comes from [strata-python](https://github.com/jburnhams/strata-p
 
 The API (see `/api/docs` on a running server): `GET /api/domains`, `GET /api/entries?q=&domain=&kind=&status=` (paged, best first), `GET /api/entries/{domain}/{file}/{key}`. For other apps, through `strata_python.clients.taxonomy`: `GET /api/v1/lists/{name}` (a word list or the picture catalogue whole, with what each item means and a version to keep), `GET /api/v1/find?name=` (what there is for one everyday word) and `GET /api/v1/meanings/{id}`.
 
+`GET /api/v1/lists/key-concepts` is what a picture or model library should be able to show, each with its meaning, a `group` to filter by and a `level` (1 is the commonest). An app reads it and compares it with what it has. It is written in taxonomies, `domains/pictures/wordlists/key-concepts.csv`; a new list there is served here once imported, with no change to the code.
+
 Agents use the same server over MCP (`http://127.0.0.1:8378/mcp`): `search_terms` and `read_term` for our entries, `search_outside` and `read_outside` for the published sources and Wikidata. They only read.
 
 `uv run taxonomy check-terms agents --checkout ../taxonomies --model <model> --readings readings.json` has [strata-agent](https://github.com/jburnhams/strata-agent) (`STRATA_AGENT_URL`) read every term of that domain's match table again, one run each, without seeing the first reader's answers, and prints where the two differ. Name a model of another family than the first reader's. It needs `taxonomy serve` and a strata-agent worker running; the readings file is saved after each step, so the same command carries on, and asks again for any term with no usable answer.
