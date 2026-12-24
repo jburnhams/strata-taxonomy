@@ -28,6 +28,7 @@
      "category": {
       "anyOf": [
        {
+        "maxLength": 60,
         "type": "string"
        },
        {
@@ -39,6 +40,7 @@
      "description": {
       "anyOf": [
        {
+        "maxLength": 400,
         "type": "string"
        },
        {
@@ -50,6 +52,7 @@
      "heading": {
       "anyOf": [
        {
+        "maxLength": 160,
         "type": "string"
        },
        {
@@ -77,6 +80,7 @@
      "meaning": {
       "anyOf": [
        {
+        "maxLength": 40,
         "type": "string"
        },
        {
@@ -99,6 +103,7 @@
      "plural": {
       "anyOf": [
        {
+        "maxLength": 120,
         "type": "string"
        },
        {
@@ -110,6 +115,7 @@
      "subject_group": {
       "anyOf": [
        {
+        "maxLength": 40,
         "type": "string"
        },
        {
@@ -121,6 +127,7 @@
      "variants": {
       "anyOf": [
        {
+        "maxLength": 400,
         "type": "string"
        },
        {
@@ -1203,11 +1210,13 @@
     "properties": {
      "source": {
       "default": "added",
+      "maxLength": 20,
       "title": "Source",
       "type": "string"
      },
      "tags": {
       "default": "",
+      "maxLength": 400,
       "title": "Tags",
       "type": "string"
      },
@@ -1226,11 +1235,13 @@
     "properties": {
      "source": {
       "default": "added",
+      "maxLength": 20,
       "title": "Source",
       "type": "string"
      },
      "tags": {
       "default": "",
+      "maxLength": 400,
       "title": "Tags",
       "type": "string"
      },
@@ -1252,16 +1263,19 @@
     "properties": {
      "category": {
       "default": "",
+      "maxLength": 60,
       "title": "Category",
       "type": "string"
      },
      "description": {
       "default": "",
+      "maxLength": 400,
       "title": "Description",
       "type": "string"
      },
      "heading": {
       "default": "",
+      "maxLength": 160,
       "title": "Heading",
       "type": "string"
      },
@@ -1277,6 +1291,7 @@
      },
      "meaning": {
       "default": "",
+      "maxLength": 40,
       "title": "Meaning",
       "type": "string"
      },
@@ -1293,6 +1308,7 @@
      },
      "plural": {
       "default": "",
+      "maxLength": 120,
       "title": "Plural",
       "type": "string"
      },
@@ -1303,11 +1319,13 @@
      },
      "subject_group": {
       "default": "",
+      "maxLength": 40,
       "title": "Subject Group",
       "type": "string"
      },
      "variants": {
       "default": "",
+      "maxLength": 400,
       "title": "Variants",
       "type": "string"
      }

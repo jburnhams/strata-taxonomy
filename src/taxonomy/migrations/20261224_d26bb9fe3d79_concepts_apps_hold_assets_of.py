@@ -36,6 +36,7 @@ def upgrade() -> None:
         sa.Column("catalogue", sa.String(length=40), nullable=False),
         sa.Column("merged_into", sa.Integer(), nullable=True),
         sa.Column("merged_tags", sa.String(length=400), nullable=False),
+        sa.Column("given", sa.JSON(), nullable=False),
         sa.ForeignKeyConstraint(["merged_into"], ["concepts.id"], name=op.f("fk_concepts_merged_into_concepts")),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_concepts")),
         sa.UniqueConstraint("name", name=op.f("uq_concepts_name")),
@@ -52,6 +53,7 @@ def upgrade() -> None:
         sa.Column("number", sa.Integer(), nullable=False),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_revisions")),
     )
+    op.execute("INSERT INTO revisions (id, number) VALUES (1, 0)")  # writers lock this row, so it is there first
     op.create_table(
         "concept_names",
         sa.Column("id", sa.Integer(), nullable=False),

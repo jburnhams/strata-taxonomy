@@ -13,7 +13,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from typing import Literal
 
 from pydantic import Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, selectinload
 from strata_python.assets.names import clean_name, parse_tags, parse_variants
 from strata_python.contracts import ApiModel
@@ -29,8 +29,8 @@ NAME_LIMIT = 120
 
 class Name(ApiModel):
     text: str
-    tags: str = ""
-    source: str = "added"
+    tags: str = Field("", max_length=400)
+    source: str = Field("added", max_length=20)
 
 
 class ConceptOut(ApiModel):
@@ -65,14 +65,14 @@ class NewConcept(ApiModel):
     only, for an app handing over concepts it held itself, two of which may share a looser name."""
 
     name: str
-    heading: str = ""
-    plural: str = ""
+    heading: str = Field("", max_length=160)
+    plural: str = Field("", max_length=120)
     kind: Kind = "illustration"
-    category: str = ""
-    subject_group: str = ""
-    meaning: str = ""
-    description: str = ""
-    variants: str = ""
+    category: str = Field("", max_length=60)
+    subject_group: str = Field("", max_length=40)
+    meaning: str = Field("", max_length=40)
+    description: str = Field("", max_length=400)
+    variants: str = Field("", max_length=400)
     names: list[Name] = Field(default_factory=list[Name])
     strict: bool = False
 
@@ -89,14 +89,14 @@ class Change(ApiModel):
     """Only what is given is changed."""
 
     name: str | None = None
-    heading: str | None = None
-    plural: str | None = None
+    heading: str | None = Field(None, max_length=160)
+    plural: str | None = Field(None, max_length=120)
     kind: Kind | None = None
-    category: str | None = None
-    subject_group: str | None = None
-    meaning: str | None = None
-    description: str | None = None
-    variants: str | None = None
+    category: str | None = Field(None, max_length=60)
+    subject_group: str | None = Field(None, max_length=40)
+    meaning: str | None = Field(None, max_length=40)
+    description: str | None = Field(None, max_length=400)
+    variants: str | None = Field(None, max_length=400)
 
 
 class Merge(ApiModel):
@@ -108,16 +108,19 @@ TEXT_FIELDS = ("heading", "plural", "category", "subject_group", "meaning", "des
 
 
 def version(db: Session) -> int:
-    row = db.get(Revision, 1)
-    return row.number if row else 0
+    return db.scalar(select(Revision.number).where(Revision.id == 1)) or 0
+
+
+def _lock(db: Session) -> None:
+    """Take the revision's row before reading anything to be changed, so writers go one at a time: two merges could
+    otherwise each pass the other and leave a ring of redirects. The migration makes the row."""
+    db.flush()
+    db.execute(update(Revision).where(Revision.id == 1).values(number=Revision.number))
+    db.expire_all()  # what was read before the lock may have changed while waiting for it
 
 
 def _moved(db: Session) -> None:
-    row = db.get(Revision, 1)
-    if row is None:
-        db.add(Revision(id=1, number=1))
-    else:
-        row.number += 1
+    db.execute(update(Revision).where(Revision.id == 1).values(number=Revision.number + 1))
 
 
 def _text(value: str, limit: int = NAME_LIMIT) -> str:
@@ -141,13 +144,17 @@ def _add_name(concept: Concept, name: Name, filed: bool = False) -> bool:
         concept.names.append(ConceptName(text=text, source=name.source, tags=_tags(name.tags), filed=filed))
         return True
     if held.source in NOT_NAMES and name.source not in NOT_NAMES:
-        held.source, held.tags, held.filed = name.source, _tags(name.tags), filed
+        held.source, held.tags, held.filed = name.source, _tags(name.tags), held.filed and filed
+        return True
+    if held.filed and not filed:
+        held.filed = False  # an app gave it too, so it outlasts the catalogue's
         return True
     return False
 
 
 def _all(db: Session) -> list[Concept]:
-    return list(db.scalars(select(Concept).options(selectinload(Concept.names)).order_by(Concept.id)))
+    q = select(Concept).options(selectinload(Concept.names)).order_by(Concept.id)
+    return list(db.scalars(q.execution_options(populate_existing=True)))
 
 
 def _out(c: Concept, merged: dict[int, str]) -> ConceptOut:
@@ -168,12 +175,16 @@ def _out(c: Concept, merged: dict[int, str]) -> ConceptOut:
 
 
 def book(db: Session) -> Book:
-    rows = _all(db)
+    while True:  # read again if a change landed between the rows and their version
+        at = version(db)
+        rows = _all(db)
+        if version(db) == at:
+            break
     merged: dict[int, dict[int, str]] = {}
     for c in rows:
         if c.merged_into is not None:
             merged.setdefault(c.merged_into, {})[c.id] = c.merged_tags
-    return Book(version=version(db), concepts=[_out(c, merged.get(c.id, {})) for c in rows if c.merged_into is None])
+    return Book(version=at, concepts=[_out(c, merged.get(c.id, {})) for c in rows if c.merged_into is None])
 
 
 def _get(db: Session, concept_id: int) -> Concept:
@@ -213,6 +224,7 @@ def _named(db: Session, name: str, strict: bool) -> tuple[Concept, str] | None:
 def ensure(db: Session, new: NewConcept) -> Ensured:
     """The concept of this name, made if there is none. What the concept already says is kept: an app fills blanks and
     adds names, and never overwrites."""
+    _lock(db)
     name = _text(new.name)
     if not name:
         raise ValueError("A concept needs a name.")
@@ -239,7 +251,7 @@ def ensure(db: Session, new: NewConcept) -> Ensured:
         if clean_name(n.text) not in (c.name, c.heading.lower()):
             changed = _add_name(c, n) or changed
     if not created and name not in (c.name, c.heading.lower(), c.plural.lower()):
-        changed = _add_name(c, Name(text=name, tags=tags)) or changed
+        changed = _add_name(c, Name(text=name, tags=tags, source="added")) or changed
     if changed:
         _moved(db)
     db.commit()
@@ -247,6 +259,7 @@ def ensure(db: Session, new: NewConcept) -> Ensured:
 
 
 def change(db: Session, concept_id: int, new: Change) -> ConceptOut:
+    _lock(db)
     c = _get(db, concept_id)
     given = {k: v.strip() for k, v in new.model_dump(exclude_none=True).items()}
     if "variants" in given:
@@ -265,6 +278,7 @@ def change(db: Session, concept_id: int, new: Change) -> ConceptOut:
 
 
 def add_name(db: Session, concept_id: int, name: Name) -> ConceptOut:
+    _lock(db)
     c = _get(db, concept_id)
     if _add_name(c, name):
         _moved(db)
@@ -273,6 +287,7 @@ def add_name(db: Session, concept_id: int, name: Name) -> ConceptOut:
 
 
 def remove_name(db: Session, concept_id: int, text: str) -> ConceptOut:
+    _lock(db)
     c = _get(db, concept_id)
     held = next((n for n in c.names if n.text == clean_name(text)), None)
     if held is None:
@@ -283,13 +298,8 @@ def remove_name(db: Session, concept_id: int, text: str) -> ConceptOut:
     return one(db, c.id)
 
 
-def merge(db: Session, concept_id: int, other_id: int, tags: Sequence[str] = ()) -> ConceptOut:
-    """Make `other` the same thing as this concept, its assets being the ones tagged `tags`. Both ids, and every name
-    either had, go on working."""
-    c, other = _get(db, concept_id), _get(db, other_id)
-    if c.id == other.id:
-        return one(db, c.id)
-    given = parse_tags(tags)
+def _fold(db: Session, c: Concept, other: Concept, given: str) -> None:
+    """`other` becomes `c`, meaning its assets tagged `given`: its names and the ids merged into it go with it."""
 
     def with_tags(more: str) -> str:
         return parse_tags([*given.split(), *more.split()])
@@ -306,6 +316,16 @@ def merge(db: Session, concept_id: int, other_id: int, tags: Sequence[str] = ())
     for older in db.scalars(select(Concept).where(Concept.merged_into == other.id)):
         older.merged_into, older.merged_tags = c.id, with_tags(older.merged_tags)
     other.merged_into, other.merged_tags = c.id, given
+
+
+def merge(db: Session, concept_id: int, other_id: int, tags: Sequence[str] = ()) -> ConceptOut:
+    """Make `other` the same thing as this concept, its assets being the ones tagged `tags`. Both ids, and every name
+    either had, go on working."""
+    _lock(db)
+    c, other = _get(db, concept_id), _get(db, other_id)
+    if c.id == other.id:
+        return one(db, c.id)
+    _fold(db, c, other, parse_tags(tags))
     _moved(db)
     db.commit()
     return one(db, c.id)
@@ -362,14 +382,33 @@ def _everyday(
     return meant | chosen
 
 
+def _owner(rows: Mapping[str, Mapping[str, str]], key: str) -> tuple[str, str]:
+    """The row a variant row belongs to in the end, and the tags it stands for on the way there."""
+    tags: list[str] = []
+    seen = {key}
+    while (up := rows[key].get("variant_of", "")) in rows:
+        if up in seen:
+            raise ValueError(f"{CATALOGUE}: row {up} is a variant of itself.")
+        seen.add(up)
+        tags += rows[key].get("variant", "").split()
+        key = up
+    return key, parse_tags(tags)
+
+
+def _take(c: Concept, values: Mapping[str, str]) -> None:
+    """Write what the catalogue says, leaving a field an app has changed since the last import."""
+    for field, value in values.items():
+        if getattr(c, field) in ("", c.given.get(field, "")):
+            setattr(c, field, value)
+    c.given = dict(values)
+
+
 def sync(db: Session) -> int:
-    """Bring the concepts up to the catalogue as it is held now, keeping every id and every name an app added. Answers
+    """Bring the concepts up to the catalogue as it is held now, keeping every id, name and change an app made. Answers
     how many concepts the catalogue gives. The caller commits."""
     q = select(Entry).join(File).join(Domain).where(File.path == CATALOGUE).options(selectinload(Entry.fields))
     rows = {e.key: _fields(e) for e in db.scalars(q.order_by(Entry.position))}
-    if not rows:
-        return 0
-    db.flush()
+    _lock(db)
     held = _all(db)
     by_id = {c.id: c for c in held}
     by_key = {c.catalogue: c for c in held if c.catalogue}
@@ -385,38 +424,55 @@ def sync(db: Session) -> int:
     for c in held:
         c.names = [n for n in c.names if not n.filed]  # what an import gave, it gives again
     db.flush()  # the old names go before the same ones come back
-    owners = {k: r for k, r in rows.items() if r.get("variant_of") not in rows}
+    places = {k: _owner(rows, k) for k in rows}
+    owners = {k: rows[k] for k, (root, _) in places.items() if root == k}
     meanings = _meanings(db, "picture")
-    of: dict[str, tuple[Concept, str]] = {}  # catalogue id: its concept, and the tags it stands for
+    owned: dict[str, Concept] = {}
     for key, row in owners.items():
         name = _text(row["name"])
-        c = by_key.get(key) or by_name.get(name)
+        c = by_key.get(key)
+        if c is None:
+            c = by_name.get(name)
+            if c is not None and c.catalogue != key and c.catalogue in rows:
+                raise ValueError(f"{CATALOGUE}: rows {c.catalogue} and {key} both claim the concept {name!r}.")
         if c is None:
             c = Concept(name=name)
             db.add(c)
             by_name[name] = c
         c.catalogue = key
+        owned[key] = c
+    db.flush()  # a variant may be folded into a concept made just now, which needs its id
+    by_id.update({c.id: c for c in owned.values()})
+    for key, c in owned.items():
         if c.merged_into is not None:
-            of[key] = current(c)
             continue
+        row = owners[key]
         meaning, relation = meanings.get(key, ("", ""))
-        c.heading = row.get("heading", "") or name
-        c.plural = row.get("plural", "") or c.plural
-        c.subject_group = row.get("subject_group", "") or c.subject_group
-        c.variants = row.get("facets", "") or c.variants
-        # Only an exact fit is what it means: a red circle is one kind of circle, not what "circle" means.
-        c.meaning = meaning if relation == "exact" else ""
-        of[key] = c, ""
+        _take(
+            c,
+            {
+                "heading": row.get("heading", "") or _text(row["name"]),
+                "plural": row.get("plural", ""),
+                "subject_group": row.get("subject_group", ""),
+                "variants": row.get("facets", ""),
+                # Only an exact fit is what it means: a red circle is one kind of circle, not what "circle" means.
+                "meaning": meaning if relation == "exact" else "",
+            },
+        )
     for key, row in rows.items():
-        if key in owners:
-            concept, tags = of[key]
-        else:
-            concept, tags = of.get(row["variant_of"], (None, ""))
-            if concept is None:
-                continue
-            tags = parse_tags([*tags.split(), *row.get("variant", "").split()])
-            if (was := by_key.get(key)) and was.merged_into is None and was is not concept:
-                was.merged_into, was.merged_tags = concept.id, tags
+        root, tags = places[key]
+        if key == root or not (was := by_key.get(key)) or was.merged_into is not None:
+            continue
+        concept, more = current(owned[root])
+        if was is not concept:
+            _fold(db, concept, was, parse_tags([*more.split(), *tags.split(), *row.get("variant", "").split()]))
+    of: dict[str, tuple[Concept, str]] = {}  # catalogue id: its concept, and the tags it stands for
+    for key, row in rows.items():
+        root, tags = places[key]
+        concept, more = current(owned[root])
+        below = [] if key == root else [*tags.split(), *row.get("variant", "").split()]
+        tags = parse_tags([*more.split(), *below])
+        of[key] = concept, tags
         for n in _row_names(row, tags):
             if clean_name(n.text) not in (concept.name, concept.heading.lower()) or n.tags:
                 _add_name(concept, n, filed=True)
@@ -427,15 +483,11 @@ def sync(db: Session) -> int:
         if c.meaning:
             by_meaning.setdefault(c.meaning, set()).add(c.id)
     picked = {
-        t: of[k][0].id
-        for k, r in rows.items()
-        if k in of
-        for t in (clean_name(r["name"]), clean_name(r.get("heading", "")))
-        if t
+        t: of[k][0].id for k, r in rows.items() for t in (clean_name(r["name"]), clean_name(r.get("heading", ""))) if t
     }
     ids = {c.id: c for c, _ in of.values()}
     for word, concept_id in _everyday(db, named, by_meaning, picked).items():
-        _add_name(ids[concept_id], Name(text=word, source="word"), filed=True)
+        _add_name(ids[concept_id], Name(text=word, tags="", source="word"), filed=True)
     db.flush()
     if _snapshot(_all(db)) != before:
         _moved(db)

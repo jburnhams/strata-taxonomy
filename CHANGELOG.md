@@ -4,6 +4,13 @@ Newest first, grouped by day. One entry per change, in the same commit or PR as 
 
 ## 2026-12-24
 
+**Review fixes for the concepts: one writer at a time, and an import that keeps what apps changed**
+Asked: the automated review of PR 5.
+
+- `src/taxonomy/concepts.py`: writers lock the revision's row before reading, so two merges cannot make a ring and the version never stalls; the book is read again if it moved while being read. An import leaves a field or name an app has since changed, takes back its own when the catalogue empties, follows a variant of a variant, folds a concept that became a variant with its names and older ids, and refuses two rows claiming one concept. Fields too long for their column answer 422.
+- `src/taxonomy/models.py`, the concepts migration (not yet deployed, so edited): `concepts.given`, what the last import wrote; the revision row is made by the migration.
+- `tests/unit/test_concepts.py`, `web/openapi.json`, `web/src/api.generated.ts`.
+
 **Concepts the apps hold assets of (branch `claude/concepts`)**
 Jonathan: Etch and threedee should not keep their own words and concepts; each asset holds a reference to the entry here, with its variants.
 

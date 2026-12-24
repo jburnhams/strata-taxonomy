@@ -134,3 +134,56 @@ def test_a_concept_the_catalogue_turns_into_a_variant_is_merged(held: Session, r
     milk = _book(held)["milk"]
     checkout.import_checkout(held, repo)
     assert milk.id in _book(held)["pig"].merged
+
+
+def test_an_app_keeps_a_name_the_catalogue_also_gave_and_later_dropped(held: Session, repo: Path):
+    milk = _book(held)["milk"]
+    concepts.add_name(held, milk.id, concepts.Name(text="dairy"))  # already a search word of the catalogue's
+    edit(repo, CONCEPTS, "drink dairy", "drink")
+    checkout.import_checkout(held, repo)
+    assert "dairy" in {n.text for n in _book(held)["milk"].names}
+
+
+def test_an_import_leaves_a_field_an_app_changed(held: Session, repo: Path):
+    milk = _book(held)["milk"]
+    concepts.change(held, milk.id, concepts.Change(heading="bottle of milk"))
+    checkout.import_checkout(held, repo)
+    assert _book(held)["milk"].heading == "bottle of milk"
+
+
+def test_a_catalogue_that_empties_takes_back_what_it_gave(held: Session, repo: Path):
+    concepts.add_name(held, _book(held)["milk"].id, concepts.Name(text="moo juice"))
+    before = concepts.version(held)
+    header = (repo / CONCEPTS).read_text(encoding="utf-8").splitlines()[0]
+    (repo / CONCEPTS).write_text(header + "\n", encoding="utf-8")
+    checkout.import_checkout(held, repo)
+    assert {n.text for n in _book(held)["milk"].names} == {"moo juice"}
+    assert concepts.version(held) > before
+
+
+def test_two_rows_cannot_claim_one_concept(held: Session, repo: Path):
+    text = (repo / CONCEPTS).read_text(encoding="utf-8")
+    header, first, *rest = text.splitlines()
+    # the first row is renamed, keeping its concept, and a new row takes the old name
+    name = first.split(",")[1]
+    renamed = first.replace(f",{name},", f",{name} two,", 1)
+    taken = first.replace(first.split(",")[0] + ",", "999,", 1)
+    (repo / CONCEPTS).write_text("\n".join([header, renamed, *rest, taken]) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="both claim"):
+        checkout.import_checkout(held, repo)
+
+
+def test_a_concept_made_a_variant_takes_its_names_and_older_ids_along(held: Session, repo: Path):
+    milk = _book(held)["milk"]
+    old = concepts.ensure(held, concepts.NewConcept(name="moo")).concept
+    concepts.merge(held, milk.id, old.id, ["glass"])
+    concepts.add_name(held, milk.id, concepts.Name(text="moo juice"))
+    edit(repo, CONCEPTS, "drink dairy,,", "drink dairy,,12")
+    checkout.import_checkout(held, repo)
+    pig = _book(held)["pig"]
+    assert {milk.id, old.id} <= set(pig.merged)
+    assert "moo juice" in {n.text for n in pig.names}
+
+
+def test_what_does_not_fit_a_column_is_refused(client: TestClient):
+    assert client.post("/api/v1/concepts", json={"name": "bus stop", "category": "x" * 61}).status_code == 422
