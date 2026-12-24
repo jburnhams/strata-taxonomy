@@ -1,21 +1,22 @@
 """concepts apps hold assets of
 
-Revision ID: fdd92c980be1
+Revision ID: d26bb9fe3d79
 Revises: cf5d64724169
-Create Date: 2026-12-24 19:03:45.847524
+Create Date: 2026-12-24 19:43:30.972454
 
 """
 
-from collections.abc import Sequence
+from typing import Sequence, Union
 
-import sqlalchemy as sa
 from alembic import op
+import sqlalchemy as sa
+
 
 # revision identifiers, used by Alembic.
-revision: str = "fdd92c980be1"
-down_revision: str | Sequence[str] | None = "cf5d64724169"
-branch_labels: str | Sequence[str] | None = None
-depends_on: str | Sequence[str] | None = None
+revision: str = "d26bb9fe3d79"
+down_revision: Union[str, Sequence[str], None] = "cf5d64724169"
+branch_labels: Union[str, Sequence[str], None] = None
+depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
@@ -58,6 +59,7 @@ def upgrade() -> None:
         sa.Column("text", sa.String(length=120), nullable=False),
         sa.Column("source", sa.String(length=20), nullable=False),
         sa.Column("tags", sa.String(length=400), nullable=False),
+        sa.Column("filed", sa.Boolean(), nullable=False),
         sa.Column("concept_id", sa.Integer(), nullable=False),
         sa.ForeignKeyConstraint(
             ["concept_id"], ["concepts.id"], name=op.f("fk_concept_names_concept_id_concepts"), ondelete="CASCADE"

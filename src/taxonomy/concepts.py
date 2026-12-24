@@ -21,9 +21,7 @@ from strata_python.contracts import ApiModel
 from taxonomy.models import Concept, ConceptName, Domain, Entry, File, Revision, Use
 
 CATALOGUE = "domains/pictures/concepts.csv"
-# Names each import takes from the files again. `keyword` is a search word ("car" for an aerial tramway): it finds a
-# concept in a search and never answers for it.
-FROM_FILES = ("catalogue", "keyword", "word")
+# A `keyword` is a search word ("car" for an aerial tramway): it finds a concept in a search and never answers for it.
 NOT_NAMES = ("keyword", "merged-word")
 Kind = Literal["illustration", "diagram", "map"]
 NAME_LIMIT = 120
@@ -133,17 +131,17 @@ def _tags(tags: str) -> str:
     return parse_tags(tags.split())
 
 
-def _add_name(concept: Concept, name: Name) -> bool:
+def _add_name(concept: Concept, name: Name, filed: bool = False) -> bool:
     """One row per word on a concept: a name outranks a search word of the same text."""
     text = _text(name.text)
     if not text:
         return False
     held = next((n for n in concept.names if n.text == text), None)
     if held is None:
-        concept.names.append(ConceptName(text=text, source=name.source, tags=_tags(name.tags)))
+        concept.names.append(ConceptName(text=text, source=name.source, tags=_tags(name.tags), filed=filed))
         return True
     if held.source in NOT_NAMES and name.source not in NOT_NAMES:
-        held.source, held.tags = name.source, _tags(name.tags)
+        held.source, held.tags, held.filed = name.source, _tags(name.tags), filed
         return True
     return False
 
@@ -385,7 +383,7 @@ def sync(db: Session) -> int:
 
     before = _snapshot(held)
     for c in held:
-        c.names = [n for n in c.names if n.source not in FROM_FILES]
+        c.names = [n for n in c.names if not n.filed]  # what an import gave, it gives again
     db.flush()  # the old names go before the same ones come back
     owners = {k: r for k, r in rows.items() if r.get("variant_of") not in rows}
     meanings = _meanings(db, "picture")
@@ -421,7 +419,7 @@ def sync(db: Session) -> int:
                 was.merged_into, was.merged_tags = concept.id, tags
         for n in _row_names(row, tags):
             if clean_name(n.text) not in (concept.name, concept.heading.lower()) or n.tags:
-                _add_name(concept, n)
+                _add_name(concept, n, filed=True)
     db.flush()
     named = {t for r in rows.values() for k in ("name", "heading", "plural") if (t := clean_name(r.get(k, "")))}
     by_meaning: dict[str, set[int]] = {}
@@ -437,7 +435,7 @@ def sync(db: Session) -> int:
     }
     ids = {c.id: c for c, _ in of.values()}
     for word, concept_id in _everyday(db, named, by_meaning, picked).items():
-        _add_name(ids[concept_id], Name(text=word, source="word"))
+        _add_name(ids[concept_id], Name(text=word, source="word"), filed=True)
     db.flush()
     if _snapshot(_all(db)) != before:
         _moved(db)

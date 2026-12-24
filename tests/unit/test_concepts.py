@@ -52,6 +52,7 @@ def test_a_variant_row_is_names_of_its_owner(held: Session, repo: Path):
 def test_an_import_keeps_ids_and_what_apps_added(held: Session, repo: Path):
     milk = _book(held)["milk"]
     concepts.add_name(held, milk.id, concepts.Name(text="moo juice"))
+    concepts.add_name(held, milk.id, concepts.Name(text="calcium", source="keyword"))  # an app's own search word
     flag = concepts.ensure(held, concepts.NewConcept(name="flag of wales", kind="illustration", category="flag"))
     assert flag.created
     before = concepts.version(held)
@@ -61,7 +62,7 @@ def test_an_import_keeps_ids_and_what_apps_added(held: Session, repo: Path):
     checkout.import_checkout(held, repo)
     now = _book(held)
     assert now["milk"].id == milk.id
-    assert {n.text for n in now["milk"].names} == {"drink", "moo juice", "ship"}
+    assert {n.text for n in now["milk"].names} == {"drink", "moo juice", "calcium", "ship"}
     assert now["flag of wales"].id == flag.concept.id
     assert concepts.version(held) > before
 

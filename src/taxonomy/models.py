@@ -215,8 +215,8 @@ class Concept(Base):
 
 
 class ConceptName(Base):
-    """Another word for a concept. `source` says who gave it: the catalogue's own are replaced on each import, every
-    other is kept. `tags` are the assets it means: "double bed" is bed, tagged double."""
+    """Another word for a concept. `source` says who gave it. Those an import gave (`filed`) are replaced by the next
+    one; every other is kept. `tags` are the assets it means: "double bed" is bed, tagged double."""
 
     __tablename__ = "concept_names"
     __table_args__ = (UniqueConstraint("concept_id", "text"),)
@@ -225,6 +225,7 @@ class ConceptName(Base):
     text: Mapped[str] = mapped_column(String(120), index=True)
     source: Mapped[str] = mapped_column(String(20))
     tags: Mapped[str] = mapped_column(String(400), default="")
+    filed: Mapped[bool] = mapped_column(Boolean, default=False)
     concept_id: Mapped[int] = mapped_column(ForeignKey("concepts.id", ondelete="CASCADE"), index=True, init=False)
 
 
