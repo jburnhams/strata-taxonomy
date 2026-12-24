@@ -182,7 +182,7 @@ One set of records serves both sides. **A domain belongs to the use of a word, n
 | Where something came from | PROV-O |
 | Contradiction check | Generated OWL and an existing reasoner |
 
-- **The files in [taxonomies](https://github.com/jburnhams/taxonomies) stay the master copy**, because agents in the cloud can only read files. Matches are exported as an SSSOM table for each domain.
+- **This app becomes the master copy** ([moving-the-master.md](moving-the-master.md)). The files in [taxonomies](https://github.com/jburnhams/taxonomies) stay as a published copy, because agents in the cloud can only read files. Matches are exported as an SSSOM table for each domain.
 - **This app holds the outside sources**, so an agent can search ours and theirs in one place. Only what we have reviewed is exported.
 - **Scenes, pictures and questions stay where they are**, in strata-python, strata-react, Etch and Flashtap.
 

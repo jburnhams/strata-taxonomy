@@ -4,6 +4,12 @@ Newest first, grouped by day. One entry per change, in the same commit or PR as 
 
 ## 2026-12-24
 
+**The plan for making this app the master copy (branch `claude/project-thread-iesqfr`)**
+Jonathan: "end up with the master in new app and everything reading from there".
+
+- **new** `docs/moving-the-master.md`: who reads the files today, the end state, and seven steps, switching one domain at a time.
+- `docs/master-plan.md`, `docs/overview.md`, `docs/implementation-plan.md`, `AGENTS.md`: they said the files stay the master, or that editing here waits for the ontology. Both are corrected.
+
 **Agents can ask over MCP, and strata-agent can be the second reader of the match tables (branch `claude/project-thread-iesqfr`)**
 Jonathan suggested exposing MCP tools here and running strata-agent jobs against them to check terms, on shared code from strata-python, adding a strata-agent client there if it had none (it had none).
 
