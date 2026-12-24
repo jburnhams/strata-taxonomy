@@ -106,6 +106,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/concepts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Concepts */
+        get: operations["get_concepts_api_v1_concepts_get"];
+        put?: never;
+        /** Post Concept */
+        post: operations["post_concept_api_v1_concepts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/concepts/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Concepts Version */
+        get: operations["get_concepts_version_api_v1_concepts_version_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/concepts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Concept */
+        get: operations["get_concept_api_v1_concepts__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Concept */
+        patch: operations["patch_concept_api_v1_concepts__id__patch"];
+        trace?: never;
+    };
+    "/api/v1/concepts/{id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Concept Merge */
+        post: operations["post_concept_merge_api_v1_concepts__id__merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/concepts/{id}/names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Concept Name */
+        post: operations["post_concept_name_api_v1_concepts__id__names_post"];
+        /** Delete Concept Name */
+        delete: operations["delete_concept_name_api_v1_concepts__id__names_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/find": {
         parameters: {
             query?: never;
@@ -212,6 +300,70 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Book */
+        Book: {
+            /** Concepts */
+            concepts: components["schemas"]["ConceptOut"][];
+            /** Version */
+            version: number;
+        };
+        /**
+         * Change
+         * @description Only what is given is changed.
+         */
+        Change: {
+            /** Category */
+            category?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Heading */
+            heading?: string | null;
+            /** Kind */
+            kind?: ("illustration" | "diagram" | "map") | null;
+            /** Meaning */
+            meaning?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Plural */
+            plural?: string | null;
+            /** Subject Group */
+            subject_group?: string | null;
+            /** Variants */
+            variants?: string | null;
+        };
+        /**
+         * ConceptOut
+         * @description A concept as apps read it. `merged` are the ids of concepts found to be this one, each with the tags of the
+         *     assets it meant, so an app holding an old id still finds the thing.
+         */
+        ConceptOut: {
+            /** Category */
+            category: string;
+            /** Description */
+            description: string;
+            /** Heading */
+            heading: string;
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Meaning */
+            meaning: string;
+            /** Merged */
+            merged: {
+                [key: string]: string;
+            };
+            /** Name */
+            name: string;
+            /** Names */
+            names: components["schemas"]["Name-Output"][];
+            /** Plural */
+            plural: string;
+            /** Subject Group */
+            subject_group: string;
+            /** Variants */
+            variants: string;
+        };
         /** DomainSummary */
         DomainSummary: {
             /** Approved */
@@ -232,6 +384,17 @@ export interface components {
             terms: number;
             /** Words */
             words: number;
+        };
+        /**
+         * Ensured
+         * @description `tags` are what the name asked for stands for ("double bed" answers bed, `double`).
+         */
+        Ensured: {
+            concept: components["schemas"]["ConceptOut"];
+            /** Created */
+            created: boolean;
+            /** Tags */
+            tags: string;
         };
         /** EntryDetail */
         EntryDetail: {
@@ -541,6 +704,100 @@ export interface components {
             /** Words */
             words: string[];
         };
+        /** Merge */
+        Merge: {
+            /** Other */
+            other: number;
+            /** Tags */
+            tags?: string[];
+        };
+        /** Name */
+        "Name-Input": {
+            /**
+             * Source
+             * @default added
+             */
+            source: string;
+            /**
+             * Tags
+             * @default
+             */
+            tags: string;
+            /** Text */
+            text: string;
+        };
+        /** Name */
+        "Name-Output": {
+            /**
+             * Source
+             * @default added
+             */
+            source: string;
+            /**
+             * Tags
+             * @default
+             */
+            tags: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * NewConcept
+         * @description What an app knows of a thing it has an asset of. `strict` matches an existing concept by its own name or heading
+         *     only, for an app handing over concepts it held itself, two of which may share a looser name.
+         */
+        NewConcept: {
+            /**
+             * Category
+             * @default
+             */
+            category: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Heading
+             * @default
+             */
+            heading: string;
+            /**
+             * Kind
+             * @default illustration
+             * @enum {string}
+             */
+            kind: "illustration" | "diagram" | "map";
+            /**
+             * Meaning
+             * @default
+             */
+            meaning: string;
+            /** Name */
+            name: string;
+            /** Names */
+            names?: components["schemas"]["Name-Input"][];
+            /**
+             * Plural
+             * @default
+             */
+            plural: string;
+            /**
+             * Strict
+             * @default false
+             */
+            strict: boolean;
+            /**
+             * Subject Group
+             * @default
+             */
+            subject_group: string;
+            /**
+             * Variants
+             * @default
+             */
+            variants: string;
+        };
         /** OtherName */
         OtherName: {
             /** Kind */
@@ -616,6 +873,11 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** Version */
+        Version: {
+            /** Version */
+            version: number;
         };
         /**
          * WordList
@@ -828,6 +1090,248 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StrataTaxonomySystemInfo"];
+                };
+            };
+        };
+    };
+    get_concepts_api_v1_concepts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Book"];
+                };
+            };
+        };
+    };
+    post_concept_api_v1_concepts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewConcept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ensured"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_concepts_version_api_v1_concepts_version_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version"];
+                };
+            };
+        };
+    };
+    get_concept_api_v1_concepts__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConceptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_concept_api_v1_concepts__id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Change"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConceptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_concept_merge_api_v1_concepts__id__merge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Merge"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConceptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_concept_name_api_v1_concepts__id__names_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Name-Input"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConceptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_concept_name_api_v1_concepts__id__names_delete: {
+        parameters: {
+            query: {
+                text: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConceptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

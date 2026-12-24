@@ -12,12 +12,16 @@ error answers ({detail, payload}) and the web app's pages. This app's own routes
     GET /api/v1/lists/{name}          one of them whole, with every item's meaning: what an app loads and keeps
     GET /api/v1/find?name=            one everyday word: its pictures, meanings and the lists it is on
     GET /api/v1/meanings/{id}         one meaning: what it is a kind of, its kinds, and what of ours has it
+    GET /api/v1/concepts              every concept apps have assets of, with its names and variants, and a version
+    GET /api/v1/concepts/version      that version alone, for an app to ask whether its copy is current
+    GET /api/v1/concepts/{id}         one concept
+    POST, PATCH, DELETE under /api/v1/concepts   an app adds a concept or a name, corrects one or merges two
     /mcp, /mcp/blind                  the same and the outside sources as MCP tools for agents (mcp_tools.py)
 
 The routes under /api/v1 are for other apps (Etch, threedee, Flashtap): a field there is added, never renamed or removed.
 
-The API only reads. Vocabularies change through `taxonomy import`, because the taxonomies repository's files are still
-where they are written.
+Vocabularies only change through `taxonomy import`, because the taxonomies repository's files are still where they are
+written. Concepts are the exception: apps write them here (`concepts.py`).
 
 Every other path serves the web app (`src/taxonomy/server/static/index.html` when built with `cd web && npm run build`,
 else the plain stand-in `landing.html`), so a reload or a shared link to /settings?tab=appearance opens that screen.
@@ -34,7 +38,7 @@ from strata_python import web
 from strata_python.contracts import Page
 from strata_python.db.web import DbSession, add_database
 
-from taxonomy import __version__, db, settings, system, vocabulary, wordlists
+from taxonomy import __version__, concepts, db, settings, system, vocabulary, wordlists
 from taxonomy.server.mcp_tools import add_mcp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -94,6 +98,40 @@ def create_app() -> FastAPI:
     @app.get("/api/v1/meanings/{id}")
     def get_meaning(id: str, s: DbSession) -> wordlists.MeaningDetail:
         return wordlists.meaning(s, id)
+
+    @app.get("/api/v1/concepts")
+    def get_concepts(s: DbSession) -> concepts.Book:
+        return concepts.book(s)
+
+    @app.get("/api/v1/concepts/version")
+    def get_concepts_version(s: DbSession) -> concepts.Version:
+        return concepts.Version(version=concepts.version(s))
+
+    @app.get("/api/v1/concepts/{id}")
+    def get_concept(id: int, s: DbSession) -> concepts.ConceptOut:
+        return concepts.one(s, id)
+
+    @app.post("/api/v1/concepts")
+    def post_concept(body: concepts.NewConcept, s: DbSession) -> concepts.Ensured:
+        return concepts.ensure(s, body)
+
+    @app.patch("/api/v1/concepts/{id}")
+    def patch_concept(id: int, body: concepts.Change, s: DbSession) -> concepts.ConceptOut:
+        return concepts.change(s, id, body)
+
+    @app.post("/api/v1/concepts/{id}/names")
+    def post_concept_name(id: int, body: concepts.Name, s: DbSession) -> concepts.ConceptOut:
+        return concepts.add_name(s, id, body)
+
+    @app.delete("/api/v1/concepts/{id}/names")
+    def delete_concept_name(
+        id: int, s: DbSession, text: Annotated[str, Query(min_length=1, max_length=200)]
+    ) -> concepts.ConceptOut:
+        return concepts.remove_name(s, id, text)
+
+    @app.post("/api/v1/concepts/{id}/merge")
+    def post_concept_merge(id: int, body: concepts.Merge, s: DbSession) -> concepts.ConceptOut:
+        return concepts.merge(s, id, body.other, body.tags)
 
     add_mcp(app, lambda: Session(records.engine()))
     web.add_web(app, STATIC, LANDING)  # last: its catch-all serves the web app at every other path
