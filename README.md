@@ -32,7 +32,7 @@ For hot-reload frontend development, run `./taxonomy serve` in one terminal and 
 | Document | What it is |
 |---|---|
 | [docs/overview.md](docs/overview.md) | The design: the model, import and export, what is left open. |
-| [docs/master-plan.md](docs/master-plan.md) | A proposal, not adopted: how the glossaries, words, pictures and scenes fit together, and what to build next. |
+| [docs/master-plan.md](docs/master-plan.md) | A proposal, not adopted: how to reuse outside ontologies and datasets for technical terms and everyday words, and what to do next. |
 | [docs/implementation-plan.md](docs/implementation-plan.md) | What is built and what waits on a decision. |
 | [docs/deploying.md](docs/deploying.md) | Running it as a service. |
 | [AGENTS.md](AGENTS.md) | Repository conventions and commands (for people and coding agents). |

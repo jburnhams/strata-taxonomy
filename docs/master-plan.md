@@ -1,206 +1,217 @@
 # Master plan
 
-Status: **proposal**, 2026-12-24, written by Claude at Jonathan's request as an alternative to his own master plan (revision 2, the same day). Nothing here is adopted until he says so. [What changed from revision 2](#compared-with-revision-2) is at the end.
+Status: **proposal**, 2026-12-24, second version. Written by Claude at Jonathan's request as an alternative to his own master plan (revision 2, the same day). Nothing here is adopted until he says so.
+
+The first version leaned towards the children's side and proposed records of our own. Jonathan's correction: technical concepts need the same rigour, and **the point is to reuse what experts have already built**. This version starts from that.
 
 ## In short
 
-We have two problems that look like one.
+1. **Adopt first, narrow second, invent last.** Before we define anything, we look for it in a named list of outside sources. We write our own definition only when none fits, and we record where we looked.
+2. **One method, two uses.** Technical terms (agents, UX, voice and so on) and everyday things (table, milk, walk) follow the same rules and use the same kinds of record. They differ in which outside sources they start from.
+3. **Our own work is the part nobody else has done**: matching, resolving disagreements, and the few concepts that really are ours.
 
-1. **Agents and people need to use the same words.** The glossaries in [taxonomies](https://github.com/jburnhams/taxonomies) solve this. They work, and they stay as they are.
-2. **The apps need to know what words and pictures mean.** Flashtap has to know that a cow is an animal, that "mice" is the plural of "mouse", and that this drawing shows a *blue* table. Today that knowledge is typed by hand in several places, and nothing joins it up.
+I tested this on our own words. It holds up better than I expected on both sides, and it shows that today's glossaries are less rigorous than the method behind them.
 
-The plan is to build the missing piece of the second problem: **one small store of concepts and words**, kept in this app and exported as files. Most of the rest already exists. We already have a way to describe a scene, a way to draw it, a picture library and a skill graph.
+## The reuse rule
 
-**Start with one scene and the questions a child could be asked about it.** Add to the store only what a real question needs.
+For every concept, in this order:
 
-## What already exists
-
-Read in the code on 2026-12-24. This is the main reason the plan is small.
-
-| Piece | Where | What it does now |
+| | When | What we keep |
 |---|---|---|
-| Words for our own work | `taxonomies`, 940 terms in eight domains | Agreed by a tested process, read by agents and validators |
-| What pictures show | `taxonomies` `domains/pictures/concepts.csv` | 921 rows; 38 are variants of another row, such as a glass or a carton of milk |
-| Words for children | `taxonomies` `domains/learning/wordlists/` | 192 picture words with plural and pronunciation; 278 spelling words with sound and spelling |
-| Pictures | strata-etch | Concepts, looks, drawing briefs, tappable regions, variants such as "cut: whole, sliced" |
-| **Scenes** | strata-python `scene.py`, drawn by strata-react's `PictureScene` | Things with stable ids, position, colour, state (whole, broken) and an optional Etch picture; a ruler that reads true; replay of what the learner moved |
-| **Questions about a scene** | strata-python `maths/_mixed_scene.py` | Picks things by kind, size, colour, facing, action or class, and counts them |
-| What a child should learn | learning-research `curriculum/` | Skills with prerequisites, and which words each programme teaches |
-| Rounds, attempts, mastery | Flashtap | Templates, answer checking, learner evidence |
-| All vocabularies in one database | this app | Import, search, exact export |
+| **1. Adopt** | An outside source already means the same thing | Its identifier and version, a link, and one plain sentence. No rival definition |
+| **2. Narrow** | A source is right but wider or slightly different | Its identifier as the parent, plus only what we add |
+| **3. Invent** | Nothing fits | Our definition, a parent from an outside source, and the list of places we looked |
 
-### What is missing
+- **Pin the version.** Sources change. The OpenTelemetry conventions for AI, for example, are still marked "development".
+- **A matching word is not a match.** Compare an example that one definition lets in and the other keeps out. See "eval" below.
+- **An outside source can be wrong.** Wikidata says every MCP server is a web service, but some run on your own machine. We keep the identifier, reject that parent and write down why.
+- **Reuse the formats too**, not only the content (below).
 
-- **A word and its meaning are not joined.** The spelling list has "mouse", "key", "bridge" and "kite" as bare words. The picture list has "mouse (animal)" and "key (lock)". Nothing says these are the same, or that "table" in the spelling list means furniture.
-- **Kinds of thing are typed by hand.** A question can count "the animals" only because somebody wrote `class: animal` on each object in that picture.
-- **The same names are kept in several lists.** Of the 26 kinds of object `scene.py` can draw, 12 have no entry of the same name in the picture list (apple, ball, box and cup among them).
-- **A picture does not say what it shows.** When a scene uses an Etch picture, strata-react draws that picture and ignores the scene's own `colour` and `state`. A scene could say "blue, broken" over a drawing of a brown, whole table, and nothing would notice.
+## Technical concepts
 
-## Taxonomy, ontology or graph?
+### Where we stand
 
-**A glossary for our own words, and a very small ontology for the world.** They are different records with different rules.
+Measured on taxonomies `7c31822`: 940 entries, of which 641 are concepts and 299 are facet values.
 
-| | Term (exists) | Concept (new) |
-|---|---|---|
-| Example | "steer", "facet", "skill" | table (furniture), milk, blue, walk |
-| Answers | Which word do we use, and what counts? | What is it, what is it called, what is it a kind of? |
-| Belongs to | One domain, because the same word can mean different things in different work | No domain. A cow is the same cow in a phonics round and a science lesson |
-| Agreed by | Rounds with independent raters | A reviewed link to an outside source, plus checks |
-
-So **domain is a real boundary for terms and not one for concepts**. That is why it has felt both necessary and wrong.
-
-It is a graph in the sense that records point at each other. Database tables hold that well at our size. A graph database or a logic reasoner earns its place when there is a question tables cannot answer, and we do not have one yet.
-
-## The new records
-
-Five, and no more until a question needs one.
-
-| Record | Holds | Example |
-|---|---|---|
-| **Concept** | id, short gloss, whether it is a thing, a substance, a property or an action | milk: substance |
-| **Word** | spelling (British), part of speech, forms, sounds | "mouse", plural "mice" |
-| **Sense** | a word that means a concept, and whether it is the word we prefer | "table" means the furniture; a second sense means rows and columns |
-| **Relation** | one concept to another; only `kind of` to begin with | cow is a kind of animal |
-| **Anchor** | the matching record in Wikidata or WordNet, how close the match is, who checked it and when | the furniture is Wikidata Q14748 |
-
-Rules:
-
-1. **A relation needs a user.** `kind of` is in because counting "the animals" needs it, and so does choosing a wrong answer that is fair. `part of`, `made of` and others wait for a question that needs them.
-2. **Anchors help; they do not decide.** An outside source suggests names, meanings and parents. A person or a checked process accepts each one. Wikidata, for example, says an MCP server is a kind of web service, which is wrong for one running on your own machine.
-3. **Existing ids are kept.** Picture rows and word-list rows keep theirs, so nothing that uses them breaks.
-4. **Usually true is not true here.** Most tables have four legs. That may guide a drawing, but may never mark an answer.
-5. **Every record says whether it is a candidate or approved**, as terms do now.
-
-### The milk question
-
-"Glass of milk" was never a concept. It is four things that already have homes:
-
-| Part | Record |
+| What the method asks for | What the records show |
 |---|---|
-| the stuff | concept: milk (a substance) |
-| "milk", with no plural in ordinary use, "some milk" and not "a milk" | word |
-| shown in a glass, a carton or a bottle | variants of the picture, in Etch |
-| *this* glass of milk, half full, on the table | a thing in a scene |
+| A definition names the nearest parent, and that parent is recorded | **32 of 641** concepts record a parent; 5 of 82 in agents |
+| | A script found **about 50 more** whose definition names another of our terms as the parent, with nothing recorded. "A blocking monitor is a second model that…" is one |
+| A thing, a role, a happening and a property are kept apart | "Attendance is a property of a run", but it is filed as a thing. So is "harness richness" |
+| A happening is never a kind of thing | "Listening test" is a thing, and its two children are happenings |
+| Relations say what they mean | Agents has 105 pairs marked only "Related" |
 
-## The rule for questions
+The rules in the method are sound: they come from OntoClean and the OBO Foundry. **The checks have two gaps.** They compare a definition with its parent only if a parent was recorded, and they stop a thing being filed under a happening but not the reverse.
 
-**A question may be asked only if the learner can work out the answer from what they are given.** This is the best idea in revision 2, and it should apply to every generated question.
+I also loaded the 34 recorded parent links into a standard OWL reasoner (HermiT), with "thing", "happening" and "property" declared as exclusive. It took under two seconds and found both listening-test contradictions. Adding the parents that the definitions already name raised that to eight, one of which was my script's mistake.
 
-Three lists are kept apart:
+So I was wrong to rule out a reasoner. Nobody has to write OWL by hand: we generate it from our records and let an existing tool look for contradictions.
 
-- **True**: what the scene says is so.
-- **Shown**: what the finished drawing really makes visible.
-- **Told**: what the words or the voice said.
+### How much already exists
 
-The answer is worked out from *shown* and *told* only. If that gives no answer, or more answers than the question allows, the question is not asked.
+I took the 44 core terms of the agents glossary and looked for each one in the MCP schema, the Agent Skills specification, OpenTelemetry's AI conventions, PROV-O, the Artificial Intelligence Ontology and Wikidata. This is a first pass by one reader, so treat the matches as candidates.
 
-*Shown* cannot simply be copied from *true*, because of the gap found above. So each Etch picture has to record what it depicts (its concept, colour and state), agreed when the picture is approved.
+**23 of 44 have a candidate:**
 
-## The first scene
-
-A child walks past two tables. One is brown and whole. One is blue with a broken leg. In a second picture the blue one is mended, and it is still the same table.
-
-I tried it against today's code (strata-python `e48d05f`):
-
-| Question | Works today? | What it needs |
-|---|---|---|
-| The scene itself: two tables, brown and blue, whole and broken, and a child | Yes, it is accepted | A drawing of a table: there is none in `scene.py`, and no furniture table in the picture list |
-| "Tap the brown table" | Yes, the right one is picked | |
-| "Which table is broken?" | No: "a picture cannot show 'state'" | Allow `state` in a question |
-| "Which table is made of wood?" | No: a thing has no material | **Must be refused.** Both are wood, and paint may hide it. Add `material` so that it can be refused for the right reason |
-| "Which table is broken?" after the repair | No | **Must be refused**, or answered "neither" if the question offers that |
-| "Tell me which table you mean" | No | Accept any description that fits only one: "the blue table", "the broken table" |
-| "Did they walk past or stop?" | No: there is no drawing of a person walking | **Must be refused** for a single still picture. Later: strata-react's `SceneStage`, which acts out events |
-| "Read the word *walked*" | Not from this scene | The word's sounds and ending, and what the learner has been taught |
-
-Measuring a line with a ruler was in revision 2's list. It is already built (`ruler.py` and strata-react's `RulerBoard`), so it is not needed here.
-
-## Who owns what
-
-| Owner | Holds |
+| Source | Our terms |
 |---|---|
-| **taxonomies** | The method, the glossaries and the published files. Agents in the cloud can only read files, so this stays |
-| **strata-taxonomy** (here) | The concept and word store, search across everything, imports from outside sources, the export |
-| **strata-python** and **strata-react** | The scene, how it is drawn, and the check that a question can be answered |
-| **strata-etch** | Pictures and what each one shows |
-| **learning-research** | What should be learnt, in what order, and which programme teaches which word |
-| **Flashtap** | The questions, the learner's attempts and what they show |
+| MCP | tool, tool result, MCP, MCP server |
+| Agent Skills | skill |
+| OpenTelemetry AI conventions | agent, model provider, session, trace, tool surface, system prompt, prompt, compaction, memory, handoff, pipeline |
+| PROV-O (W3C) | run (a kind of activity), artifact revision |
+| Artificial Intelligence Ontology | language model |
+| Wikidata | harness, plugin, benchmark, code review |
 
-A glossary defines words such as "picture region" and then points at the code that implements it. It does not describe the shape of the data a second time.
+**21 have none that I found:** agent SDK, effort level, model capability, transcript, artifact, artifact starter, MCP App, hook, sub-agent, orchestrator, context window, context file, steer, approval, permission mode, sandbox, trigger, eval, self-verification, attendance and harness richness. Some of these will have a home I did not search: MCP Apps has its own specification, and sandboxes belong to computer security.
 
-### What the database is for
+Three things this showed:
 
-- **Outside data stays in it.** We may load thousands of senses to search through. Only the reviewed few hundred are exported. That is the limited export Jonathan asked for.
-- **Reviewed concepts are exported as CSV files** to a new `domains/world/` folder in taxonomies, beside today's lists. The app already reads and writes lists like these exactly.
-- **Files stay the master copy at first**, as they are today. Editing moves into the app once it can take requests from agents that cannot reach it.
-- **Each source keeps its licence with every row.** taxonomies and Flashtap are public. Open English WordNet is CC BY 4.0 (read). Wikidata is CC0 and Wiktionary data, which Kaikki repackages, is CC BY-SA *(unchecked: confirm before any import)*.
+- **Experts have already drawn lines we drew ourselves.** OpenTelemetry separates "the caller waits and then carries on" from "the target takes control". That is our sub-agent and handoff.
+- **The same word can mislead.** An OpenTelemetry evaluation is a score given to one response. Our eval is a whole set of tasks. Linking them would be a mistake.
+- **What is left is about control**: approval, steer, permission mode, attendance. That is where our own definitions are worth the effort.
+
+### A backbone from experts
+
+"Thing" covers 480 of the 940 entries, so it says little. Rather than invent finer categories, take them from existing upper ontologies:
+
+| Category | Taken from | Examples |
+|---|---|---|
+| Program | Software Ontology (SEON), IAO `software` | harness, MCP server |
+| Information | DUL `InformationObject` | transcript, context file, tool result |
+| Plan or description | DUL `Description`, `Plan`; PROV `Plan` | pipeline, skill, eval, permission mode |
+| Happening | DUL `Event`; PROV `Activity` | run, approval, compaction |
+| Role | DUL `Role` | sub-agent, orchestrator |
+| Quality | DUL `Quality` | attendance, harness richness |
+| Limit or setting | DUL `Parameter` | run budget, effort level |
+
+This settles real questions. A pipeline is a plan, and one execution of it is a happening. A skill is a set of files, not an ability. An MCP server is a program, and the copy running now is something else.
+
+We borrow the distinctions and link to them. We do not import the ontologies whole, because their finer choices do not always suit us. DUL, for instance, makes `PlanExecution` a situation and not an event, so our run fits its `Action` better.
+
+### Relations that mean something
+
+Replace "Related" with relations that already have published definitions:
+
+| Relation | From | Example |
+|---|---|---|
+| is a kind of | SKOS / OWL | benchmark → eval |
+| has part, has member | DUL | plugin → skill; tool surface → tool |
+| has role | DUL | agent → orchestrator |
+| was generated by | PROV-O | transcript → run |
+| was derived from, was a revision of | PROV-O | compaction summary → transcript |
+| acted on behalf of | PROV-O | sub-agent → orchestrator |
+| is about, describes | DUL | trace → run |
+
+"Related" stays for links that are only there to help a reader. If a pair needs a relation that is not in the list, look for a published one before naming our own.
+
+### Sources to look in first
+
+This is revision 2's list, which I had wrongly cut down. I have marked what I opened today.
+
+| Domain | Look here first |
+|---|---|
+| agents | MCP\*, Agent Skills\*, OpenTelemetry AI conventions\*, PROV-O\*, Artificial Intelligence Ontology\* |
+| ux | Design Tokens format, WAI-ARIA, WCAG 2.2 |
+| voice | SSML, EmotionML, ITU-T P.800, TEI |
+| learning | National curriculum and EYFS, CASE, MathML |
+| recommending | IFLA LRM, Caliper, ActivityStreams |
+| visual | PROV-O\*, Web Annotation, CIDOC CRM, SOSA |
+| pictures | Open English WordNet\*, Wikidata\*, SVG, FrameNet |
+| taxonomies | SKOS, ISO 704, OntoClean, SSSOM |
+| all | DUL\*, IAO\*, Software Ontology\*, Wikidata\* |
+
+\* opened on 2026-12-24.
+
+## Everyday words and things
+
+The first version of this plan had us writing concepts and "kind of" links by hand. **Open English WordNet already has them.** I loaded the 2024 edition and tried our word lists on it.
+
+| Our list | In WordNet |
+|---|---|
+| 192 picture words | 180 found. The other 12 are "grapes" and 11 coloured shapes such as "red circle" |
+| 278 spelling words | 272 found. Five of the other six are little words such as "they" and "how", and the sixth is "towards" |
+| 883 picture concepts | 548 found by their exact heading; many of the rest are emoji names |
+
+Then I checked its "kind of" links against the categories we typed by hand. Of 110 words it knows that have a category I could compare, **108 have a meaning under the right category**. A lion is an animal and a van is a vehicle without anyone here typing it.
+
+**Choosing the right meaning still needs care.** For 31 of the 110, the right meaning was there but not listed first: "milk" is first a river in Montana, and "fox" an English statesman. So the work is choosing a meaning, not writing one.
+
+| Need | Reuse |
+|---|---|
+| Concepts and "kind of" | Open English WordNet (CC BY 4.0) |
+| Names, pictures, links to other data | Wikidata |
+| Linking a word, its forms and its meanings | OntoLex-Lemon, the W3C community model |
+| British sounds and spelling | Revision 2's list: Britfone, Brooks, the national curriculum appendices |
+| How common a word is for children | CYP-LEX, CPB-LEX |
+| Drawing a scene and checking an answer | Already ours: strata-python `scene.py`, strata-react `PictureScene` |
+
+"Glass of milk" then needs nothing new. Milk is a WordNet concept, the glass is a variant of the picture in Etch, and *this* glass is a thing in a scene.
+
+### The rule for questions
+
+**Ask a question only if the learner can work out the answer from what they are shown or told.** The best idea in revision 2 is kept whole. One gap to close first: when a scene uses an Etch picture, strata-react ignores the scene's own colour and state. A scene can say "blue, broken" over a drawing of a brown, whole table. So each Etch picture must record what it shows.
+
+## How it fits together
+
+One set of records serves both sides. **A domain belongs to the use of a word, not to the concept.**
+
+- "Skill" in agents and "skill" in learning: one word, two concepts.
+- "Eval" in agents and in voice: two domains, one concept, defined twice today.
+- "Cow" in phonics and in science: one concept.
+
+| Record | Format we reuse |
+|---|---|
+| Concept, preferred word, other words, definition | SKOS (the glossaries already follow it) |
+| Word, forms, meanings | OntoLex-Lemon |
+| Match to an outside source, with who, when and why | SSSOM |
+| Where something came from | PROV-O |
+| Contradiction check | Generated OWL and an existing reasoner |
+
+- **The files in [taxonomies](https://github.com/jburnhams/taxonomies) stay the master copy**, because agents in the cloud can only read files. Matches are exported as an SSSOM table for each domain.
+- **This app holds the outside sources**, so an agent can search ours and theirs in one place. Only what we have reviewed is exported.
+- **Scenes, pictures and questions stay where they are**, in strata-python, strata-react, Etch and Flashtap.
+
+### Reuse for the tools as well
+
+Before building editing screens here, **spend a day trying what exists**: VocBench (an open-source editor for SKOS, OWL and OntoLex), the Ontology Access Kit (finds matches and writes SSSOM) and `wn` (reads WordNet; I used it for the test above). This app is worth extending only where they fall short. The exact export to our own files is one thing they will not do.
 
 ## Steps
 
-Each step is useful if we stop after it.
+The two tracks do not wait for each other. I would start with technical concepts: that is where the gap is, and it touches only the glossaries.
 
-### 1. One scene, end to end
+### T. Technical concepts
 
-- Add the five records here, with about a dozen concepts: table, chair, child, person, furniture, wood, brown, blue, broken, whole, walk, mouse.
-- Get Etch to draw a table in two colours and two states, each recording what it shows.
-- Add `state` and `material` to scenes, and the check that a question can be answered.
-- Generate the questions in the table above.
+1. **Match the 44 core agents terms.** Two independent reviewers decide adopt, narrow or invent for each, with a boundary example. *Done when* every term has a recorded outcome and we know how often the reviewers agree.
+2. **Give them the backbone**: a category, a parent where the definition names one, and typed relations in place of "Related". Fix the two gaps in the checks and add the reasoner. *Done when* there are no contradictions and no unexplained "Related".
+3. **Test whether it helped.** Give fresh examples to reviewers using the old entries and others using the new ones. *Stop or cut back* if the new entries do not lead to fewer mistakes or disagreements.
+4. **Then the other domains**, starting with the 21 labels that more than one domain uses. "Our proposal" is split into two questions on the way: is it adopted, and is it tested?
 
-**Done when** every question asked has exactly the answers it should, the three that must be refused are refused, and Jonathan agrees that the drawings show what they claim.
+### W. Everyday concepts
 
-**Stop if** the store adds nothing the scene could not have carried by itself. Then we keep the question check and drop the store.
-
-### 2. Join the lists we have
-
-- Link the 192 picture words, 278 spelling words and 883 picture concepts (921 rows without the 38 variants) to concepts. 43 words are in both word lists already.
-- Replace the typed `class` with `kind of`, and the 26 drawn kinds with concepts.
-
-**Done when** plurals, categories and names live in one place, and Flashtap's lists are generated from it with no unexplained change.
-
-### 3. Anchor to outside sources
-
-- Suggest a Wikidata match for each picture concept, and review them. A first look found a candidate for 738 of the 883 through their emoji, some of them wrong.
-- Record how many are right, wrong and missing before using any parent from them.
-
-**Done when** we know the error rate. If fewer than about 90% of a checked sample are right, every match needs a person or a second independent check.
-
-### 4. Grow by what lessons need
-
-Add concepts in the order that unblocks questions, not in the order a source lists them. Actions and before-and-after stories come here, using `SceneStage`.
-
-## The glossaries, alongside
-
-Small, and none of it waits for the steps above.
-
-1. **Record how repeated words relate.** 21 labels appear in more than one domain. For 10 I found no note saying whether the meanings match: content, direction, estimation, exploration, framing, governance, judgement, operations, request and skill. Add one line for each to the `map.md` files.
-2. **Split "our proposal".** It mixes two questions: have we adopted it, and has it been tested? Something can be adopted and untested. This is the best finding of the research ontology pilot.
-3. **Use the research ontology only for disputed claims.** When sources disagree about something that decides a design, record the claim, the evidence each way and what would change our mind. Ordinary reading notes stay in Markdown. Try it on the next real dispute, not on papers chosen to test it.
+1. **Match the word lists to WordNet**: 192 picture words and 278 spelling words. A program suggests a meaning, and two checks agree it. *Done when* we know the error rate on a reviewed sample.
+2. **One scene, end to end**: a child, a brown table, and a blue table with a broken leg that is later mended. Its concepts come from WordNet. *Done when* the right questions are asked and the impossible ones are refused, such as "which one is made of wood?" when both are.
+3. **Replace what we typed by hand** (categories, plurals, "kind of") with what we adopted.
 
 ## Not doing
 
-- A graph database, OWL reasoning or a full upper ontology such as DOLCE.
-- Importing a whole dictionary into the exported files.
-- Rewriting the glossaries, or moving the 940 terms into the new records.
-- Encoding five papers twice to test a format.
-- Free-text questions. Wording comes from templates until the check has proved itself.
+- Importing an ontology whole, or making every term fit one.
+- Writing OWL by hand, or running a graph database. Tables hold these links well at our size.
+- Publishing outside data in bulk. taxonomies and Flashtap are public, so each source's licence is checked first. WordNet, DUL and the Artificial Intelligence Ontology state CC BY 4.0. The rest are not yet checked.
+- A new way to record research. The research ontology pilot stays a tool for disputed claims, and it already builds on SEPIO and PROV.
 
 ## Decisions for Jonathan
 
-1. **Is a concept separate from a term, with no domain?** I recommend yes. Everything else follows from it.
-2. **Does the store live here, exported to `domains/world/`?** I recommend yes. The other choice is to grow Etch's concept table, which would tie words with no picture to a picture service.
-3. **Is step 1 the right first test?** It touches four repositories, which is the point: it shows whether the pieces really join.
+1. **Is "adopt, narrow, invent" the rule for every new and existing term?** I recommend yes. It changes the method, so it needs his word.
+2. **May the glossary format gain a category, typed relations and outside matches?** I recommend yes, tried on the 44 core terms before anything else changes.
+3. **Start with technical concepts?** I recommend yes.
 
 ## Compared with revision 2
 
-| Revision 2 | Here | Why |
-|---|---|---|
-| Two separate systems | Kept | |
-| Five kinds of record with different lifetimes | Kept, but most already have a home | The scene, drawing and learner records are already built |
-| Every question must be answerable | Kept, and made the rule for all of them | |
-| The next decision is a trial of the research format on five papers | The first step is one scene; the format is only for disputes | It costs a lot, and the pilot's benchmark and eval findings were already in the visual glossary and voice's `map.md` |
-| 40-term editorial trial | Dropped; the 10 unexplained repeats are fixed instead | They are known gaps |
-| Thirty subjects and ten scenes | One scene, then more | The first scene already shows four gaps |
-| No home named for the shared part | Named: this app | |
-| A long list of sources for each domain | Wikidata and WordNet first | Each source needs a licence check, a match and a review, so it should answer a real need |
-
-Two corrections to what I told Jonathan earlier the same day. "Item" does have a note, so the unexplained repeats are 10, not 11. And I said that scenes should extend Etch's picture brief. That was before I had read strata-python. The scene model is already there, and Etch's part is to supply the drawings.
+| Revision 2 | Here |
+|---|---|
+| Preferred sources for each domain | Kept, and made a rule with a recorded outcome for each term |
+| DUL and OntoUML as references for questions | A short backbone taken from DUL, PROV-O, IAO and SEON, recorded on each entry |
+| OWL reasoning only for a named inference | Used now, for one: contradictions between categories and parents |
+| 40-term trial across eight domains | 44 core terms of one domain, so that the relations between them can be checked too |
+| World model from Wikidata, OntoLex and others | Kept. WordNet moves to the front, because it covered our lists best |
+| Trial of the research format on five papers | Not a step; used when a real dispute comes up |

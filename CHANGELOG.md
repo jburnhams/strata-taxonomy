@@ -7,7 +7,7 @@ Newest first, grouped by day. One entry per change, in the same commit or PR as 
 **A master plan, as a proposal (branch `claude/project-thread-iesqfr`)**
 Jonathan shared his master plan for the glossaries and an educational world model, and asked for Claude's own version of it here. No code changes; the ontology stays undecided until he adopts something.
 
-- **new** `docs/master-plan.md`: a small store of concepts and words in this app, tried first on one scene; what already exists in the other repositories, what is missing, the steps and what would stop them.
+- **new** `docs/master-plan.md`: adopt outside definitions first, narrow second, invent last, for technical terms and everyday words alike; what a first test of outside sources on our own terms found, the steps and what would stop them. Rewritten the same day: the first version leaned to the children's side, proposed records of our own and ruled out a reasoner, which Jonathan's correction and the tests overturned.
 - `docs/implementation-plan.md`, `README.md`, `AGENTS.md`: point to it.
 
 **The basics: import, search and export the taxonomies vocabularies (branch `claude/project-thread-iesqfr`)**
