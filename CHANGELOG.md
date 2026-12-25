@@ -2,6 +2,14 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
+## 2026-12-25 (errors stay where they happen)
+
+**strata-react 3.11.2 (branch `claude/project-thread-738ib8`)**
+Jonathan: apps should not die on one error.
+
+- `web/package.json`, `package-lock.json`: strata-react 3.11.2, which contains a render error to its own section and shows a notice with details.
+- `web/src/routes.tsx`: `RouteError` as the root `errorElement`.
+
 ## 2026-12-25
 
 **British pronunciations for every term we hold, with the right variant by sense.** Asked for by the owner.
