@@ -925,6 +925,8 @@ export interface components {
          *     syllable is stressed. `spellings` are letters=sound pairs where a list gives them.
          */
         Word: {
+            /** British */
+            british: string | null;
             /** Ipa */
             ipa: string | null;
             /** Lists */
@@ -1525,6 +1527,7 @@ export interface operations {
                 phase?: string | null;
                 max_age?: number | null;
                 pictured?: boolean | null;
+                american?: boolean;
                 after?: string | null;
                 limit?: number;
             };

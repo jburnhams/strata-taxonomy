@@ -1646,6 +1646,17 @@
    "Word": {
     "description": "`sounds` are IPA, one item a sound. `rhyme` is from the stressed vowel on, and None where no list says which\nsyllable is stressed. `spellings` are letters=sound pairs where a list gives them.",
     "properties": {
+     "british": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "British"
+     },
      "ipa": {
       "anyOf": [
        {
@@ -1716,6 +1727,7 @@
      "rhyme",
      "syllables",
      "spellings",
+     "british",
      "pictured",
      "lists"
     ],
@@ -2679,6 +2691,16 @@
         }
        ],
        "title": "Pictured"
+      }
+     },
+     {
+      "in": "query",
+      "name": "american",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "American",
+       "type": "boolean"
       }
      },
      {

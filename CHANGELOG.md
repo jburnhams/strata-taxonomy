@@ -4,6 +4,12 @@ Newest first, grouped by day. One entry per change, in the same commit or PR as 
 
 ## 2026-12-25
 
+**American words are marked and left out (branch `claude/british-words`)**
+Jonathan: handle American terms through more metadata.
+
+- `src/taxonomy/words.py`, `server/app.py`: the `american-words` list marks words; `/api/v1/words` leaves them out unless `american=true`, and gives `british`.
+- `web/openapi.json`, `web/src/api.generated.ts`, `README.md`, `tests/unit/test_words.py`.
+
 **Words by sound, rhyme, spelling and level (branch `claude/word-search`)**
 Jonathan: use Flashtap's need for words to drive features such as getting them by sound, rhyme or level.
 

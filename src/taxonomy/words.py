@@ -31,6 +31,7 @@ _SOUND = re.compile("|".join(sorted(VOWELS + CONSONANTS, key=len, reverse=True))
 # Other ways of writing the same sound: the lists' two habits, and what a keyboard has for some IPA letters.
 _SAME = (("æ", "a"), ("ɛə", "eə"), ("ɛ", "e"), ("ɹ", "r"), ("g", "ɡ"))
 _TYPED = {"sh": "ʃ", "ch": "tʃ", "zh": "ʒ", "ng": "ŋ"}
+AMERICAN = "american-words"  # not words for learners: it says which of the others are American
 LEVELLED = {"picture-words": "tier", "key-concepts": "level"}  # the column each list grades its words by
 WHERE = ("any", "start", "middle", "end")
 
@@ -116,6 +117,7 @@ class Word(ApiModel):
     rhyme: str | None
     syllables: int | None
     spellings: list[str]
+    british: str | None  # set where this word is American: the word to show a British learner instead
     pictured: bool
     lists: list[OnList]
 
@@ -142,13 +144,17 @@ def _all(db: Session) -> list[tuple[Word, Sounds]]:
     held: dict[str, list[tuple[Entry, OnList]]] = {}
     pictures: set[str] = set()
     pictured_keys: set[str] = set()
+    british: dict[str, str | None] = {}
     for e in sorted(entries, key=lambda e: (list_name(e.file), e.position)):
         if e.kind == "picture":
             pictured_keys.add(e.key)
             pictures |= {e.folded, *(n.folded for n in e.names if n.kind != "keyword")}
         else:
             row = OnList(list=list_name(e.file), id=e.key, fields={f.name: f.value for f in e.fields})
-            held.setdefault(e.folded, []).append((e, row))
+            if row.list == AMERICAN:
+                british[e.folded] = row.fields.get("british")
+            else:
+                held.setdefault(e.folded, []).append((e, row))
     # A picture by another name has the word's meaning exactly (data/meanings).
     meant: dict[str, set[str]] = {}
     pictured_meanings: set[str] = set()
@@ -173,6 +179,7 @@ def _all(db: Session) -> list[tuple[Word, Sounds]]:
             rhyme=None if sounds.rhyme_from is None else "".join(sounds.sounds[sounds.rhyme_from :]),
             syllables=syllables,
             spellings=_spellings(rows),
+            british=british.get(folded),
             pictured=any(r.fields.get(PICKED) for r in rows)
             or folded in pictures
             or bool(meant.get(folded, set()) & pictured_meanings),
@@ -201,10 +208,12 @@ def search(
     phase: str | None = None,
     max_age: float | None = None,
     pictured: bool | None = None,
+    american: bool = False,
     after: str | None = None,
     limit: int = 50,
 ) -> Page[Word]:
-    """Words that meet every condition given, commonest first. `after` is the `next` of the page before."""
+    """Words that meet every condition given, commonest first. American words are left out unless asked for.
+    `after` is the `next` of the page before."""
     if where not in WHERE:
         raise ValueError(f"where is one of {', '.join(WHERE)}, not {where!r}.")
     if level is not None and listed not in LEVELLED:
@@ -235,6 +244,8 @@ def search(
         if syllables is not None and word.syllables != syllables:
             return False
         if pictured is not None and word.pictured != pictured:
+            return False
+        if word.british and not american:
             return False
         rows = [r for r in word.lists if listed is None or r.list == listed]
         if not rows:
