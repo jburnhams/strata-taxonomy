@@ -51,6 +51,7 @@ class FindWords(_Args):
     phase: str | None = Field(None, description="Letters and Sounds phase of the ranked words: 2 to 5, or tricky.")
     max_age: float | None = Field(None, description="Highest age in years at which the word is usually learnt.")
     pictured: bool | None = Field(None, description="Only words that have a picture (or only those without).")
+    american: bool = Field(False, description="Also American words, which are otherwise left out.")
     limit: int = Field(30, ge=1, le=200)
 
 
@@ -138,6 +139,7 @@ def _add(
                     phase=a.phase,
                     max_age=a.max_age,
                     pictured=a.pictured,
+                    american=a.american,
                     limit=a.limit,
                 )
             lines = [f"- {w.word}" + (f" /{w.ipa}/" if w.ipa else "") for w in page.items]

@@ -109,6 +109,7 @@ def create_app() -> FastAPI:
         phase: str | None = None,
         max_age: float | None = None,
         pictured: bool | None = None,
+        american: bool = False,
         after: str | None = None,
         limit: Annotated[int, Query(ge=1, le=500)] = 50,
     ) -> Page[words.Word]:
@@ -124,6 +125,7 @@ def create_app() -> FastAPI:
             phase=phase,
             max_age=max_age,
             pictured=pictured,
+            american=american,
             after=after,
             limit=limit,
         )

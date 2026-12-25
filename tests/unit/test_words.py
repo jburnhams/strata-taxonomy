@@ -92,6 +92,21 @@ def test_search_by_level_phase_age_and_picture(held: Session):
     assert "donkey" in found(held, pictured=False)
 
 
+def test_american_words_are_left_out_unless_asked_for(held: Session, repo: Path):
+    lists = repo / "domains" / "learning" / "wordlists"
+    (lists / "american-words.csv").write_text("id,word,british,status\nship,ship,boat,candidate\n", encoding="utf8")
+    checkout.import_checkout(held, repo)
+    assert "ship" not in found(held)
+    ship = next(w for w in words.search(held, american=True).items if w.word == "ship")
+    assert (ship.british, [r.list for r in ship.lists]) == ("boat", ["priority-words"])
+
+
+def test_american_words_over_http_and_on_the_command_line(client: TestClient, capsys: pytest.CaptureFixture[str]):
+    assert client.get("/api/v1/words", params={"american": "true"}).status_code == 200
+    assert cli.main(["words", "--american"]) == 1
+    assert "nothing found" in capsys.readouterr().err
+
+
 def test_pages_follow_on(held: Session):
     first = words.search(held, limit=2)
     assert [w.word for w in first.items] == ["the", "hat"]
