@@ -3,7 +3,7 @@
 // each. Dates are fixed, so screenshots do not change from day to day.
 import type { DomainSummary, EntryDetail, EntrySummary, Hit, Settings, SystemStatus } from '../api'
 
-export const defaultSettings: Settings = { checkout: '/home/ada/taxonomies' }
+export const defaultSettings: Settings = { checkout: '/home/ada/taxonomies', close_distance: '0.35' }
 
 const file = (path: string, entries: number, exported = true) => ({
   path,

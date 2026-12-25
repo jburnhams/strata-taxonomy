@@ -43,6 +43,13 @@ jobs:
             # The Chromium pinned by package.json's exact playwright version: the one the baselines were written in.
             run: npm ci && npx playwright install --with-deps chromium
 
+      # Concepts keep embeddings, so the throwaway Postgres needs pgvector, for the installed server's version.
+      - name: PostgreSQL with pgvector
+        run: |
+          ls /usr/lib/postgresql/*/bin/initdb || (sudo apt-get update && sudo apt-get install -y postgresql)
+          v=$(ls /usr/lib/postgresql | sort -n | tail -1)
+          ls /usr/share/postgresql/$v/extension/vector.control || (sudo apt-get update && sudo apt-get install -y postgresql-$v-pgvector)
+
       - parallel:
           - name: Python checks and tests
             env:
@@ -57,7 +64,6 @@ jobs:
               uv build
               uv run --locked strata-public-check . dist/*
               uv run --locked pytest tests/unit -n auto --cov --cov-report=term --cov-report=xml
-              ls /usr/lib/postgresql/*/bin/initdb || (sudo apt-get update && sudo apt-get install -y postgresql)
               uv run --locked pytest tests/unit --pg -q
               uv run --locked pytest tests/integration -n auto --durations=10
           - name: Web checks and tests

@@ -15,7 +15,19 @@ from strata_python import cli as shared
 from strata_python.clients import agent
 from strata_python.http import HttpError
 
-from taxonomy import __version__, checkout, db, outside, pronunciation, reading, settings, vocabulary, wordlists, words
+from taxonomy import (
+    __version__,
+    checkout,
+    db,
+    outside,
+    pronunciation,
+    reading,
+    settings,
+    understanding,
+    vocabulary,
+    wordlists,
+    words,
+)
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -94,6 +106,13 @@ def cmd_find(args: argparse.Namespace) -> int:
     if not (f.pictures or f.words or f.meanings):
         print("  (nothing found)", file=sys.stderr)
         return 1
+    return 0
+
+
+def cmd_embed(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        r = understanding.embed(s, everything=args.all)
+    print(f"embedded {r.embedded} concepts with {r.model}, {r.up_to_date} already up to date")
     return 0
 
 
@@ -290,6 +309,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     q.add_argument("--limit", type=int, default=30)
     q.add_argument("--json", action="store_true")
     q.set_defaults(fn=said(cmd_words))
+    m = sub.add_parser("embed", help="bring the vectors that find a concept by meaning up to the concepts")
+    m.add_argument("--all", action="store_true", help="embed every concept again, which adopts a new default model")
+    m.set_defaults(fn=said(cmd_embed))
     x = sub.add_parser("set-exported", help="choose whether a domain or a file is part of the export")
     x.add_argument("name", help="a domain, or a file's path such as domains/pictures/concepts.csv")
     x.add_argument("exported", choices=("yes", "no"))

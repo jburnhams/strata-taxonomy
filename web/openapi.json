@@ -1,8 +1,66 @@
 {
  "components": {
   "schemas": {
+   "Ask": {
+    "properties": {
+     "among": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Among"
+     },
+     "limit": {
+      "default": 5,
+      "maximum": 50.0,
+      "minimum": 1.0,
+      "title": "Limit",
+      "type": "integer"
+     },
+     "meaning": {
+      "default": true,
+      "title": "Meaning",
+      "type": "boolean"
+     },
+     "request": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Request",
+      "type": "string"
+     }
+    },
+    "required": [
+     "request"
+    ],
+    "title": "Ask",
+    "type": "object"
+   },
    "Book": {
     "properties": {
+     "called": {
+      "additionalProperties": {
+       "maxItems": 2,
+       "minItems": 2,
+       "prefixItems": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "string"
+        }
+       ],
+       "type": "array"
+      },
+      "title": "Called",
+      "type": "object"
+     },
      "concepts": {
       "items": {
        "$ref": "#/components/schemas/ConceptOut"
@@ -17,7 +75,8 @@
     },
     "required": [
      "version",
-     "concepts"
+     "concepts",
+     "called"
     ],
     "title": "Book",
     "type": "object"
@@ -1294,6 +1353,47 @@
     "title": "Name",
     "type": "object"
    },
+   "Near": {
+    "description": "A concept near the request, by words and meaning together. `distance` is cosine distance in meaning (0 the same,\nup to 2), None when the model could not be asked; `close` says it is within `close_distance`; `words` that a word of\nthe request is among the concept's own.",
+    "properties": {
+     "close": {
+      "title": "Close",
+      "type": "boolean"
+     },
+     "concept_id": {
+      "title": "Concept Id",
+      "type": "integer"
+     },
+     "distance": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Distance"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "words": {
+      "title": "Words",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "concept_id",
+     "name",
+     "distance",
+     "close",
+     "words"
+    ],
+    "title": "Near",
+    "type": "object"
+   },
    "NewConcept": {
     "description": "What an app knows of a thing it has an asset of. `strict` matches an existing concept by its own name or heading\nonly, for an app handing over concepts it held itself, two of which may share a looser name.",
     "properties": {
@@ -1495,6 +1595,96 @@
      "total"
     ],
     "title": "Page[Word]",
+    "type": "object"
+   },
+   "Place": {
+    "description": "A country, continent or nation. `name` is what it is called first; `common` are the everyday words for it.",
+    "properties": {
+     "alias": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Alias",
+      "type": "array"
+     },
+     "common": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Common",
+      "type": "array"
+     },
+     "id": {
+      "default": "",
+      "title": "Id",
+      "type": "string"
+     },
+     "iso2": {
+      "default": "",
+      "title": "Iso2",
+      "type": "string"
+     },
+     "iso3": {
+      "default": "",
+      "title": "Iso3",
+      "type": "string"
+     },
+     "kind": {
+      "default": "country",
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "official": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Official",
+      "type": "array"
+     },
+     "preferred": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Preferred",
+      "type": "array"
+     },
+     "short": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Short",
+      "type": "array"
+     },
+     "status": {
+      "default": "",
+      "title": "Status",
+      "type": "string"
+     },
+     "type": {
+      "default": "",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "kind",
+     "id",
+     "iso2",
+     "iso3",
+     "type",
+     "status",
+     "preferred",
+     "official",
+     "short",
+     "alias",
+     "common"
+    ],
+    "title": "Place",
     "type": "object"
    },
    "Said": {
@@ -1708,12 +1898,77 @@
      "checkout": {
       "title": "Checkout",
       "type": "string"
+     },
+     "close_distance": {
+      "title": "Close Distance",
+      "type": "string"
      }
     },
     "required": [
-     "checkout"
+     "checkout",
+     "close_distance"
     ],
     "title": "TaxonomySettings",
+    "type": "object"
+   },
+   "Understood": {
+    "description": "`how` is \"name\" when the request is one of the concept's names, \"variant\" when it is a name with words that say\nwhich one (\"sliced apple\"), and \"\" when no name reads it: `nearest` is then the next best thing.",
+    "properties": {
+     "concept_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Concept Id"
+     },
+     "how": {
+      "title": "How",
+      "type": "string"
+     },
+     "meaning_available": {
+      "title": "Meaning Available",
+      "type": "boolean"
+     },
+     "nearest": {
+      "items": {
+       "$ref": "#/components/schemas/Near"
+      },
+      "title": "Nearest",
+      "type": "array"
+     },
+     "place": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Place"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "request": {
+      "title": "Request",
+      "type": "string"
+     },
+     "tags": {
+      "title": "Tags",
+      "type": "string"
+     }
+    },
+    "required": [
+     "request",
+     "concept_id",
+     "tags",
+     "how",
+     "nearest",
+     "meaning_available",
+     "place"
+    ],
+    "title": "Understood",
     "type": "object"
    },
    "ValidationError": {
@@ -2693,6 +2948,28 @@
     "summary": "Get Meaning"
    }
   },
+  "/api/v1/places": {
+   "get": {
+    "operationId": "get_places_api_v1_places_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Place"
+         },
+         "title": "Response Get Places Api V1 Places Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Places"
+   }
+  },
   "/api/v1/pronunciations": {
    "get": {
     "operationId": "get_pronunciation_api_v1_pronunciations_get",
@@ -2743,6 +3020,44 @@
      }
     },
     "summary": "Get Pronunciation"
+   }
+  },
+  "/api/v1/understand": {
+   "post": {
+    "operationId": "post_understand_api_v1_understand_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ask"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Understood"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Post Understand"
    }
   },
   "/api/v1/words": {
