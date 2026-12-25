@@ -1,0 +1,131 @@
+"""What a request means: by name, with a variant, by meaning, and as a place."""
+
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sample_checkout import write_meanings
+from sqlalchemy.orm import Session
+from strata_python.clients import models
+
+from taxonomy import checkout, cli, concepts, understanding
+
+# What each text is "about", so near is something a test can say: the first word found wins.
+AXES = ("milk", "drink", "cat", "torch")
+
+
+def _embed(texts: Sequence[str], app: str, **kw: Any) -> models.TextEmbeddings:
+    vectors = [[1.0 if axis in text else 0.01 for axis in AXES] for text in texts]
+    return models.TextEmbeddings(vectors, kw.get("model") or "model-a", len(AXES))
+
+
+def _down(*args: Any, **kw: Any) -> models.TextEmbeddings:
+    raise models.Unavailable("down")
+
+
+@pytest.fixture(autouse=True)
+def embedder(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(models, "embed_text", _embed)
+
+
+@pytest.fixture
+def held(db_session: Session, repo: Path) -> Session:
+    write_meanings(repo)
+    checkout.import_checkout(db_session, repo)
+    concepts.ensure(db_session, concepts.NewConcept(name="apple", variants="cut: whole sliced"))
+    return db_session
+
+
+def _ask(db: Session, request: str, **kw: Any) -> understanding.Understood:
+    return understanding.understand(db, understanding.Ask(request=request, **kw))
+
+
+def _id(db: Session, name: str) -> int:
+    return next(c.id for c in concepts.book(db).concepts if c.name == name)
+
+
+def test_a_name_and_a_variant_are_read_without_a_model(held: Session, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(models, "embed_text", _down)
+    milk = _ask(held, "Glass of  Milk", meaning=False)
+    assert (milk.concept_id, milk.how, milk.meaning_available) == (_id(held, "milk"), "name", True)
+    sliced = _ask(held, "sliced apple", meaning=False)
+    assert (sliced.concept_id, sliced.tags, sliced.how) == (_id(held, "apple"), "sliced", "variant")
+    assert _ask(held, "enormous apple", meaning=False).concept_id is None
+    assert concepts.book(held).called["apple"] == (_id(held, "apple"), "")
+    with pytest.raises(ValueError, match="Say what"):
+        _ask(held, "  ")
+
+
+def test_meaning_finds_the_nearest_of_what_the_app_has(held: Session):
+    assert not _ask(held, "a drink").meaning_available  # nothing embedded yet
+    done = understanding.embed(held)
+    assert (done.embedded, done.up_to_date, done.model) == (len(concepts.book(held).concepts), 0, "model-a")
+    assert not understanding.stale(held)
+    assert understanding.embed(held).embedded == 0
+    got = _ask(held, "milk please")
+    assert got.meaning_available
+    assert got.nearest[0].name == "milk"
+    assert got.nearest[0].close
+    apple = _id(held, "apple")
+    assert [n.concept_id for n in _ask(held, "milk", among=[apple, 9999]).nearest] == [apple]
+
+
+def test_a_changed_or_merged_concept_is_embedded_again(held: Session):
+    understanding.embed(held)
+    other = concepts.ensure(held, concepts.NewConcept(name="moo juice")).concept
+    assert understanding.stale(held)
+    assert understanding.embed(held).embedded == 1
+    concepts.merge(held, _id(held, "milk"), other.id, [])
+    understanding.embed(held)
+    assert other.id not in [n.concept_id for n in _ask(held, "milk", limit=50).nearest]
+
+
+def test_a_new_default_model_takes_every_vector(held: Session, monkeypatch: pytest.MonkeyPatch):
+    understanding.embed(held)
+
+    def newer(texts: Sequence[str], app: str, **kw: Any) -> models.TextEmbeddings:
+        made = _embed(texts, app, **kw)
+        return models.TextEmbeddings(made.vectors, kw.get("model") or "model-b", made.dim)
+
+    monkeypatch.setattr(models, "embed_text", newer)
+    concepts.ensure(held, concepts.NewConcept(name="yak"))
+    done = understanding.embed(held)
+    assert (done.model, done.up_to_date) == ("model-b", 0)
+
+
+def test_models_being_down_is_said_and_names_still_answer(held: Session, monkeypatch: pytest.MonkeyPatch):
+    understanding.embed(held)
+    monkeypatch.setattr(models, "embed_text", _down)
+    got = _ask(held, "milk")
+    assert (got.how, got.meaning_available, got.nearest) == ("name", False, [])
+    concepts.ensure(held, concepts.NewConcept(name="yak"))
+    understanding.refresh(held.get_bind().engine)  # tried again later
+    assert understanding.stale(held)
+
+
+@pytest.mark.parametrize(
+    ("request_", "name"),
+    [("France", "France"), ("map of the USA", "United States"), ("flag of Britain", "United Kingdom"),
+     ("Europe map", "Europe"), ("a map of Wales", "Wales"), ("treasure map", None), ("it", None)],
+)  # fmt: skip
+def test_a_place_is_recognised(request_: str, name: str | None):
+    found = understanding.place(request_)
+    assert (found and found.name) == name
+
+
+def test_over_http_the_answer_brings_the_vectors_up_to_date(client: TestClient):
+    client.post("/api/v1/concepts", json={"name": "cat"}).raise_for_status()
+    first = client.post("/api/v1/understand", json={"request": "cat"}).json()
+    assert (first["how"], first["meaning_available"]) == ("name", False)
+    again = client.post("/api/v1/understand", json={"request": "cat"}).json()
+    assert [n["name"] for n in again["nearest"]] == ["cat"]
+    assert any(p["name"] == "France" for p in client.get("/api/v1/places").json())
+    assert client.get("/api/v1/concepts").json()["called"]["cat"]
+
+
+def test_the_command_embeds(client: TestClient, capsys: pytest.CaptureFixture[str]):
+    client.post("/api/v1/concepts", json={"name": "cat"}).raise_for_status()
+    assert cli.main(["embed"]) == 0
+    assert "embedded 1 concepts with model-a" in capsys.readouterr().out

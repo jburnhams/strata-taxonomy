@@ -4,6 +4,13 @@ Newest first, grouped by day. One entry per change, in the same commit or PR as 
 
 ## 2026-12-25
 
+**strata-taxonomy reads requests, so every app reads them the same way.** Asked: it should own the understanding of a request, each app the asset.
+
+- **new** `src/taxonomy/understanding.py`: `POST /api/v1/understand` (concept and variant by name, the nearest by meaning through strata-models' `text-embed`, a place named) and `GET /api/v1/places`.
+- **new** `src/taxonomy/places.json`: countries and their names, moved from strata-etch.
+- `models.py`, **new** migration: `concept_embeddings`. `cli.py`: `taxonomy embed`. `settings.py`: `close_distance`.
+- `concepts.py`: the concepts book carries `called`, what each name means.
+
 **American words are marked and left out (branch `claude/british-words`)**
 Jonathan: handle American terms through more metadata.
 

@@ -262,6 +262,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Places */
+        get: operations["get_places_api_v1_places_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/understand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Understand */
+        post: operations["post_understand_api_v1_understand_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/words": {
         parameters: {
             query?: never;
@@ -317,8 +351,32 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Ask */
+        Ask: {
+            /** Among */
+            among?: number[] | null;
+            /**
+             * Limit
+             * @default 5
+             */
+            limit: number;
+            /**
+             * Meaning
+             * @default true
+             */
+            meaning: boolean;
+            /** Request */
+            request: string;
+        };
         /** Book */
         Book: {
+            /** Called */
+            called: {
+                [key: string]: [
+                    number,
+                    string
+                ];
+            };
             /** Concepts */
             concepts: components["schemas"]["ConceptOut"][];
             /** Version */
@@ -759,6 +817,20 @@ export interface components {
             text: string;
         };
         /**
+         * Near
+         * @description `distance` is cosine distance (0 the same, up to 2); `close` says it is within `close_distance`.
+         */
+        Near: {
+            /** Close */
+            close: boolean;
+            /** Concept Id */
+            concept_id: number;
+            /** Distance */
+            distance: number;
+            /** Name */
+            name: string;
+        };
+        /**
          * NewConcept
          * @description What an app knows of a thing it has an asset of. `strict` matches an existing concept by its own name or heading
          *     only, for an app handing over concepts it held itself, two of which may share a looser name.
@@ -855,6 +927,54 @@ export interface components {
             total: number | null;
         };
         /**
+         * Place
+         * @description A country, continent or nation. `name` is what it is called first; `common` are the everyday words for it.
+         */
+        Place: {
+            /** Alias */
+            alias: string[];
+            /** Common */
+            common: string[];
+            /**
+             * Id
+             * @default
+             */
+            id: string;
+            /**
+             * Iso2
+             * @default
+             */
+            iso2: string;
+            /**
+             * Iso3
+             * @default
+             */
+            iso3: string;
+            /**
+             * Kind
+             * @default country
+             */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Official */
+            official: string[];
+            /** Preferred */
+            preferred: string[];
+            /** Short */
+            short: string[];
+            /**
+             * Status
+             * @default
+             */
+            status: string;
+            /**
+             * Type
+             * @default
+             */
+            type: string;
+        };
+        /**
          * ServiceStatus
          * @description Another strata service this app calls, as its health endpoint answered just now.
          */
@@ -900,6 +1020,28 @@ export interface components {
         TaxonomySettings: {
             /** Checkout */
             checkout: string;
+            /** Close Distance */
+            close_distance: string;
+        };
+        /**
+         * Understood
+         * @description `how` is "name" when the request is one of the concept's names, "variant" when it is a name with words that say
+         *     which one ("sliced apple"), and "" when no name reads it: `nearest` is then the next best thing.
+         */
+        Understood: {
+            /** Concept Id */
+            concept_id: number | null;
+            /** How */
+            how: string;
+            /** Meaning Available */
+            meaning_available: boolean;
+            /** Nearest */
+            nearest: components["schemas"]["Near"][];
+            place: components["schemas"]["Place"] | null;
+            /** Request */
+            request: string;
+            /** Tags */
+            tags: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1501,6 +1643,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeaningDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_places_api_v1_places_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Place"][];
+                };
+            };
+        };
+    };
+    post_understand_api_v1_understand_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Ask"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Understood"];
                 };
             };
             /** @description Validation Error */

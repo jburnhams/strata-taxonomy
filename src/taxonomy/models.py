@@ -15,6 +15,7 @@ import datetime
 from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, MetaData, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, MappedAsDataclass, mapped_column, relationship
 from strata_python.db import NAMING_CONVENTION
+from strata_python.db.vectors import Vector
 
 
 class Base(MappedAsDataclass, DeclarativeBase):
@@ -238,3 +239,16 @@ class Revision(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     number: Mapped[int] = mapped_column(Integer)
+
+
+class ConceptEmbedding(Base):
+    """The vector of a concept's words, for finding it by meaning (`understanding.py`). `text` is what was embedded, so a
+    concept whose words changed is found stale without calling the model; `model` made the vector, because vectors of
+    two models are not comparable and a request must be embedded by the model of the rows it is compared with."""
+
+    __tablename__ = "concept_embeddings"
+
+    concept_id: Mapped[int] = mapped_column(ForeignKey("concepts.id", ondelete="CASCADE"), primary_key=True)
+    model: Mapped[str] = mapped_column(String(120), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    vector: Mapped[list[float]] = mapped_column(Vector())
