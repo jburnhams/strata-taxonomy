@@ -30,7 +30,7 @@ Read: `glossary.md`, `facets.md`, `concepts.csv` and `wordlists/*.csv` of each d
 
 ## Outside sources and the second reader
 
-A term is checked against published definitions before it is defined here (taxonomies `design/reuse.md`). `outside.py` holds ten of them as pinned files in the app's home, not in the database, because they are other people's words and the trial that would give them tables is not judged yet.
+A term is checked against published definitions before it is defined here (taxonomies `design/reuse.md`). `outside.py` holds eleven of them as pinned files in the app's home, not in the database, because they are other people's words and the trial that would give them tables is not judged yet.
 
 That trial needs a second reader for each term who has not seen the first one's answers. `taxonomy check-terms` queues a strata-agent run per term; the run looks things up through this app's MCP tools and answers with matches and a category. The outcome (adopt, narrow, invent) is worked out from the matches by one rule for both readers, and an answer that names an id that does not exist, or used no tools, is not counted.
 

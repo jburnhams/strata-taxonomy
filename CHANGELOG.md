@@ -2,6 +2,15 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
+## 2026-12-25 (pin Google AudioSet Ontology)
+
+**Google AudioSet Ontology added as a pinned outside source (branch `feat/audioset-outside`).**
+Asked for to govern sound actions and families across `taxonomies`, `strata-etch`, and `strata-game`.
+
+- `src/taxonomy/outside.py`: added `audioset()` parser (strips leading `/` so CURIEs read `audioset:m/07rpkh9`) and pinned `audioset/ontology` commit `d417d32` (`ontology.json`, SHA-256 `9c685f44...`) in `SOURCES`.
+- `tests/utils/outside_samples.py`, `tests/unit/test_outside.py`: added sample fixture and parser assertion.
+- `docs/overview.md`: updated pinned outside source count from ten to eleven.
+
 ## 2026-12-25 (a busy GPU does not fail a request)
 
 - `POST /api/v1/understand` answered 500 when its query vector was still queued: the wait's `TimeoutError` was not
