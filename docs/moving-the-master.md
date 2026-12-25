@@ -27,7 +27,7 @@ Found by searching the repositories on 2026-12-24.
 
 ## Steps
 
-**Where it stands (2026-12-25)**: 1 runs, with hourly backups, but a restore of this app's data has not been tried. 2 holds glossaries, facets, lists and meanings; places, picture links, matches, requests and changelogs are missing. 3 to 6 have not started. 7: threedee's change is merged, Etch's is open ([strata-etch #53](https://github.com/jburnhams/strata-etch/pull/53)), and Flashtap reads pinned copies, as planned.
+**Where it stands (2026-12-25)**: 1 is done: it runs with hourly backups, and a trial restore gave back every table. 2 holds glossaries, facets, lists and meanings; places, picture links, matches, requests and changelogs are missing. 3 to 6 have not started. 7: Etch and threedee keep only a reference to each concept and read the rest from here, and Flashtap reads pinned copies, as planned.
 
 **One part is already written here and nowhere else**: the names and concepts that apps add over `/api/v1/concepts`. No published file has them, so the backup is their only other copy until step 2 or 5 covers them.
 

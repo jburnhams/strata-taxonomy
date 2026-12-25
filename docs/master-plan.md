@@ -197,9 +197,9 @@ Before building editing screens here, **spend a day trying what exists**: VocBen
 | Step | State |
 |---|---|
 | T1 match, T2 backbone | Done for the 44 agents terms. Two readers agreed on 32 outcomes, and the rest are settled: 5 adopted, 30 narrowed, 9 invented |
-| **T3 did it help?** | **Not started, and next**: it decides whether T4 happens |
-| T4 other domains | Not started, and waits for T3. The missing parents were recorded in every domain |
-| W1 match the word lists | Words, pictures and places have meanings. Only models have read them, so the error rate is not known |
+| T3 did it help? | **No** ([results](https://github.com/jburnhams/taxonomies/blob/main/domains/agents/rounds/old-vs-new/results.md)). Six models made as many mistakes with categories and relations as without, and the strong ones made none either way. How far to cut back is J45 in taxonomies, waiting for the owner |
+| T4 other domains | Not started. If J45 is adopted, they get parents and outside matches, and not the two fields. The missing parents are already recorded in every domain |
+| W1 match the word lists | Done by models: words, pictures and places have meanings, and readers from two other families checked 710 of them. About 3 in 100 of the rest may be wrong. No person has checked them |
 | W2 one scene | Not started |
 | W3 replace what was typed by hand | Not started: the catalogue still holds its own categories and plurals |
 | Try the existing editors for a day | Not done. It comes before editing screens are built here |
