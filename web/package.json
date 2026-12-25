@@ -35,7 +35,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.5",
-    "strata-react": "^3.2.1"
+    "strata-react": "^3.11.2"
   },
   "devDependencies": {
     "@storybook/addon-a11y": "^11.0.7",
@@ -60,8 +60,8 @@
     "typescript": "npm:@typescript/typescript6@~6.0.2",
     "typescript7": "npm:typescript@~7.1.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
-    "vitest": "5.1.2",
-    "vite-plus": "1.11.1"
+    "vite-plus": "1.11.1",
+    "vitest": "5.1.2"
   },
   "msw": {
     "workerDirectory": [
