@@ -15,7 +15,9 @@ no pronunciation is given: a wrong variant is worse than none."""
 
 import csv
 import hashlib
+import io
 import json
+import logging
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -29,13 +31,13 @@ from strata_python.contracts import ApiModel
 from strata_python.files import write_bytes_atomic
 from strata_python.http import Http
 
-from taxonomy import outside
+from taxonomy import outside, senses
 from taxonomy.grammar import fold
-from taxonomy.models import Concept, Entry, Use
+from taxonomy.models import Concept, Entry
 
 DATA = Path(__file__).parent / "pronunciations"
 BRITFONE = outside.Source(
-    "britfone",
+    "britfone-1062be1",
     "Britfone (MIT)",
     "1062be1",
     f"{outside.RAW}/JoseLlarena/Britfone/1062be14adc96c358f2087ac5449d72130c7a6f4/britfone.main.3.0.1.csv",
@@ -44,7 +46,7 @@ BRITFONE = outside.Source(
 )
 _MISAKI = f"{outside.RAW}/hexgrad/misaki/fba1236595f2d2bf21d414ba6e57d25256afada3/misaki/data"
 GOLD = outside.Source(
-    "misaki-gold",
+    "misaki-gold-fba1236",
     "misaki (Apache 2.0)",
     "fba1236",
     f"{_MISAKI}/gb_gold.json",
@@ -52,7 +54,7 @@ GOLD = outside.Source(
     lambda _: (),
 )
 SILVER = outside.Source(
-    "misaki-silver",
+    "misaki-silver-fba1236",
     "misaki (Apache 2.0)",
     "fba1236",
     f"{_MISAKI}/gb_silver.json",
@@ -172,6 +174,9 @@ _CONSONANTS = frozenset(
         "dʒ",
     ]
 )
+_LOG = logging.getLogger(__name__)
+# Figures and signs are read aloud, and the words around them do not say them.
+_SPOKEN = re.compile(r"[\d+&@#%=*/<>£$€°]")
 _WORD = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)*['’]?")
 
 
@@ -255,15 +260,20 @@ def dictionaries() -> Dictionaries | None:
     """None where they have not been fetched: a server without them answers everything else as before."""
     folder = outside.folder()
     paths = [folder / s.name for s in SOURCES]
-    if not all(p.exists() for p in paths):
+    try:
+        return _load(folder, tuple(p.stat().st_mtime_ns for p in paths))
+    except (OSError, ValueError) as e:
+        # Pronunciations are an extra: a missing or broken file must not stop the records being read or written.
+        if not isinstance(e, FileNotFoundError):
+            _LOG.warning("The pronunciation dictionaries cannot be read: %s", e)
         return None
-    return _load(folder, tuple(p.stat().st_mtime_ns for p in paths))
 
 
 def stamp() -> str:
     """Changes when an answer could: our two files, and whether the dictionaries are here."""
     ours = b"".join((DATA / n).read_bytes() for n in ("heteronyms.csv", "choices.csv"))
-    return f"{hashlib.sha256(ours).hexdigest()[:12]} {dictionaries() is not None}"
+    pins = " ".join(s.name for s in SOURCES)
+    return f"{hashlib.sha256(ours).hexdigest()[:12]} {pins} {dictionaries() is not None}"
 
 
 def fetch(sources: Sequence[outside.Source] = SOURCES, http: Http | None = None) -> None:
@@ -314,7 +324,7 @@ def _word(word: str, keys: Sequence[str], pos: str | None, d: Dictionaries) -> S
             return SaidWord(word=word, ipa=None, source=None, variants=variants)
     if chosen := chosen or text:
         return SaidWord(word=word, ipa=chosen, source="ours", variants=[])
-    found = d.get(word)
+    found = d.get(word.replace("’", "'"))
     return SaidWord(word=word, ipa=found[0] if found else None, source=found[1] if found else None, variants=[])
 
 
@@ -327,7 +337,7 @@ def say(text: str, *, meaning: str = "", pos: str | None = None, d: Dictionaries
     found: list[str] = _WORD.findall(text)
     said = [_word(w, (meaning, text), pos if len(found) == 1 else None, d) for w in found]
     # Figures and symbols have no words to say: they are missing, not silently left out.
-    whole = bool(said) and not re.search(r"\d", text)
+    whole = bool(said) and not _SPOKEN.search(text)
     if whole and all(w.ipa for w in said):
         return Said(text=text, status="said", ipa=" ".join(w.ipa or "" for w in said), words=said)
     status: Status = "ambiguous" if any(w.variants for w in said) else "missing"
@@ -355,13 +365,14 @@ def sayer() -> Callable[[str, str], str | None]:
 def held(db: Session) -> list[tuple[str, str]]:
     """Every (text, meaning id) of ours to be said: terms, list words, concepts and their other names. The meaning is
     "" where none is settled. A word on a list takes each meaning it is used in."""
-    meanings: dict[str, list[str]] = {}
-    for u in db.scalars(select(Use).where(Use.source == "word", Use.use == "main", Use.meaning != "")):
-        meanings.setdefault(fold(u.key), []).append(u.meaning)
+    uses = senses.uses_of(db)
     out: dict[tuple[str, str], None] = {}
-    for e in db.scalars(select(Entry).where(Entry.kind != "facet").order_by(Entry.id)):
-        for m in meanings.get(e.folded, [""]) if e.kind == "word" else [""]:
-            out[e.label, m] = None
+    q_entries = select(Entry).where(Entry.kind != "facet").order_by(Entry.id)
+    for e in db.scalars(q_entries.options(selectinload(Entry.fields), selectinload(Entry.names))):
+        meaning = senses.main_meaning(e, uses)
+        # A search keyword ("gold" for a medal) is not a name of the thing, so it takes no meaning from it.
+        for text in (e.label, *(n.text for n in e.names if n.kind != "keyword")):
+            out[text, meaning] = None
     q = select(Concept).where(Concept.merged_into.is_(None)).options(selectinload(Concept.names))
     for c in db.scalars(q.order_by(Concept.id)):
         for text in (c.name, *(n.text for n in c.names)):
@@ -387,7 +398,8 @@ def export(folder: Path, texts: Sequence[tuple[str, str]]) -> int:
     lines = [("text", "meaning", "ipa"), *sorted(rows)]
     out = folder / "data" / "pronunciations"
     out.mkdir(parents=True, exist_ok=True)
-    with (out / "pronunciations.csv").open("w", encoding="utf-8", newline="") as f:
-        csv.writer(f, lineterminator="\n").writerows(lines)
+    table = io.StringIO()
+    csv.writer(table, lineterminator="\n").writerows(lines)
+    write_bytes_atomic(out / "pronunciations.csv", table.getvalue().encode("utf-8"))
     write_bytes_atomic(out / "NOTICE.md", (DATA / "NOTICE.md").read_bytes())
     return len(rows)

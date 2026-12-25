@@ -116,6 +116,11 @@ def version(db: Session) -> int:
     return db.scalar(select(Revision.number).where(Revision.id == 1)) or 0
 
 
+def reload(db: Session) -> None:
+    """Move the revision on with nothing changed here, so apps read the book again: what it answers with has changed."""
+    _moved(db)
+
+
 def _lock(db: Session) -> None:
     """Take the revision's row before reading anything to be changed, so writers go one at a time: two merges could
     otherwise each pass the other and leave a ring of redirects. The migration makes the row."""

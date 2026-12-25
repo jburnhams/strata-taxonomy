@@ -18,6 +18,7 @@ from strata_python.http import HttpError
 from taxonomy import (
     __version__,
     checkout,
+    concepts,
     db,
     outside,
     pronunciation,
@@ -211,6 +212,9 @@ def cmd_outside(args: argparse.Namespace) -> int:
 def cmd_pronunciations(args: argparse.Namespace) -> int:
     if args.do == "fetch":
         pronunciation.fetch()
+        with db.session() as s:
+            concepts.reload(s)
+            s.commit()
         print("the dictionaries are here")
         return 0
     if args.do == "say":

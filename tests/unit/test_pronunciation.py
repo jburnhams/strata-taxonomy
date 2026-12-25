@@ -24,9 +24,9 @@ SILVER = {"boy": "no", "boys": "bˈYz"}
 def dictionaries() -> None:
     folder = outside.folder()
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "britfone").write_text(BRITFONE, encoding="utf-8")
-    (folder / "misaki-gold").write_text(json.dumps(GOLD), encoding="utf-8")
-    (folder / "misaki-silver").write_text(json.dumps(SILVER), encoding="utf-8")
+    (folder / pronunciation.BRITFONE.name).write_text(BRITFONE, encoding="utf-8")
+    (folder / pronunciation.GOLD.name).write_text(json.dumps(GOLD), encoding="utf-8")
+    (folder / pronunciation.SILVER.name).write_text(json.dumps(SILVER), encoding="utf-8")
 
 
 @pytest.mark.usefixtures("dictionaries")
@@ -74,7 +74,8 @@ def test_without_the_dictionaries_only_say_refuses():
 def test_every_choice_names_a_known_way():
     ways = pronunciation.heteronyms()
     for (_, word), variant in pronunciation.choices().items():
-        assert word not in ways or variant in ways[word], (word, variant)
+        # a key of a way of saying it, or a correction written out in IPA
+        assert word not in ways or variant in ways[word] or not variant.isascii(), (word, variant)
 
 
 @pytest.mark.usefixtures("dictionaries")
@@ -89,3 +90,11 @@ def test_api_and_commands(client: TestClient, repo: Path, tmp_path: Path, capsys
     with (tmp_path / "data" / "pronunciations" / "pronunciations.csv").open(encoding="utf-8") as f:
         assert next(csv.reader(f)) == ["text", "meaning", "ipa"]
     assert "Jose Llarena" in (tmp_path / "data" / "pronunciations" / "NOTICE.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.usefixtures("dictionaries")
+def test_signs_are_not_dropped_and_a_broken_file_stops_only_pronunciations():
+    assert pronunciation.say("bath + bath").status == "missing"
+    assert pronunciation.say("bath-bath").status == "said"
+    (outside.folder() / pronunciation.GOLD.name).write_text("{", encoding="utf-8")
+    assert pronunciation.sayer()("bath") is None
