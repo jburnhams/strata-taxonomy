@@ -100,6 +100,7 @@ const detail = (e: EntrySummary, more: Partial<EntryDetail> = {}): EntryDetail =
   links: [],
   linked_from: [],
   same_word: [],
+  pronunciation: null,
   ...more,
 })
 

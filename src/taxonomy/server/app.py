@@ -39,7 +39,7 @@ from strata_python import web
 from strata_python.contracts import Page
 from strata_python.db.web import DbSession, add_database
 
-from taxonomy import __version__, concepts, db, settings, system, vocabulary, wordlists, words
+from taxonomy import __version__, concepts, db, pronunciation, settings, system, vocabulary, wordlists, words
 from taxonomy.server.mcp_tools import add_mcp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -129,6 +129,13 @@ def create_app() -> FastAPI:
             after=after,
             limit=limit,
         )
+
+    @app.get("/api/v1/pronunciations")
+    def get_pronunciation(
+        text: Annotated[str, Query(min_length=1, max_length=200)],
+        meaning: Annotated[str, Query(max_length=40)] = "",
+    ) -> pronunciation.Said:
+        return pronunciation.say(text, meaning=meaning, pos=pronunciation.part_of_speech(meaning))
 
     @app.get("/api/v1/meanings/{id}")
     def get_meaning(id: str, s: DbSession) -> wordlists.MeaningDetail:

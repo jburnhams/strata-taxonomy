@@ -189,6 +189,17 @@
       "title": "Plural",
       "type": "string"
      },
+     "pronunciation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pronunciation"
+     },
      "subject_group": {
       "title": "Subject Group",
       "type": "string"
@@ -210,7 +221,8 @@
      "description",
      "variants",
      "names",
-     "merged"
+     "merged",
+     "pronunciation"
     ],
     "title": "ConceptOut",
     "type": "object"
@@ -361,6 +373,17 @@
       "title": "Names",
       "type": "array"
      },
+     "pronunciation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pronunciation"
+     },
      "same_word": {
       "items": {
        "$ref": "#/components/schemas/EntrySummary"
@@ -392,7 +415,8 @@
      "fields",
      "links",
      "linked_from",
-     "same_word"
+     "same_word",
+     "pronunciation"
     ],
     "title": "EntryDetail",
     "type": "object"
@@ -932,6 +956,17 @@
       "title": "Names",
       "type": "array"
      },
+     "pronunciation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pronunciation"
+     },
      "relation": {
       "anyOf": [
        {
@@ -963,7 +998,8 @@
      "fields",
      "meaning",
      "relation",
-     "also"
+     "also",
+     "pronunciation"
     ],
     "title": "ListItem",
     "type": "object"
@@ -1461,6 +1497,96 @@
     "title": "Page[Word]",
     "type": "object"
    },
+   "Said": {
+    "description": "`ipa` is there only when every word of the text has one.",
+    "properties": {
+     "ipa": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ipa"
+     },
+     "status": {
+      "enum": [
+       "said",
+       "ambiguous",
+       "missing"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "words": {
+      "items": {
+       "$ref": "#/components/schemas/SaidWord"
+      },
+      "title": "Words",
+      "type": "array"
+     }
+    },
+    "required": [
+     "text",
+     "status",
+     "ipa",
+     "words"
+    ],
+    "title": "Said",
+    "type": "object"
+   },
+   "SaidWord": {
+    "description": "`source` is `ours`, `britfone` or `misaki`. An ambiguous word has no `ipa`, and `variants` says what it can be.",
+    "properties": {
+     "ipa": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ipa"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     },
+     "variants": {
+      "items": {
+       "$ref": "#/components/schemas/Variation"
+      },
+      "title": "Variants",
+      "type": "array"
+     },
+     "word": {
+      "title": "Word",
+      "type": "string"
+     }
+    },
+    "required": [
+     "word",
+     "ipa",
+     "source",
+     "variants"
+    ],
+    "title": "SaidWord",
+    "type": "object"
+   },
    "ServiceStatus": {
     "description": "Another strata service this app calls, as its health endpoint answered just now.",
     "properties": {
@@ -1628,6 +1754,24 @@
      "type"
     ],
     "title": "ValidationError",
+    "type": "object"
+   },
+   "Variation": {
+    "properties": {
+     "gloss": {
+      "title": "Gloss",
+      "type": "string"
+     },
+     "ipa": {
+      "title": "Ipa",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ipa",
+     "gloss"
+    ],
+    "title": "Variation",
     "type": "object"
    },
    "Version": {
@@ -2547,6 +2691,58 @@
      }
     },
     "summary": "Get Meaning"
+   }
+  },
+  "/api/v1/pronunciations": {
+   "get": {
+    "operationId": "get_pronunciation_api_v1_pronunciations_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "text",
+      "required": true,
+      "schema": {
+       "maxLength": 200,
+       "minLength": 1,
+       "title": "Text",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "meaning",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 40,
+       "title": "Meaning",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Said"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Pronunciation"
    }
   },
   "/api/v1/words": {

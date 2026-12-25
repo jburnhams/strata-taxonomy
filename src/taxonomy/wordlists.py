@@ -15,6 +15,7 @@ from sqlalchemy import func, literal, or_, select
 from sqlalchemy.orm import Session, selectinload
 from strata_python.contracts import ApiModel
 
+from taxonomy import pronunciation
 from taxonomy.checkout import MEANINGS
 from taxonomy.grammar import fold
 from taxonomy.models import Domain, Entry, File, Meaning, Name, Use
@@ -57,6 +58,7 @@ class ListItem(ApiModel):
     meaning: str | None
     relation: str | None
     also: list[str]
+    pronunciation: str | None  # British IPA of the label (pronunciation.py)
 
 
 class WordList(ApiModel):
@@ -160,7 +162,8 @@ def _list_files(db: Session) -> list[File]:
 def _version(db: Session, file: File) -> str:
     """Of the list and of the meanings joined to it: a correction to either is a new version."""
     q = select(File.sha256).join(Domain).where(Domain.name == MEANINGS).order_by(File.path)
-    return hashlib.sha256("\n".join([file.sha256, *db.scalars(q)]).encode()).hexdigest()[:12]
+    parts = [file.sha256, *db.scalars(q), pronunciation.stamp()]
+    return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:12]
 
 
 def lists(db: Session) -> list[ListSummary]:
@@ -195,6 +198,7 @@ def read(db: Session, name: str) -> WordList:
     for u in db.scalars(select(Use).where(Use.source.in_(LISTED), Use.meaning != "").order_by(Use.position)):
         uses.setdefault((u.source, u.key), []).append(u)
     items: list[ListItem] = []
+    said = pronunciation.sayer()
     for e in entries:
         mine = next((found for k in _use_keys(e) if (found := uses.get((e.kind, k)))), list[Use]())
         main = next((u for u in mine if u.use == "main"), None)
@@ -208,6 +212,7 @@ def read(db: Session, name: str) -> WordList:
                 meaning=main.meaning if main else None,
                 relation=main.relation if main else None,
                 also=[u.meaning for u in mine if u.use == "also"],
+                pronunciation=said(e.label, main.meaning if main else ""),
             )
         )
     return WordList(

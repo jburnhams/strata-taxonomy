@@ -11,6 +11,7 @@ from sqlalchemy import and_, case, exists, func, literal, or_, select
 from sqlalchemy.orm import Session, selectinload
 from strata_python.contracts import ApiModel, Page
 
+from taxonomy import pronunciation
 from taxonomy.checkout import MEANINGS
 from taxonomy.grammar import fold
 from taxonomy.models import Domain, Entry, Field, File, Link, Name
@@ -88,6 +89,7 @@ class EntryDetail(EntrySummary):
     links: list[LinkTo]
     linked_from: list[LinkTo]
     same_word: list[EntrySummary]
+    pronunciation: str | None  # British IPA of the label
 
 
 def _utc(t: datetime.datetime) -> datetime.datetime:
@@ -265,6 +267,7 @@ def entry(db: Session, domain: str, file: str, key: str) -> EntryDetail:
             for k, o in db.execute(from_q)
         ],
         same_word=[EntrySummary(**_summary(o)) for o in db.scalars(same_q)],
+        pronunciation=pronunciation.sayer()(e.label, ""),
     )
 
 
