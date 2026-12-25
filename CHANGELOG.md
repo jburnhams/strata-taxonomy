@@ -2,6 +2,11 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
+## 2026-12-25 (the meaning index survives a long wait for the model)
+
+- `taxonomy embed` and the background refresh commit before each model call. A queued job can take many minutes, and
+  Postgres ends a transaction left idle that long, which failed the first build.
+
 ## 2026-12-25 (a restart does not wait for the meaning index)
 
 - `POST /api/v1/understand` brings the vectors up to date on a daemon thread, not a background task: a stop waited for

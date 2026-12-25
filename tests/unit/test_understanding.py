@@ -148,6 +148,20 @@ def test_a_waiting_model_holds_neither_the_caller_nor_a_stop(held: Session, monk
     release.set()
 
 
+def test_no_transaction_is_held_while_the_model_is_awaited(held: Session, monkeypatch: pytest.MonkeyPatch):
+    open_during_the_wait: list[bool] = []
+
+    def waiting(texts: Sequence[str], app: str, **kw: Any) -> models.TextEmbeddings:
+        open_during_the_wait.append(held.in_transaction())
+        return _embed(texts, app, **kw)
+
+    monkeypatch.setattr(models, "embed_text", waiting)
+    monkeypatch.setattr(understanding, "STEP", 2)
+    understanding.embed(held)
+    assert open_during_the_wait
+    assert not any(open_during_the_wait)
+
+
 def test_the_command_embeds(client: TestClient, capsys: pytest.CaptureFixture[str]):
     client.post("/api/v1/concepts", json={"name": "cat"}).raise_for_status()
     assert cli.main(["embed"]) == 0

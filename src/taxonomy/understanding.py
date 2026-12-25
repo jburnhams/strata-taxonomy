@@ -332,6 +332,7 @@ def _embed(
     and a restart or a failure then loses one step, not the lot. Answers the model that made them."""
     for start in range(0, len(ids), STEP):
         part = ids[start : start + STEP]
+        db.commit()  # hold no transaction across the wait: the server ends one left idle, and the step is lost
         made = models.embed_text([texts[i] for i in part], APP, model=model, priority="normal")
         model = made.model or ""
         _store(db, held, part, texts, made.vectors, model)
