@@ -87,10 +87,25 @@ def _place_names() -> dict[str, Place]:
 _ASKS_OF = re.compile(r"^(?:(?:a|an|the) )?(?:(?:map|flag|globe|outline) (?:of )?)?(.*?)(?: (?:map|flag))?$")
 
 
+# Short words that are a country's only when they are the whole request: "give us a cat".
+_ALONE_ONLY = frozenset(["us"])
+
+
 def place(request: str) -> Place | None:
-    """The place a request is about: its name alone, or with "map" or "flag"."""
-    found = _ASKS_OF.match(clean_name(request))
-    return _place_names().get(_fold(found.group(1))) if found else None
+    """The place a request names: alone, with "map" or "flag", or else the first mentioned in it, the longest name
+    there winning ("Northern Ireland" is not "Ireland")."""
+    text = clean_name(request)
+    names = _place_names()
+    whole = _ASKS_OF.match(text)
+    if whole and (found := names.get(_fold(whole.group(1)))):
+        return found
+    words = _fold(text).split()
+    for start in range(len(words)):
+        for length in range(min(6, len(words) - start), 0, -1):
+            chunk = " ".join(words[start : start + length])
+            if chunk not in _ALONE_ONLY and (found := names.get(chunk)):
+                return found
+    return None
 
 
 class Ask(ApiModel):

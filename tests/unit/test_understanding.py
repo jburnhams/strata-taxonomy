@@ -109,7 +109,9 @@ def test_models_being_down_is_said_and_names_still_answer(held: Session, monkeyp
 @pytest.mark.parametrize(
     ("request_", "name"),
     [("France", "France"), ("map of the USA", "United States"), ("flag of Britain", "United Kingdom"),
-     ("Europe map", "Europe"), ("a map of Wales", "Wales"), ("treasure map", None), ("it", None)],
+     ("Europe map", "Europe"), ("a map of Wales", "Wales"), ("treasure map", None), ("it", None),
+     ("a red bus in France", "France"), ("show me a flag of the United Kingdom please", "United Kingdom"),
+     ("the hills of Northern Ireland", "Northern Ireland"), ("give us a cat", None), ("us", "United States")],
 )  # fmt: skip
 def test_a_place_is_recognised(request_: str, name: str | None):
     found = understanding.place(request_)
