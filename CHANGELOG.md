@@ -12,6 +12,10 @@ Jonathan: apps should not die on one error.
 
 ## 2026-12-25
 
+**Pronunciation choices for the glossary terms still undecided after the live load.**
+
+- `pronunciations/choices.csv`: 33 phrases and words such as "lead agent", "content strand" and "progress reward".
+
 **British pronunciations for every term we hold, with the right variant by sense.** Asked for by the owner.
 
 - **new** `src/taxonomy/pronunciation.py`: pinned Britfone and misaki dictionaries, one IPA notation, phrases word by word.
