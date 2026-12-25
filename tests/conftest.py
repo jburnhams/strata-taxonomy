@@ -4,6 +4,7 @@ HTTP, the `fake_*` last-resort doubles, the `integration` marker under tests/int
 declares its database (`[tool.strata-db]`), `db_session`, `db_engine`, `db_url` and `db_env` on a freshly migrated
 SQLite copy (or a throwaway Postgres with `--pg`)."""
 
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -20,6 +21,9 @@ def client(db_env: str) -> Iterator[TestClient]:
 
     with TestClient(create_app()) as c:
         yield c
+        for thread in threading.enumerate():  # an index refresh still writing to the database about to be disposed
+            if thread.name == "embed-concepts":
+                thread.join(5)
 
 
 @pytest.fixture

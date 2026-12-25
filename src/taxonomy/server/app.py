@@ -156,9 +156,10 @@ def create_app() -> FastAPI:
 
     @app.post("/api/v1/understand")
     def post_understand(body: understanding.Ask, s: DbSession) -> understanding.Understood:
+        answer = understanding.understand(s, body)
         if body.meaning:  # bring the vectors up to the concepts, without holding this answer or a restart
             understanding.refresh_behind(records.engine())
-        return understanding.understand(s, body)
+        return answer
 
     @app.get("/api/v1/places")
     def get_places() -> tuple[understanding.Place, ...]:

@@ -123,7 +123,11 @@ def test_over_http_the_answer_brings_the_vectors_up_to_date(client: TestClient):
     client.post("/api/v1/concepts", json={"name": "cat"}).raise_for_status()
     first = client.post("/api/v1/understand", json={"request": "cat"}).json()
     assert (first["how"], first["meaning_available"]) == ("name", False)
+    for thread in threading.enumerate():
+        if thread.name == "embed-concepts":
+            thread.join(5)
     again = client.post("/api/v1/understand", json={"request": "cat"}).json()
+    assert again["meaning_available"]
     assert [n["name"] for n in again["nearest"]] == ["cat"]
     assert any(p["name"] == "France" for p in client.get("/api/v1/places").json())
     assert client.get("/api/v1/concepts").json()["called"]["cat"]
