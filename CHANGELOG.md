@@ -2,6 +2,11 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
+## 2026-12-25 (a restart does not wait for the meaning index)
+
+- `POST /api/v1/understand` brings the vectors up to date on a daemon thread, not a background task: a stop waited for
+  a model job queued behind other work, until systemd killed the service.
+
 ## 2026-12-25 (errors stay where they happen)
 
 **strata-react 3.11.2 (branch `claude/project-thread-738ib8`)**

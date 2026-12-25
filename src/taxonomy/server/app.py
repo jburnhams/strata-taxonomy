@@ -35,7 +35,7 @@ import os
 from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import BackgroundTasks, FastAPI, Query
+from fastapi import FastAPI, Query
 from sqlalchemy.orm import Session
 from strata_python import web
 from strata_python.contracts import Page
@@ -155,10 +155,11 @@ def create_app() -> FastAPI:
         return wordlists.meaning(s, id)
 
     @app.post("/api/v1/understand")
-    def post_understand(body: understanding.Ask, s: DbSession, later: BackgroundTasks) -> understanding.Understood:
-        if body.meaning:  # after the answer, bring the vectors up to the concepts
-            later.add_task(understanding.refresh, records.engine())
-        return understanding.understand(s, body)
+    def post_understand(body: understanding.Ask, s: DbSession) -> understanding.Understood:
+        answer = understanding.understand(s, body)
+        if body.meaning:  # bring the vectors up to the concepts, without holding this answer or a restart
+            understanding.refresh_behind(records.engine())
+        return answer
 
     @app.get("/api/v1/places")
     def get_places() -> tuple[understanding.Place, ...]:
