@@ -200,7 +200,7 @@ Before building editing screens here, **spend a day trying what exists**: VocBen
 | T3 did it help? | **No** ([results](https://github.com/jburnhams/taxonomies/blob/main/domains/agents/rounds/old-vs-new/results.md)). Six models made as many mistakes with categories and relations as without, and the strong ones made none either way. So the two fields stay on the 44 agents terms and are added nowhere else (J45, the owner, 2026-12-25) |
 | T4 other domains | Not started. They get parents and outside matches, and not the two fields. The missing parents are already recorded in every domain |
 | W1 match the word lists | Done by models: words, pictures and places have meanings, and readers from two other families checked 710 of them. About 3 in 100 of the rest may be wrong. No person has checked them |
-| W2 one scene | Not started |
+| W2 one scene | Built: strata-python's `scene_questions` asks 17 questions of the child and the two tables and refuses the other 49, each with a reason (`tests/unit/test_scene_questions.py`). "Which one is made of wood?" is refused when both are, and when nothing says what the other is made of. Left: no app uses it yet, and Etch does not record what each picture shows, so a picture without that record can be asked nothing about its colour or state |
 | W3 replace what was typed by hand | Not started: the catalogue still holds its own categories and plurals |
 | Try the existing editors for a day | Not done. It comes before editing screens are built here |
 
