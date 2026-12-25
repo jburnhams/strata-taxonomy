@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from sample_checkout import write_meanings
 from sqlalchemy.orm import Session
 
-from taxonomy import checkout, cli, words
+from taxonomy import checkout, cli, db, words
 
 # The picture words mark stress and write /æ/; the ranked words do neither.
 PICTURES = (
