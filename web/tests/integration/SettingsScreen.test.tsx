@@ -12,7 +12,7 @@ describe('Settings', () => {
     await user.type(checkout, '/home/ada/code/taxonomies')
     await user.click(screen.getByRole('button', { name: 'Save settings' }))
     expect(await screen.findByText('Saved', { selector: '[role=status]' })).toBeInTheDocument()
-    expect(mock.settings).toEqual({ checkout: '/home/ada/code/taxonomies' })
+    expect(mock.settings).toEqual({ checkout: '/home/ada/code/taxonomies', close_distance: '0.35' })
   })
 
   it('says why the server refused a change', async () => {

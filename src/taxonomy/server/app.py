@@ -13,6 +13,8 @@ error answers ({detail, payload}) and the web app's pages. This app's own routes
     GET /api/v1/find?name=            one everyday word: its pictures, meanings and the lists it is on
     GET /api/v1/words                 words by sound, rhyme, spelling, syllables, level, phase, age or picture
     GET /api/v1/meanings/{id}         one meaning: what it is a kind of, its kinds, and what of ours has it
+    POST /api/v1/understand           what a request means: the concept and variant, those near in meaning, a place
+    GET /api/v1/places                countries, continents and the UK's nations, and what people call them
     GET /api/v1/concepts              every concept apps have assets of, with its names and variants, and a version
     GET /api/v1/concepts/version      that version alone, for an app to ask whether its copy is current
     GET /api/v1/concepts/{id}         one concept
@@ -33,13 +35,13 @@ import os
 from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import FastAPI, Query
+from fastapi import BackgroundTasks, FastAPI, Query
 from sqlalchemy.orm import Session
 from strata_python import web
 from strata_python.contracts import Page
 from strata_python.db.web import DbSession, add_database
 
-from taxonomy import __version__, concepts, db, settings, system, vocabulary, wordlists, words
+from taxonomy import __version__, concepts, db, settings, system, understanding, vocabulary, wordlists, words
 from taxonomy.server.mcp_tools import add_mcp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -133,6 +135,16 @@ def create_app() -> FastAPI:
     @app.get("/api/v1/meanings/{id}")
     def get_meaning(id: str, s: DbSession) -> wordlists.MeaningDetail:
         return wordlists.meaning(s, id)
+
+    @app.post("/api/v1/understand")
+    def post_understand(body: understanding.Ask, s: DbSession, later: BackgroundTasks) -> understanding.Understood:
+        if body.meaning:  # after the answer, bring the vectors up to the concepts
+            later.add_task(understanding.refresh, records.engine())
+        return understanding.understand(s, body)
+
+    @app.get("/api/v1/places")
+    def get_places() -> tuple[understanding.Place, ...]:
+        return understanding.places()
 
     @app.get("/api/v1/concepts")
     def get_concepts(s: DbSession) -> concepts.Book:

@@ -16,6 +16,7 @@ from pydantic import Field
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, selectinload
 from strata_python.assets.names import clean_name, parse_tags, parse_variants
+from strata_python.clients.taxonomy import name_table
 from strata_python.contracts import ApiModel
 
 from taxonomy.models import Concept, ConceptName, Domain, Entry, File, Revision, Use
@@ -54,6 +55,8 @@ class ConceptOut(ApiModel):
 class Book(ApiModel):
     version: int
     concepts: list[ConceptOut]
+    # What each name means, settled here so every app reads a name the same way: name -> (concept id, tags).
+    called: dict[str, tuple[int, str]]
 
 
 class Version(ApiModel):
@@ -184,7 +187,8 @@ def book(db: Session) -> Book:
     for c in rows:
         if c.merged_into is not None:
             merged.setdefault(c.merged_into, {})[c.id] = c.merged_tags
-    return Book(version=at, concepts=[_out(c, merged.get(c.id, {})) for c in rows if c.merged_into is None])
+    out = [_out(c, merged.get(c.id, {})) for c in rows if c.merged_into is None]
+    return Book(version=at, concepts=out, called=name_table(out))
 
 
 def _get(db: Session, concept_id: int) -> Concept:
