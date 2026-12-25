@@ -4,6 +4,12 @@ Newest first, grouped by day. One entry per change, in the same commit or PR as 
 
 ## 2026-12-25
 
+**The test scene is built, and the ontology rule is up to date (branch `claude/project-thread-iesqfr`)**
+Jonathan: categories and relations go no further than the 44 agents terms; next, the test scene.
+
+- `docs/master-plan.md`: step W2 is built in strata-python (`scene_questions`), with what is left.
+- `AGENTS.md`: **corrects** the line that still called the ontology a trial.
+
 **The plans say what is done and what is left (branch `claude/project-thread-iesqfr`)**
 Jonathan: "Go back to master plan and see what is still needed". Each step was checked against what is merged and running.
 
