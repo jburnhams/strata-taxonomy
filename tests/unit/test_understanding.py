@@ -165,7 +165,10 @@ def test_no_transaction_is_held_while_the_model_is_awaited(held: Session, monkey
 def test_a_busy_model_leaves_the_words_answering(held: Session, monkeypatch: pytest.MonkeyPatch):
     understanding.embed(held)
 
+    asked: list[object] = []
+
     def busy(*args: Any, **kw: Any) -> models.TextEmbeddings:
+        asked.append(args[0])
         raise TimeoutError("job 1 is still queued")
 
     monkeypatch.setattr(models, "embed_text", busy)
@@ -173,7 +176,9 @@ def test_a_busy_model_leaves_the_words_answering(held: Session, monkeypatch: pyt
     assert (got.how, got.meaning_available) == ("name", False)
     concepts.ensure(held, concepts.NewConcept(name="yak"))
     held.commit()
-    understanding.refresh(held.get_bind().engine)  # tried again later
+    asked.clear()
+    understanding.refresh(held.get_bind().engine)  # gives up quietly, to try again later
+    assert len(asked) == 1
     assert understanding.stale(held)
 
 
