@@ -7,6 +7,7 @@ see what others mean by it, while it works. They only read, as the API does.
 They are served twice. `/mcp` answers everything. `/mcp/blind` leaves out what a first reader decided about a term
 (`HIDDEN`), for the second reader of `taxonomy check-terms`: someone who has seen the answer is not a second reader. An
 entry from the match tables cannot leak either way, because the app does not import them."""
+# ruff: noqa: RUF001, RUF003 - IPA letters, such as ɑ and ɡ, are the point here
 
 from collections.abc import Callable
 from contextlib import AbstractContextManager
@@ -16,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 from strata_python.mcp import McpServer
 
-from taxonomy import __version__, outside, vocabulary
+from taxonomy import __version__, outside, vocabulary, words
 
 # What the reuse work wrote on an entry (taxonomies design/reuse.md): its category, its relations and the notes on both.
 HIDDEN = frozenset({"Category", "Relations", "History"})
@@ -37,6 +38,20 @@ class ReadTerm(_Args):
     domain: str = Field(description="The part of the address before the first slash, for example 'agents'.")
     key: str = Field(description="The last part of the address, for example 'tool-surface'.")
     file: str = Field("glossary", description="The middle part of the address: 'glossary' for terms.")
+
+
+class FindWords(_Args):
+    sound: str = Field("", max_length=40, description="Sounds in IPA, such as 'ʃ' or 'eɪ' (sh, ch, zh, ng also read).")
+    where: str = Field("any", description="Where the sound is: any, start, middle or end.")
+    rhymes_with: str = Field("", max_length=200, description="A word the answers rhyme with.")
+    spelling: str = Field("", max_length=20, description="Letters that spell one of its sounds, such as 'ai' or 'igh'.")
+    syllables: int | None = Field(None, ge=1)
+    list: str | None = Field(None, description="Only this list: picture-words, spelling-words, key-concepts, ...")
+    level: int | None = Field(None, description="Highest level, with list picture-words (0-3) or key-concepts (1-3).")
+    phase: str | None = Field(None, description="Letters and Sounds phase of the ranked words: 2 to 5, or tricky.")
+    max_age: float | None = Field(None, description="Highest age in years at which the word is usually learnt.")
+    pictured: bool | None = Field(None, description="Only words that have a picture (or only those without).")
+    limit: int = Field(30, ge=1, le=200)
 
 
 class SearchOutside(_Args):
@@ -104,6 +119,32 @@ def _add(
                 return term_text(vocabulary.entry(s, a.domain, a.file, a.key), hidden)
 
         return text_of(one)
+
+    @server.tool(input=FindWords, annotations=READS)
+    def find_words(a: FindWords) -> str:
+        """Words for learners by sound, rhyme, spelling, syllables, level or age, commonest first."""
+
+        def some() -> str:
+            with session() as s:
+                page = words.search(
+                    s,
+                    sound=a.sound,
+                    where=a.where,
+                    rhymes_with=a.rhymes_with,
+                    spelling=a.spelling,
+                    syllables=a.syllables,
+                    listed=a.list,
+                    level=a.level,
+                    phase=a.phase,
+                    max_age=a.max_age,
+                    pictured=a.pictured,
+                    limit=a.limit,
+                )
+            lines = [f"- {w.word}" + (f" /{w.ipa}/" if w.ipa else "") for w in page.items]
+            more = ["More match: narrow the search or raise the limit."] if page.next else []
+            return "\n".join(lines + more) or "No word meets all of that."
+
+        return text_of(some)
 
     @server.tool(input=SearchOutside, annotations=READS)
     def search_outside(a: SearchOutside) -> str:
