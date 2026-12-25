@@ -1,5 +1,6 @@
 """What a request means: by name, with a variant, by meaning, and as a place."""
 
+import threading
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -126,6 +127,21 @@ def test_over_http_the_answer_brings_the_vectors_up_to_date(client: TestClient):
     assert [n["name"] for n in again["nearest"]] == ["cat"]
     assert any(p["name"] == "France" for p in client.get("/api/v1/places").json())
     assert client.get("/api/v1/concepts").json()["called"]["cat"]
+
+
+def test_a_waiting_model_holds_neither_the_caller_nor_a_stop(held: Session, monkeypatch: pytest.MonkeyPatch):
+    reached, release, on = threading.Event(), threading.Event(), []
+
+    def slow(engine: object) -> None:
+        on.append(threading.current_thread().daemon)
+        reached.set()
+        release.wait(5)
+
+    monkeypatch.setattr(understanding, "refresh", slow)
+    understanding.refresh_behind(held.get_bind().engine)  # returns while the other thread still waits
+    assert reached.wait(5)
+    assert on == [True]
+    release.set()
 
 
 def test_the_command_embeds(client: TestClient, capsys: pytest.CaptureFixture[str]):

@@ -371,3 +371,8 @@ def refresh(engine: Engine) -> None:
         pass
     finally:
         _refreshing.release()
+
+
+def refresh_behind(engine: Engine) -> None:
+    """`refresh` on a daemon thread: it can wait many minutes for the model, and a stopping server must not."""
+    threading.Thread(target=refresh, args=(engine,), name="embed-concepts", daemon=True).start()
