@@ -11,6 +11,7 @@ error answers ({detail, payload}) and the web app's pages. This app's own routes
     GET /api/v1/lists                 the word lists and the picture catalogue, each with the version of what it holds
     GET /api/v1/lists/{name}          one of them whole, with every item's meaning: what an app loads and keeps
     GET /api/v1/find?name=            one everyday word: its pictures, meanings and the lists it is on
+    GET /api/v1/words                 words by sound, rhyme, spelling, syllables, level, phase, age or picture
     GET /api/v1/meanings/{id}         one meaning: what it is a kind of, its kinds, and what of ours has it
     GET /api/v1/concepts              every concept apps have assets of, with its names and variants, and a version
     GET /api/v1/concepts/version      that version alone, for an app to ask whether its copy is current
@@ -38,7 +39,7 @@ from strata_python import web
 from strata_python.contracts import Page
 from strata_python.db.web import DbSession, add_database
 
-from taxonomy import __version__, concepts, db, settings, system, vocabulary, wordlists
+from taxonomy import __version__, concepts, db, settings, system, vocabulary, wordlists, words
 from taxonomy.server.mcp_tools import add_mcp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -94,6 +95,38 @@ def create_app() -> FastAPI:
     @app.get("/api/v1/find")
     def get_find(s: DbSession, name: Annotated[str, Query(min_length=1, max_length=200)]) -> wordlists.Found:
         return wordlists.find(s, name)
+
+    @app.get("/api/v1/words")
+    def get_words(
+        s: DbSession,
+        sound: Annotated[str, Query(max_length=40)] = "",
+        where: str = "any",
+        rhymes_with: Annotated[str, Query(max_length=200)] = "",
+        spelling: Annotated[str, Query(max_length=20)] = "",
+        syllables: Annotated[int | None, Query(ge=1)] = None,
+        list: str | None = None,
+        level: int | None = None,
+        phase: str | None = None,
+        max_age: float | None = None,
+        pictured: bool | None = None,
+        after: str | None = None,
+        limit: Annotated[int, Query(ge=1, le=500)] = 50,
+    ) -> Page[words.Word]:
+        return words.search(
+            s,
+            sound=sound,
+            where=where,
+            rhymes_with=rhymes_with,
+            spelling=spelling,
+            syllables=syllables,
+            listed=list,
+            level=level,
+            phase=phase,
+            max_age=max_age,
+            pictured=pictured,
+            after=after,
+            limit=limit,
+        )
 
     @app.get("/api/v1/meanings/{id}")
     def get_meaning(id: str, s: DbSession) -> wordlists.MeaningDetail:

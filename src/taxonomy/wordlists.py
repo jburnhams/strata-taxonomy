@@ -147,14 +147,14 @@ def _texts(db: Session, keys: Iterable[str]) -> dict[str, MeaningText]:
     return out
 
 
-def _list_name(file: File) -> str:
+def list_name(file: File) -> str:
     return PICTURES if file.slug == "concepts" else file.slug
 
 
 def _list_files(db: Session) -> list[File]:
     listed = select(Entry.file_id).where(Entry.kind.in_(LISTED))
     q = select(File).where(File.id.in_(listed)).options(selectinload(File.domain))
-    return sorted(db.scalars(q), key=_list_name)
+    return sorted(db.scalars(q), key=list_name)
 
 
 def _version(db: Session, file: File) -> str:
@@ -167,7 +167,7 @@ def lists(db: Session) -> list[ListSummary]:
     q = select(Entry.file_id, func.count().label("n")).group_by(Entry.file_id)
     counts = {r.file_id: r.n for r in db.execute(q)}
     return [
-        ListSummary(name=_list_name(f), domain=f.domain.name, path=f.path, items=counts[f.id], version=_version(db, f))
+        ListSummary(name=list_name(f), domain=f.domain.name, path=f.path, items=counts[f.id], version=_version(db, f))
         for f in _list_files(db)
     ]
 
@@ -186,7 +186,7 @@ def _use_keys(e: Entry) -> list[str]:
 
 def read(db: Session, name: str) -> WordList:
     """The list called `name`, whole and in its own order."""
-    file = next((f for f in _list_files(db) if _list_name(f) == name), None)
+    file = next((f for f in _list_files(db) if list_name(f) == name), None)
     if file is None:
         raise KeyError(f"There is no list called {name}. There are: {', '.join(x.name for x in lists(db)) or 'none'}.")
     q = select(Entry).where(Entry.file_id == file.id).order_by(Entry.position)
@@ -293,7 +293,7 @@ def find(db: Session, name: str) -> Found:
         pictures=sorted(
             (picture(e, how) for e, how in by.values()), key=lambda p: p.by == "meaning" and p.relation != "exact"
         ),
-        words=[ListedWord(list=_list_name(e.file), id=e.key, label=e.label, fields=_fields(e)) for e in words],
+        words=[ListedWord(list=list_name(e.file), id=e.key, label=e.label, fields=_fields(e)) for e in words],
         meanings=meanings,
     )
 

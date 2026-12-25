@@ -4,6 +4,14 @@ Newest first, grouped by day. One entry per change, in the same commit or PR as 
 
 ## 2026-12-25
 
+**Words by sound, rhyme, spelling and level (branch `claude/word-search`)**
+Jonathan: use Flashtap's need for words to drive features such as getting them by sound, rhyme or level.
+
+- **new** `src/taxonomy/words.py`: one answer per word, put together from every word list, filtered by sound and its place, rhyme, spelling, syllables, level, phase, age learnt and picture.
+- `server/app.py`: `GET /api/v1/words`. `server/mcp_tools.py`: the `find_words` tool. `cli.py`: `taxonomy words`. `wordlists.py`: `list_name` is now used by both.
+- `web/openapi.json`, `web/src/api.generated.ts`: regenerated. No screen yet.
+- **new** `tests/unit/test_words.py`; `test_mcp_tools.py` covers the new tool.
+
 **The test scene is built, and the ontology rule is up to date (branch `claude/project-thread-iesqfr`)**
 Jonathan: categories and relations go no further than the 44 agents terms; next, the test scene.
 

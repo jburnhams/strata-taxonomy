@@ -31,7 +31,9 @@ The API (see `/api/docs` on a running server): `GET /api/domains`, `GET /api/ent
 
 `GET /api/v1/lists/key-concepts` is what a picture or model library should be able to show, each with its meaning, a `group` to filter by and a `level` (1 is the commonest). An app reads it and compares it with what it has. It is written in taxonomies, `domains/pictures/wordlists/key-concepts.csv`; a new list there is served here once imported, with no change to the code.
 
-Agents use the same server over MCP (`http://127.0.0.1:8378/mcp`): `search_terms` and `read_term` for our entries, `search_outside` and `read_outside` for the published sources and Wikidata. They only read.
+`GET /api/v1/words` answers what a teaching app asks: `?sound=ʃ&where=start` (also `end`, `middle`), `?rhymes_with=cat`, `?spelling=ai`, `?syllables=2`, `?list=picture-words&level=1` (each list grades its own way), `?phase=3`, `?max_age=5`, `?pictured=true`, in any mix, commonest first and paged with `after`. The same on the command line is `uv run taxonomy words --rhymes-with cat`. A rhyme of a longer word is known only where a list marks its stress.
+
+Agents use the same server over MCP (`http://127.0.0.1:8378/mcp`): `search_terms` and `read_term` for our entries, `find_words` for words by sound or level, `search_outside` and `read_outside` for the published sources and Wikidata. They only read.
 
 `uv run taxonomy check-terms agents --checkout ../taxonomies --model <model> --readings readings.json` has [strata-agent](https://github.com/jburnhams/strata-agent) (`STRATA_AGENT_URL`) read every term of that domain's match table again, one run each, without seeing the first reader's answers, and prints where the two differ. Name a model of another family than the first reader's. It needs `taxonomy serve` and a strata-agent worker running; the readings file is saved after each step, so the same command carries on, and asks again for any term with no usable answer.
 

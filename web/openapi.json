@@ -1336,6 +1336,33 @@
     "title": "NewConcept",
     "type": "object"
    },
+   "OnList": {
+    "description": "The word on one list: `fields` is its row there.",
+    "properties": {
+     "fields": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Fields",
+      "type": "object"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "list": {
+      "title": "List",
+      "type": "string"
+     }
+    },
+    "required": [
+     "list",
+     "id",
+     "fields"
+    ],
+    "title": "OnList",
+    "type": "object"
+   },
    "OtherName": {
     "properties": {
      "kind": {
@@ -1392,6 +1419,46 @@
      "total"
     ],
     "title": "Page[Hit]",
+    "type": "object"
+   },
+   "Page_Word_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/Word"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "next": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     }
+    },
+    "required": [
+     "items",
+     "next",
+     "total"
+    ],
+    "title": "Page[Word]",
     "type": "object"
    },
    "ServiceStatus": {
@@ -1574,6 +1641,85 @@
      "version"
     ],
     "title": "Version",
+    "type": "object"
+   },
+   "Word": {
+    "description": "`sounds` are IPA, one item a sound. `rhyme` is from the stressed vowel on, and None where no list says which\nsyllable is stressed. `spellings` are letters=sound pairs where a list gives them.",
+    "properties": {
+     "ipa": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ipa"
+     },
+     "lists": {
+      "items": {
+       "$ref": "#/components/schemas/OnList"
+      },
+      "title": "Lists",
+      "type": "array"
+     },
+     "pictured": {
+      "title": "Pictured",
+      "type": "boolean"
+     },
+     "rhyme": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rhyme"
+     },
+     "sounds": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Sounds",
+      "type": "array"
+     },
+     "spellings": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Spellings",
+      "type": "array"
+     },
+     "syllables": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Syllables"
+     },
+     "word": {
+      "title": "Word",
+      "type": "string"
+     }
+    },
+    "required": [
+     "word",
+     "ipa",
+     "sounds",
+     "rhyme",
+     "syllables",
+     "spellings",
+     "pictured",
+     "lists"
+    ],
+    "title": "Word",
     "type": "object"
    },
    "WordList": {
@@ -2389,6 +2535,204 @@
      }
     },
     "summary": "Get Meaning"
+   }
+  },
+  "/api/v1/words": {
+   "get": {
+    "operationId": "get_words_api_v1_words_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "sound",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 40,
+       "title": "Sound",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "where",
+      "required": false,
+      "schema": {
+       "default": "any",
+       "title": "Where",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "rhymes_with",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 200,
+       "title": "Rhymes With",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "spelling",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 20,
+       "title": "Spelling",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "syllables",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Syllables"
+      }
+     },
+     {
+      "in": "query",
+      "name": "list",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "List"
+      }
+     },
+     {
+      "in": "query",
+      "name": "level",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Level"
+      }
+     },
+     {
+      "in": "query",
+      "name": "phase",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Phase"
+      }
+     },
+     {
+      "in": "query",
+      "name": "max_age",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Max Age"
+      }
+     },
+     {
+      "in": "query",
+      "name": "pictured",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pictured"
+      }
+     },
+     {
+      "in": "query",
+      "name": "after",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "After"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 500,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_Word_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Words"
    }
   },
   "/mcp": {

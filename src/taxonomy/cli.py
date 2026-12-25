@@ -15,7 +15,7 @@ from strata_python import cli as shared
 from strata_python.clients import agent
 from strata_python.http import HttpError
 
-from taxonomy import __version__, checkout, db, outside, reading, settings, vocabulary, wordlists
+from taxonomy import __version__, checkout, db, outside, reading, settings, vocabulary, wordlists, words
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -92,6 +92,33 @@ def cmd_find(args: argparse.Namespace) -> int:
         for m in f.meanings:
             print(f"  {m.part_of_speech}: {m.definition}  [{m.id}{', ' + m.use if m.use else ''}]")
     if not (f.pictures or f.words or f.meanings):
+        print("  (nothing found)", file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_words(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        page = words.search(
+            s,
+            sound=args.sound,
+            where=args.where,
+            rhymes_with=args.rhymes_with,
+            spelling=args.spelling,
+            syllables=args.syllables,
+            listed=args.list,
+            level=args.level,
+            phase=args.phase,
+            max_age=args.max_age,
+            pictured=True if args.pictured else None,
+            limit=args.limit,
+        )
+    if args.json:
+        print(page.model_dump_json(indent=1))
+    else:
+        for w in page.items:
+            print(f"  {w.word}" + (f"  /{w.ipa}/" if w.ipa else ""))
+    if not page.items:
         print("  (nothing found)", file=sys.stderr)
         return 1
     return 0
@@ -218,6 +245,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     n.add_argument("words", nargs="+")
     n.add_argument("--json", action="store_true")
     n.set_defaults(fn=said(cmd_find))
+    q = sub.add_parser("words", help="words by sound, rhyme, spelling or level; exit 1 when none meets all of it")
+    q.add_argument("--sound", default="", help="sounds in IPA, such as ʃ (sh, ch, zh and ng can be typed)")
+    q.add_argument("--where", default="any", choices=words.WHERE, help="where in the word the sound is")
+    q.add_argument("--rhymes-with", default="", help="a word on a list")
+    q.add_argument("--spelling", default="", help="letters that spell one of its sounds, such as ai")
+    q.add_argument("--syllables", type=int)
+    q.add_argument("--list", help="only this word list")
+    q.add_argument("--level", type=int, help="highest level, with --list picture-words or key-concepts")
+    q.add_argument("--phase", help="Letters and Sounds phase of the ranked words")
+    q.add_argument("--max-age", type=float, help="highest age the word is usually learnt at")
+    q.add_argument("--pictured", action="store_true", help="only words that have a picture")
+    q.add_argument("--limit", type=int, default=30)
+    q.add_argument("--json", action="store_true")
+    q.set_defaults(fn=said(cmd_words))
     x = sub.add_parser("set-exported", help="choose whether a domain or a file is part of the export")
     x.add_argument("name", help="a domain, or a file's path such as domains/pictures/concepts.csv")
     x.add_argument("exported", choices=("yes", "no"))

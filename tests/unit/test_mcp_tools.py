@@ -46,7 +46,7 @@ def base(
 
 def test_the_tools_read_only_and_answer_our_terms(base: str):
     tools = McpHttpClient(f"{base}/mcp").list_tools()
-    assert [t.name for t in tools] == ["search_terms", "read_term", "search_outside", "read_outside"]
+    assert [t.name for t in tools] == ["search_terms", "read_term", "find_words", "search_outside", "read_outside"]
     assert all((t.annotations or {}).get("readOnlyHint") for t in tools)
 
     call = caller(f"{base}/mcp")
@@ -58,6 +58,11 @@ def test_the_tools_read_only_and_answer_our_terms(base: str):
     assert entry.startswith("eval [agents/glossary/eval]\nDefinition: An eval is a repeatable test")
     assert "Linked from: Style (matches), steer (related), Area (values)" in entry
     assert "The same word elsewhere: pictures/glossary/eval" in entry
+    # The sample's word list gives no IPA: its words are found, and a sound finds none.
+    assert call("find_words")[0].startswith("- ")
+    assert call("find_words", sound="ʃ") == ("No word meets all of that.", False)
+    assert call("find_words", limit=1)[0].endswith("narrow the search or raise the limit.")
+    assert call("find_words", sound="xyz")[1]
     assert call("read_term", domain="agents", key="zebra") == ("There is no zebra in agents/glossary.", True)
 
 

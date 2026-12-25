@@ -262,6 +262,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Words */
+        get: operations["get_words_api_v1_words_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mcp": {
         parameters: {
             query?: never;
@@ -798,6 +815,20 @@ export interface components {
              */
             variants: string;
         };
+        /**
+         * OnList
+         * @description The word on one list: `fields` is its row there.
+         */
+        OnList: {
+            /** Fields */
+            fields: {
+                [key: string]: string;
+            };
+            /** Id */
+            id: string;
+            /** List */
+            list: string;
+        };
         /** OtherName */
         OtherName: {
             /** Kind */
@@ -809,6 +840,15 @@ export interface components {
         Page_Hit_: {
             /** Items */
             items: components["schemas"]["Hit"][];
+            /** Next */
+            next: string | null;
+            /** Total */
+            total: number | null;
+        };
+        /** Page[Word] */
+        Page_Word_: {
+            /** Items */
+            items: components["schemas"]["Word"][];
             /** Next */
             next: string | null;
             /** Total */
@@ -878,6 +918,29 @@ export interface components {
         Version: {
             /** Version */
             version: number;
+        };
+        /**
+         * Word
+         * @description `sounds` are IPA, one item a sound. `rhyme` is from the stressed vowel on, and None where no list says which
+         *     syllable is stressed. `spellings` are letters=sound pairs where a list gives them.
+         */
+        Word: {
+            /** Ipa */
+            ipa: string | null;
+            /** Lists */
+            lists: components["schemas"]["OnList"][];
+            /** Pictured */
+            pictured: boolean;
+            /** Rhyme */
+            rhyme: string | null;
+            /** Sounds */
+            sounds: string[];
+            /** Spellings */
+            spellings: string[];
+            /** Syllables */
+            syllables: number | null;
+            /** Word */
+            word: string;
         };
         /**
          * WordList
@@ -1436,6 +1499,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeaningDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_words_api_v1_words_get: {
+        parameters: {
+            query?: {
+                sound?: string;
+                where?: string;
+                rhymes_with?: string;
+                spelling?: string;
+                syllables?: number | null;
+                list?: string | null;
+                level?: number | null;
+                phase?: string | null;
+                max_age?: number | null;
+                pictured?: boolean | null;
+                after?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Word_"];
                 };
             };
             /** @description Validation Error */
