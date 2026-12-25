@@ -227,7 +227,7 @@ def cmd_pronunciations(args: argparse.Namespace) -> int:
         return 0 if said.ipa else 1
     with db.session() as s:
         if args.do == "export":
-            n = pronunciation.export(Path(folder(args)), pronunciation.held(s))
+            n = pronunciation.export(Path(folder(args)), pronunciation.held(s, public=True))
             print(f"{n} rows written")
             return 0
         pronunciation.dictionaries()

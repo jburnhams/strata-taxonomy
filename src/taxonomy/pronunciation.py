@@ -33,7 +33,7 @@ from strata_python.http import Http
 
 from taxonomy import outside, senses
 from taxonomy.grammar import fold
-from taxonomy.models import Concept, Entry
+from taxonomy.models import Concept, Entry, File
 
 DATA = Path(__file__).parent / "pronunciations"
 BRITFONE = outside.Source(
@@ -362,20 +362,27 @@ def sayer() -> Callable[[str, str], str | None]:
     return one
 
 
-def held(db: Session) -> list[tuple[str, str]]:
+def held(db: Session, *, public: bool = False) -> list[tuple[str, str]]:
     """Every (text, meaning id) of ours to be said: terms, list words, concepts and their other names. The meaning is
-    "" where none is settled. A word on a list takes each meaning it is used in."""
+    "" where none is settled.
+
+    `public` keeps to what the repository already publishes, for an export into it: exported files, and the concepts
+    and names those files gave. Words kept here only, and what apps added, stay out."""
     uses = senses.uses_of(db)
     out: dict[tuple[str, str], None] = {}
     q_entries = select(Entry).where(Entry.kind != "facet").order_by(Entry.id)
+    if public:
+        q_entries = q_entries.join(File).where(File.exported)
     for e in db.scalars(q_entries.options(selectinload(Entry.fields), selectinload(Entry.names))):
         meaning = senses.main_meaning(e, uses)
         # A search keyword ("gold" for a medal) is not a name of the thing, so it takes no meaning from it.
         for text in (e.label, *(n.text for n in e.names if n.kind != "keyword")):
             out[text, meaning] = None
     q = select(Concept).where(Concept.merged_into.is_(None)).options(selectinload(Concept.names))
+    if public:
+        q = q.where(Concept.catalogue != "")
     for c in db.scalars(q.order_by(Concept.id)):
-        for text in (c.name, *(n.text for n in c.names)):
+        for text in (c.name, *(n.text for n in c.names if n.filed or not public)):
             out[text, c.meaning] = None
     return list(out)
 

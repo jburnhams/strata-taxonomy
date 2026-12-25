@@ -16,7 +16,7 @@ Add a row to `choices.csv` to settle a new use, or to correct any word (put the 
 
 ## Using it
 
-`taxonomy pronunciations fetch` once (again when a pin moves), then `say`, `check --all` and `export FOLDER` (writes `data/pronunciations/` of a taxonomies checkout). Apps read the `pronunciation` field on lists, concepts and entries, or `GET /api/v1/pronunciations?text=&meaning=`. Without the fetched files, or with a broken one, the field is null. `fetch` moves the concepts revision on, so apps reload their concept book.
+`taxonomy pronunciations fetch` once (again when a pin moves), then `say`, `check --all` and `export FOLDER` (writes `data/pronunciations/` of a taxonomies checkout, only for what that repository already publishes). Apps read the `pronunciation` field on lists, concepts and entries, or `GET /api/v1/pronunciations?text=&meaning=`. Without the fetched files, or with a broken one, the field is null. `fetch` moves the concepts revision on, so apps reload their concept book.
 
 ## Not done
 

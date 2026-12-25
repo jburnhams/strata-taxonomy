@@ -5,8 +5,9 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
-from taxonomy import outside, pronunciation
+from taxonomy import checkout, concepts, outside, pronunciation
 from taxonomy.cli import main
 
 BRITFONE = """LEAD(1), l ˈiː d
@@ -98,3 +99,13 @@ def test_signs_are_not_dropped_and_a_broken_file_stops_only_pronunciations():
     assert pronunciation.say("bath-bath").status == "said"
     (outside.folder() / pronunciation.GOLD.name).write_text("{", encoding="utf-8")
     assert pronunciation.sayer()("bath") is None
+
+
+def test_an_export_keeps_to_what_the_repository_publishes(db_session: Session, repo: Path):
+    checkout.import_checkout(db_session, repo)
+    concepts.ensure(db_session, concepts.NewConcept(name="zebra crossing"))
+    db_session.commit()
+    everything = {t for t, _ in pronunciation.held(db_session)}
+    public = {t for t, _ in pronunciation.held(db_session, public=True)}
+    assert "zebra crossing" in everything - public
+    assert public

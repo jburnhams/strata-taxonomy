@@ -188,6 +188,7 @@ def read(db: Session, name: str) -> WordList:
     entries = list(db.scalars(q.options(selectinload(Entry.fields), selectinload(Entry.names))))
     uses = senses.uses_of(db)
     items: list[ListItem] = []
+    version = _version(db, file)  # before the items: a fetch in between then shows as a later change
     said = pronunciation.sayer()
     for e in entries:
         mine = senses.mine(e, uses)
@@ -209,7 +210,7 @@ def read(db: Session, name: str) -> WordList:
         name=name,
         domain=file.domain.name,
         path=file.path,
-        version=_version(db, file),
+        version=version,
         items=items,
         meanings=_texts(db, (k for i in items for k in (i.meaning, *i.also) if k)),
     )
