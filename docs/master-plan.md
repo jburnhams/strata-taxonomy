@@ -192,12 +192,28 @@ Before building editing screens here, **spend a day trying what exists**: VocBen
 
 ## Steps
 
+### Where it stands (2026-12-25)
+
+| Step | State |
+|---|---|
+| T1 match, T2 backbone | Done for the 44 agents terms. Two readers agreed on 32 outcomes, and the rest are settled: 5 adopted, 30 narrowed, 9 invented |
+| **T3 did it help?** | **Not started, and next**: it decides whether T4 happens |
+| T4 other domains | Not started, and waits for T3. The missing parents were recorded in every domain |
+| W1 match the word lists | Words, pictures and places have meanings. Only models have read them, so the error rate is not known |
+| W2 one scene | Not started |
+| W3 replace what was typed by hand | Not started: the catalogue still holds its own categories and plurals |
+| Try the existing editors for a day | Not done. It comes before editing screens are built here |
+
+The master copy has its own list in [moving-the-master.md](moving-the-master.md).
+
+### The plan
+
 The two tracks do not wait for each other. I would start with technical concepts: that is where the gap is, and it touches only the glossaries.
 
 ### T. Technical concepts
 
-1. **Match the 44 core agents terms.** *First reader done ([taxonomies #219](https://github.com/jburnhams/taxonomies/pull/219)); the second is still to do.* Two independent reviewers decide adopt, narrow or invent for each, with a boundary example. *Done when* every term has a recorded outcome and we know how often the reviewers agree.
-2. **Give them the backbone** *(done in the same change, bar 45 "Related" mentions that no published relation fits, and two terms that fit no category)*: a category, a parent where the definition names one, and typed relations in place of "Related". Fix the two gaps in the checks and add the reasoner. *Done when* there are no contradictions and no unexplained "Related".
+1. **Match the 44 core agents terms.** *Done ([second-reading.md](https://github.com/jburnhams/taxonomies/blob/main/domains/agents/second-reading.md)).* Two independent reviewers decide adopt, narrow or invent for each, with a boundary example. *Done when* every term has a recorded outcome and we know how often the reviewers agree.
+2. **Give them the backbone** *(done in the same change, bar 45 "Related" mentions that no published relation fits, and three terms that fit no category)*: a category, a parent where the definition names one, and typed relations in place of "Related". Fix the two gaps in the checks and add the reasoner. *Done when* there are no contradictions and no unexplained "Related".
 3. **Test whether it helped.** Give fresh examples to reviewers using the old entries and others using the new ones. *Stop or cut back* if the new entries do not lead to fewer mistakes or disagreements.
 4. **Then the other domains**, starting with the 21 labels that more than one domain uses. "Our proposal" is split into two questions on the way: is it adopted, and is it tested?
 
