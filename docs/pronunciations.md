@@ -21,3 +21,7 @@ Add a row to `choices.csv` to settle a new use, or to correct any word (put the 
 ## Not done
 
 Drafts for words neither dictionary has (figures and symbols among them), names of people and places, audio, and replacing the eSpeak IPA in learning-research's ranked words, which sound search still reads.
+
+## Sound search
+
+`/api/v1/words` reads these sounds (falling back to a list's IPA): `sound` and `where`, `rhymes_with`, `starts_like`, `ends_like`; `/api/v1/words/links?word=` gives a word's rhymes and words with the same first or last sound.

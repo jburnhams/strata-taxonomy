@@ -27,6 +27,11 @@ Jonathan: apps should not die on one error.
 
 ## 2026-12-25
 
+**Words link by sound.** Asked by the owner, so Flashtap can pick words by level and sound.
+
+- `words.py`: sound search reads the pronunciations; `starts_like`, `ends_like`; `links`.
+- `server/app.py`: `GET /api/v1/words/links`. `server/mcp_tools.py`, `cli.py`: the two new filters.
+
 **Pronunciation choices for the glossary terms still undecided after the live load.**
 
 - `pronunciations/choices.csv`: 32 phrases and words such as "lead agent", "content strand" and "progress reward".

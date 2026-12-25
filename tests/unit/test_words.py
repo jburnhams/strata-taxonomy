@@ -150,3 +150,14 @@ def test_the_command_lists_what_it_finds(
     assert capsys.readouterr().out == "  hat  /hat/\n"
     assert cli.main(["words", "--sound", "sh", "--json"]) == 0
     assert '"total": 2' in capsys.readouterr().out
+
+
+def test_words_that_start_or_end_like_another_and_their_links(held: Session, client: TestClient):
+    assert "cat" not in found(held, starts_like="cat")
+    assert found(held, ends_like="cat") == ["hat"]
+    got = words.links(held, "cat")
+    assert (got.rhymes, got.same_end) == (["hat"], ["hat"])
+    held.commit()
+    with pytest.raises(KeyError):
+        words.links(held, "zzz")
+    assert client.get("/api/v1/words/links", params={"word": "ship"}).status_code == 404  # the server's own, empty one

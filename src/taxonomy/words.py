@@ -1,7 +1,7 @@
 """Words by how they sound, how they are spelt and how hard they are: what a teaching app asks of the word lists.
 
-One answer per written word, put together from every word list that has it. Sounds are the lists' own IPA, which
-differ in habit (a list's /æ/ is another's /a/), so both are read into one set of sounds before being compared. Levels
+One answer per written word, put together from every word list that has it. Its sounds are the dictionaries'
+(pronunciation.py), or a list's own IPA where they have none or cannot choose. Lists differ in habit (a list's /æ/ is another's /a/), so both are read into one set of sounds before being compared. Levels
 are each list's own and are not the same scale, so they are filtered with the list named.
 
 Everything is read and worked out on each request: the lists are a few thousand rows."""
@@ -14,8 +14,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 from strata_python.contracts import ApiModel, Page
 
+from taxonomy import pronunciation, senses
 from taxonomy.grammar import fold
-from taxonomy.models import Entry, Use
+from taxonomy.models import Entry, File, Use
 from taxonomy.wordlists import PICKED, list_name
 
 # Longest first, so that "tʃ" is one sound and not two.
@@ -139,6 +140,20 @@ def _spellings(rows: list[OnList]) -> list[str]:
 
 
 def _all(db: Session) -> list[tuple[Word, Sounds]]:
+    """Every word, built once for each state of the files and the dictionaries: building takes seconds. The answers
+    are shared between requests, so nothing may change them."""
+    files = db.execute(select(File.path, File.sha256).order_by(File.path))
+    key = (str(db.connection().engine.url), pronunciation.stamp(), *(f"{p} {h}" for p, h in files))
+    if (held := _BUILT.get(key)) is None:
+        _BUILT.clear()  # only the current state is worth keeping
+        held = _BUILT[key] = _build(db)
+    return held
+
+
+_BUILT: dict[tuple[str, ...], list[tuple[Word, Sounds]]] = {}
+
+
+def _build(db: Session) -> list[tuple[Word, Sounds]]:
     q = select(Entry).where(Entry.kind.in_(("word", "picture")))
     entries = db.scalars(q.options(selectinload(Entry.fields), selectinload(Entry.names), selectinload(Entry.file)))
     held: dict[str, list[tuple[Entry, OnList]]] = {}
@@ -164,11 +179,16 @@ def _all(db: Session) -> list[tuple[Word, Sounds]]:
         elif u.source == "picture" and u.relation == "exact" and u.key in pictured_keys:
             pictured_meanings.add(u.meaning)
 
+    said = pronunciation.sayer()
+    uses = senses.uses_of(db)
     out: list[tuple[Word, Sounds]] = []
     for folded, hits in held.items():
         rows = [r for _, r in hits]
         # A list with stress marks knows the rhyme of a longer word, so its spelling of the sounds is preferred.
         ipas = sorted((r.fields["ipa"] for r in rows if r.fields.get("ipa")), key=lambda x: "ˈ" not in x)
+        meaning = next((m for e, _ in hits if (m := senses.main_meaning(e, uses))), "")
+        if from_dictionary := said(hits[0][0].label, meaning):
+            ipas = [from_dictionary, *ipas]
         counts = [int(n) for r in rows if (n := r.fields.get("syllables", "")).isdigit()]
         syllables = counts[0] if counts else None
         sounds = read_sounds(ipas[0], syllables) if ipas else Sounds((), None)
@@ -201,6 +221,8 @@ def search(
     sound: str = "",
     where: str = "any",
     rhymes_with: str = "",
+    starts_like: str = "",
+    ends_like: str = "",
     spelling: str = "",
     syllables: int | None = None,
     listed: str | None = None,
@@ -225,11 +247,20 @@ def search(
     if listed is not None and listed not in names:
         raise KeyError(f"There is no word list called {listed}. There are: {', '.join(names) or 'none'}.")
 
+    def named(text: str) -> Word:
+        other = next((w for w, _ in everything if fold(w.word) == fold(text)), None)
+        if other is None:
+            raise KeyError(f"{text!r} is on no word list here, so its sounds are not known.")
+        if not other.sounds:
+            raise ValueError(f"No list or dictionary gives the sounds of {other.word!r}.")
+        return other
+
+    first = named(starts_like).sounds[0] if starts_like.strip() else None
+    last = named(ends_like).sounds[-1] if ends_like.strip() else None
+    like = {fold(t) for t in (starts_like, ends_like, rhymes_with) if t.strip()}  # a word is not like itself
     rhyme = None
     if rhymes_with.strip():
-        other = next((w for w, _ in everything if fold(w.word) == fold(rhymes_with)), None)
-        if other is None:
-            raise KeyError(f"{rhymes_with!r} is on no word list here, so its sounds are not known.")
+        other = named(rhymes_with)
         if other.rhyme is None:
             raise ValueError(f"No list says which syllable of {other.word!r} is stressed, so its rhyme is not known.")
         rhyme = other.rhyme
@@ -237,7 +268,13 @@ def search(
     def keep(word: Word, sounds: Sounds) -> bool:
         if wanted and not _has(sounds.sounds, wanted, where):
             return False
-        if rhyme is not None and (word.rhyme != rhyme or fold(word.word) == fold(rhymes_with)):
+        if like and fold(word.word) in like:
+            return False
+        if rhyme is not None and word.rhyme != rhyme:
+            return False
+        if first is not None and word.sounds[:1] != [first]:
+            return False
+        if last is not None and word.sounds[-1:] != [last]:
             return False
         if letters and not any(s.split("=")[0] == letters for s in word.spellings):
             return False
@@ -268,3 +305,42 @@ def search(
     start = int(after or 0)
     end = start + limit
     return Page(items=found[start:end], next=str(end) if end < len(found) else None, total=len(found))
+
+
+class Links(ApiModel):
+    """The words that sound like one word, commonest first. `rhymes` is empty where its stress is not known."""
+
+    word: str
+    sounds: list[str]
+    rhymes: list[str]
+    same_start: list[str]
+    same_end: list[str]
+
+
+def links(
+    db: Session, word: str, *, pictured: bool | None = None, max_age: float | None = None, limit: int = 20
+) -> Links:
+    """Worked out when asked, from the words' sounds: nothing about them is stored."""
+
+    def like(rhymes_with: str = "", starts_like: str = "", ends_like: str = "") -> list[str]:
+        page = search(
+            db,
+            rhymes_with=rhymes_with,
+            starts_like=starts_like,
+            ends_like=ends_like,
+            pictured=pictured,
+            max_age=max_age,
+            limit=limit,
+        )
+        return [w.word for w in page.items]
+
+    this = next((w for w, _ in _all(db) if fold(w.word) == fold(word)), None)
+    if this is None:
+        raise KeyError(f"{word!r} is on no word list here, so its sounds are not known.")
+    return Links(
+        word=this.word,
+        sounds=this.sounds,
+        rhymes=like(rhymes_with=word) if this.rhyme else [],
+        same_start=like(starts_like=word) if this.sounds else [],
+        same_end=like(ends_like=word) if this.sounds else [],
+    )

@@ -330,6 +330,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/words/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Word Links */
+        get: operations["get_word_links_api_v1_words_links_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mcp": {
         parameters: {
             query?: never;
@@ -697,6 +714,22 @@ export interface components {
             kind: string;
             /** Label */
             label: string | null;
+        };
+        /**
+         * Links
+         * @description The words that sound like one word, commonest first. `rhymes` is empty where its stress is not known.
+         */
+        Links: {
+            /** Rhymes */
+            rhymes: string[];
+            /** Same End */
+            same_end: string[];
+            /** Same Start */
+            same_start: string[];
+            /** Sounds */
+            sounds: string[];
+            /** Word */
+            word: string;
         };
         /**
          * ListItem
@@ -1812,6 +1845,8 @@ export interface operations {
                 sound?: string;
                 where?: string;
                 rhymes_with?: string;
+                starts_like?: string;
+                ends_like?: string;
                 spelling?: string;
                 syllables?: number | null;
                 list?: string | null;
@@ -1836,6 +1871,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_Word_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_word_links_api_v1_words_links_get: {
+        parameters: {
+            query: {
+                word: string;
+                pictured?: boolean | null;
+                max_age?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Links"];
                 };
             };
             /** @description Validation Error */
