@@ -84,6 +84,10 @@ and a scorer.
 
 ### Empty
 """
+AUDIOSET = """[
+  {"id": "/m/07rpkh9", "name": "Moo", "description": "The classic communication sound made by a cow or bull."},
+  {"id": "/t/dd00099", "name": "Generic impact sounds", "description": ""}
+]"""
 
 FILES: dict[str, tuple[str, Parser]] = {
     "ts": (SCHEMA_TS, outside.typescript),
@@ -92,6 +96,7 @@ FILES: dict[str, tuple[str, Parser]] = {
     "yaml": (REGISTRY, outside.otel_registry),
     "owl": (OWL, outside.ontology("http://example.org/o#")),
     "md": (GUIDE, outside.markdown),
+    "audioset": (AUDIOSET, outside.audioset),
 }
 
 

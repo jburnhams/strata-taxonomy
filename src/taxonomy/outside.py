@@ -112,6 +112,13 @@ def ontology(namespace: str) -> Parser:
     return parse
 
 
+def audioset(text: str) -> Iterator[tuple[str, str, str]]:
+    """Every class of Google AudioSet's `ontology.json`. Leading slashes are stripped so CURIEs stay clean."""
+    for entry in cast(list[dict[str, Any]], json.loads(text)):
+        key = str(entry["id"]).lstrip("/")
+        yield key, _words(str(entry["name"])), _words(str(entry.get("description") or ""))
+
+
 def markdown(text: str) -> Iterator[tuple[str, str, str]]:
     """A prose specification by section. Its ids are made from the headings: it gives its words none of its own."""
     heading, body, fenced = "", list[str](), False
@@ -206,6 +213,14 @@ SOURCES: tuple[Source, ...] = (
         f"{RAW}/berkeleybop/artificial-intelligence-ontology/397851c547d1c4d8f06ef184f63c1d40bc86937a/aio.owl",
         "59dd789efadc469d7c992f9e178d3e380e3ddfeecf86793f8d704fc92a5a7607",
         ontology("https://w3id.org/aio/"),
+    ),
+    Source(
+        "audioset",
+        "Google AudioSet Ontology",
+        "d417d32",
+        f"{RAW}/audioset/ontology/d417d32bf59c711abb5910fd2f76a0eb44697991/ontology.json",
+        "9c685f4403eecc3ca9be37fd7285cf212feaaea6ff7229d3e7ca89e0d1f2d15d",
+        audioset,
     ),
 )
 

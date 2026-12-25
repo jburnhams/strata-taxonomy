@@ -35,6 +35,8 @@ def test_each_format_gives_its_items_with_their_own_ids():
             "A task joins a dataset and a scorer. ```bash # a comment, not a heading ```",
         ),
         "md:empty": ("Empty", ""),
+        "audioset:m/07rpkh9": ("Moo", "The classic communication sound made by a cow or bull."),
+        "audioset:t/dd00099": ("Generic impact sounds", ""),
     }
 
 
