@@ -111,6 +111,7 @@ def cmd_words(args: argparse.Namespace) -> int:
             phase=args.phase,
             max_age=args.max_age,
             pictured=True if args.pictured else None,
+            american=args.american,
             limit=args.limit,
         )
     if args.json:
@@ -256,6 +257,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     q.add_argument("--phase", help="Letters and Sounds phase of the ranked words")
     q.add_argument("--max-age", type=float, help="highest age the word is usually learnt at")
     q.add_argument("--pictured", action="store_true", help="only words that have a picture")
+    q.add_argument("--american", action="store_true", help="also American words, which are otherwise left out")
     q.add_argument("--limit", type=int, default=30)
     q.add_argument("--json", action="store_true")
     q.set_defaults(fn=said(cmd_words))

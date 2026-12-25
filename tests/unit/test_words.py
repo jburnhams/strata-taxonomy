@@ -101,6 +101,12 @@ def test_american_words_are_left_out_unless_asked_for(held: Session, repo: Path)
     assert (ship.british, [r.list for r in ship.lists]) == ("boat", ["priority-words"])
 
 
+def test_american_words_over_http_and_on_the_command_line(client: TestClient, capsys: pytest.CaptureFixture[str]):
+    assert client.get("/api/v1/words", params={"american": "true"}).status_code == 200
+    assert cli.main(["words", "--american"]) == 1
+    assert "nothing found" in capsys.readouterr().err
+
+
 def test_pages_follow_on(held: Session):
     first = words.search(held, limit=2)
     assert [w.word for w in first.items] == ["the", "hat"]
