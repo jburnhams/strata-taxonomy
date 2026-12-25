@@ -2,6 +2,10 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
+## 2026-12-24: one CI job per PR
+
+- A PR waits for one Linux job (`ci.yml`). Python 3.13 or later.
+
 ## 2026-12-24
 
 **Review fixes for the concepts: one writer at a time, and an import that keeps what apps changed**
