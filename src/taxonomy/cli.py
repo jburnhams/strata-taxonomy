@@ -124,6 +124,8 @@ def cmd_words(args: argparse.Namespace) -> int:
             sound=args.sound,
             where=args.where,
             rhymes_with=args.rhymes_with,
+            starts_like=args.starts_like,
+            ends_like=args.ends_like,
             spelling=args.spelling,
             syllables=args.syllables,
             listed=args.list,
@@ -302,6 +304,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     q.add_argument("--sound", default="", help="sounds in IPA, such as ʃ (sh, ch, zh and ng can be typed)")
     q.add_argument("--where", default="any", choices=words.WHERE, help="where in the word the sound is")
     q.add_argument("--rhymes-with", default="", help="a word on a list")
+    q.add_argument("--starts-like", default="", help="a word on a list: the same first sound")
+    q.add_argument("--ends-like", default="", help="a word on a list: the same last sound")
     q.add_argument("--spelling", default="", help="letters that spell one of its sounds, such as ai")
     q.add_argument("--syllables", type=int)
     q.add_argument("--list", help="only this word list")

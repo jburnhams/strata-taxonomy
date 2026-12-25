@@ -115,6 +115,8 @@ def create_app() -> FastAPI:
         sound: Annotated[str, Query(max_length=40)] = "",
         where: str = "any",
         rhymes_with: Annotated[str, Query(max_length=200)] = "",
+        starts_like: Annotated[str, Query(max_length=200)] = "",
+        ends_like: Annotated[str, Query(max_length=200)] = "",
         spelling: Annotated[str, Query(max_length=20)] = "",
         syllables: Annotated[int | None, Query(ge=1)] = None,
         list: str | None = None,
@@ -131,6 +133,8 @@ def create_app() -> FastAPI:
             sound=sound,
             where=where,
             rhymes_with=rhymes_with,
+            starts_like=starts_like,
+            ends_like=ends_like,
             spelling=spelling,
             syllables=syllables,
             listed=list,
@@ -142,6 +146,16 @@ def create_app() -> FastAPI:
             after=after,
             limit=limit,
         )
+
+    @app.get("/api/v1/words/links")
+    def get_word_links(
+        s: DbSession,
+        word: Annotated[str, Query(min_length=1, max_length=200)],
+        pictured: bool | None = None,
+        max_age: float | None = None,
+        limit: Annotated[int, Query(ge=1, le=200)] = 20,
+    ) -> words.Links:
+        return words.links(s, word, pictured=pictured, max_age=max_age, limit=limit)
 
     @app.get("/api/v1/pronunciations")
     def get_pronunciation(

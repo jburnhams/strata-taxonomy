@@ -44,6 +44,8 @@ class FindWords(_Args):
     sound: str = Field("", max_length=40, description="Sounds in IPA, such as 'ʃ' or 'eɪ' (sh, ch, zh, ng also read).")
     where: str = Field("any", description="Where the sound is: any, start, middle or end.")
     rhymes_with: str = Field("", max_length=200, description="A word the answers rhyme with.")
+    starts_like: str = Field("", max_length=200, description="a word to start with the same sound as")
+    ends_like: str = Field("", max_length=200, description="a word to end with the same sound as")
     spelling: str = Field("", max_length=20, description="Letters that spell one of its sounds, such as 'ai' or 'igh'.")
     syllables: int | None = Field(None, ge=1)
     list: str | None = Field(None, description="Only this list: picture-words, spelling-words, key-concepts, ...")
@@ -132,6 +134,8 @@ def _add(
                     sound=a.sound,
                     where=a.where,
                     rhymes_with=a.rhymes_with,
+                    starts_like=a.starts_like,
+                    ends_like=a.ends_like,
                     spelling=a.spelling,
                     syllables=a.syllables,
                     listed=a.list,

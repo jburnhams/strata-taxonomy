@@ -972,6 +972,52 @@
     "title": "LinkTo",
     "type": "object"
    },
+   "Links": {
+    "description": "The words that sound like one word, commonest first. `rhymes` is empty where its stress is not known.",
+    "properties": {
+     "rhymes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Rhymes",
+      "type": "array"
+     },
+     "same_end": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Same End",
+      "type": "array"
+     },
+     "same_start": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Same Start",
+      "type": "array"
+     },
+     "sounds": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Sounds",
+      "type": "array"
+     },
+     "word": {
+      "title": "Word",
+      "type": "string"
+     }
+    },
+    "required": [
+     "word",
+     "sounds",
+     "rhymes",
+     "same_start",
+     "same_end"
+    ],
+    "title": "Links",
+    "type": "object"
+   },
    "ListItem": {
     "description": "`meaning` is the main one and `also` others that are common; `relation` says how well it fits: `exact`, `close`\nor `broad` (the item is one kind of it). `fields` is the item's row as the list has it, blank cells left out.",
     "properties": {
@@ -3098,6 +3144,28 @@
      },
      {
       "in": "query",
+      "name": "starts_like",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 200,
+       "title": "Starts Like",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "ends_like",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 200,
+       "title": "Ends Like",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "spelling",
       "required": false,
       "schema": {
@@ -3266,6 +3334,91 @@
      }
     },
     "summary": "Get Words"
+   }
+  },
+  "/api/v1/words/links": {
+   "get": {
+    "operationId": "get_word_links_api_v1_words_links_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "word",
+      "required": true,
+      "schema": {
+       "maxLength": 200,
+       "minLength": 1,
+       "title": "Word",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "pictured",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pictured"
+      }
+     },
+     {
+      "in": "query",
+      "name": "max_age",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Max Age"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Links"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Word Links"
    }
   },
   "/mcp": {
