@@ -818,7 +818,9 @@ export interface components {
         };
         /**
          * Near
-         * @description `distance` is cosine distance (0 the same, up to 2); `close` says it is within `close_distance`.
+         * @description A concept near the request, by words and meaning together. `distance` is cosine distance in meaning (0 the same,
+         *     up to 2), None when the model could not be asked; `close` says it is within `close_distance`; `words` that a word of
+         *     the request is among the concept's own.
          */
         Near: {
             /** Close */
@@ -826,9 +828,11 @@ export interface components {
             /** Concept Id */
             concept_id: number;
             /** Distance */
-            distance: number;
+            distance: number | null;
             /** Name */
             name: string;
+            /** Words */
+            words: boolean;
         };
         /**
          * NewConcept

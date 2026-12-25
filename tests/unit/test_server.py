@@ -74,7 +74,10 @@ def test_settings_and_server_main(client: TestClient, monkeypatch: pytest.Monkey
     assert client.get("/api/settings").json() == {"checkout": "", "close_distance": "0.35"}
     refused = client.put("/api/settings", json={"checkout": "code"})
     assert (refused.status_code, refused.json()["detail"]) == (400, "checkout: must be an absolute path")
-    assert client.put("/api/settings", json={"checkout": str(tmp_path)}).json() == {"checkout": str(tmp_path), "close_distance": "0.35"}
+    assert client.put("/api/settings", json={"checkout": str(tmp_path)}).json() == {
+        "checkout": str(tmp_path),
+        "close_distance": "0.35",
+    }
 
     runs: list[tuple[str, int, str]] = []
     monkeypatch.setattr(uvicorn, "run", lambda app, host, port, log_level: runs.append((host, port, log_level)))

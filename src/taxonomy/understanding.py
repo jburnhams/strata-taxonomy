@@ -1,6 +1,8 @@
 """What a request means: the concept and variant it names, the concepts near it in meaning, and a place it names.
 
-Apps keep the assets; reading the request is here. A name is answered from the concepts alone, so it is quick and needs
+Apps keep the assets; reading the request is here. Near a request is judged two ways and the rankings fused: BM25
+over each concept's words, which holds to the exact word ("bus"), rare words and proper names, and works with no model;
+and meaning, which finds "puppy" for "young dog". A name is answered from the concepts alone, so it is quick and needs
 nothing else running. Meaning is each concept's words embedded by strata-models' `text-embed` role, and the request
 compared with them; when that service is down the answer says so and the rest stands.
 
@@ -9,9 +11,11 @@ some stale, or by `taxonomy embed`."""
 
 import functools
 import json
+import math
 import re
 import threading
 import weakref
+from collections import Counter
 from collections.abc import Collection
 from pathlib import Path
 
@@ -97,12 +101,15 @@ class Ask(ApiModel):
 
 
 class Near(ApiModel):
-    """`distance` is cosine distance (0 the same, up to 2); `close` says it is within `close_distance`."""
+    """A concept near the request, by words and meaning together. `distance` is cosine distance in meaning (0 the same,
+    up to 2), None when the model could not be asked; `close` says it is within `close_distance`; `words` that a word of
+    the request is among the concept's own."""
 
     concept_id: int
     name: str
-    distance: float
+    distance: float | None
     close: bool
+    words: bool
 
 
 class Understood(ApiModel):
@@ -170,25 +177,87 @@ def understand(db: Session, ask: Ask) -> Understood:
     )
 
 
-def _nearest(db: Session, book: concepts.Book, text: str, ask: Ask) -> tuple[list[Near], bool]:
+# Words that say nothing about which thing is meant.
+_SKIP = frozenset(["a", "an", "and", "at", "for", "in", "is", "of", "on", "or", "the", "to", "with"])
+K1, B = 1.2, 0.75  # BM25's usual constants: how fast a repeated word stops counting, and how much length counts
+RRF = 60  # reciprocal rank fusion's usual constant
+POOL = 100  # how deep each ranking is read before they are fused
+
+
+def _words(text: str) -> list[str]:
+    """The words of a text, plurals taken for their singular so "buses" finds "bus"."""
+    out: list[str] = []
+    for w in re.findall(r"\w+", text.casefold()):
+        if w in _SKIP:
+            continue
+        if len(w) > 3 and w.endswith("es") and w[:-2].endswith(("s", "x", "ch", "sh")):
+            w = w[:-2]
+        elif len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
+            w = w[:-1]
+        out.append(w)
+    return out
+
+
+def _bm25(request: str, documents: dict[int, list[str]]) -> list[int]:
+    """The concepts with a word of the request, best first. A rare word counts for more than a common one, and a short
+    description that has it for more than a long one."""
+    wanted = set(_words(request))
+    if not wanted or not documents:
+        return []
+    mean = sum(len(d) for d in documents.values()) / len(documents) or 1
+    held = {i: Counter(d) for i, d in documents.items()}
+    score: dict[int, float] = {}
+    for word in wanted:
+        with_it = [i for i, counts in held.items() if word in counts]
+        rarity = math.log(1 + (len(documents) - len(with_it) + 0.5) / (len(with_it) + 0.5))
+        for i in with_it:
+            n = held[i][word]
+            length = K1 * (1 - B + B * len(documents[i]) / mean)
+            score[i] = score.get(i, 0.0) + rarity * n * (K1 + 1) / (n + length)
+    return sorted(score, key=lambda i: (-score[i], i))
+
+
+def _meant(db: Session, text: str, ids: set[int]) -> dict[int, float] | None:
+    """Each nearby concept's distance in meaning, or None when it cannot be asked."""
     model = _held_model(db)
     if model is None:
-        return [], False
+        return None
+    try:
+        (vector,) = models.embed_text([text], APP, model=model, priority="high", timeout=20).vectors
+    except (models.Unavailable, models.JobFailed):
+        return None
+    where = [ConceptEmbedding.model == model, ConceptEmbedding.concept_id.in_(ids)]
+    return {r.concept_id: d for r, d in nearest(db, ConceptEmbedding.vector, vector, k=POOL, where=where)}
+
+
+def _nearest(db: Session, book: concepts.Book, text: str, ask: Ask) -> tuple[list[Near], bool]:
+    """The words ranking (BM25) and the meaning ranking, fused by rank: their scores are not comparable."""
     by_id = {c.id: c for c in book.concepts}
     ids = set(by_id)
     if ask.among is not None:
         now = {old: c.id for c in book.concepts for old in c.merged}
         ids &= {now.get(i, i) for i in ask.among}
-    try:
-        (vector,) = models.embed_text([text], APP, model=model, priority="high", timeout=20).vectors
-    except (models.Unavailable, models.JobFailed):
-        return [], False
-    where = [ConceptEmbedding.model == model, ConceptEmbedding.concept_id.in_(ids)]
+    by_words = _bm25(text, {i: _words(concept_text(by_id[i])) for i in ids})[:POOL]
+    distances = _meant(db, text, ids)
+    score: dict[int, float] = {}
+    for ranking in (by_words, list(distances or {})):
+        for rank, i in enumerate(ranking, start=1):
+            score[i] = score.get(i, 0.0) + 1 / (RRF + rank)
+    worded = set(by_words)
     limit = settings.SETTINGS.get_float("close_distance")
-    return [
-        Near(concept_id=r.concept_id, name=by_id[r.concept_id].name, distance=round(d, 4), close=d <= limit)
-        for r, d in nearest(db, ConceptEmbedding.vector, vector, k=ask.limit, where=where)
-    ], True
+    out: list[Near] = []
+    for i in sorted(score, key=lambda i: (-score[i], (distances or {}).get(i, 2.0), i))[: ask.limit]:
+        d = (distances or {}).get(i)
+        out.append(
+            Near(
+                concept_id=i,
+                name=by_id[i].name,
+                distance=None if d is None else round(d, 4),
+                close=d is not None and d <= limit,
+                words=i in worded,
+            )
+        )
+    return out, distances is not None
 
 
 def _held_model(db: Session) -> str | None:
@@ -197,8 +266,8 @@ def _held_model(db: Session) -> str | None:
 
 def concept_text(c: concepts.ConceptOut) -> str:
     """What is embedded for a concept: the words a person would use for it, in a fixed order."""
-    searched = " ".join(n.text for n in c.names if n.source in concepts.NOT_NAMES)
-    parts = (c.heading or c.name, c.plural, c.subject_group or c.category, searched, c.description)
+    also = " ".join(n.text for n in c.names)  # other names and search words
+    parts = (c.heading or c.name, c.plural, c.subject_group or c.category, also, c.description)
     return "; ".join(p for p in parts if p)
 
 

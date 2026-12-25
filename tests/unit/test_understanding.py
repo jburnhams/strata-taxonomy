@@ -99,7 +99,8 @@ def test_models_being_down_is_said_and_names_still_answer(held: Session, monkeyp
     understanding.embed(held)
     monkeypatch.setattr(models, "embed_text", _down)
     got = _ask(held, "milk")
-    assert (got.how, got.meaning_available, got.nearest) == ("name", False, [])
+    assert (got.how, got.meaning_available) == ("name", False)
+    assert [(n.name, n.distance, n.words) for n in got.nearest] == [("milk", None, True)]  # words still rank
     concepts.ensure(held, concepts.NewConcept(name="yak"))
     understanding.refresh(held.get_bind().engine)  # tried again later
     assert understanding.stale(held)
@@ -129,3 +130,14 @@ def test_the_command_embeds(client: TestClient, capsys: pytest.CaptureFixture[st
     client.post("/api/v1/concepts", json={"name": "cat"}).raise_for_status()
     assert cli.main(["embed"]) == 0
     assert "embedded 1 concepts with model-a" in capsys.readouterr().out
+
+
+def test_an_exact_word_and_meaning_rank_together(held: Session):
+    for name in ("double-decker bus", "red panda", "tram"):
+        concepts.ensure(held, concepts.NewConcept(name=name))
+    by_words = _ask(held, "red buses", limit=3).nearest
+    assert {n.name for n in by_words} >= {"double-decker bus", "red panda"}
+    assert all(n.distance is None for n in by_words)
+    understanding.embed(held)
+    got = _ask(held, "milk in a glass", limit=1).nearest[0]
+    assert (got.name, got.words, got.close) == ("milk", True, True)
