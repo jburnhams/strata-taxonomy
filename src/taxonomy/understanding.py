@@ -34,6 +34,7 @@ from taxonomy.models import ConceptEmbedding
 APP = "taxonomy"  # the app name strata-models books its work under
 PLACES = Path(__file__).parent / "places.json"
 MAX_REQUEST = 200
+STEP = 64  # concepts embedded and kept at a time: one call of the model service
 
 
 class Place(ApiModel):
@@ -309,17 +310,33 @@ def embed(db: Session, *, everything: bool = False) -> Embedded:
     model = None if everything else _held_model(db)
     done = 0
     if todo:
-        made = models.embed_text([wanted[i] for i in todo], APP, model=None, priority="low")
-        model = made.model or ""
-        _store(db, held, todo, wanted, made.vectors, model)
+        # The service's default, as the first step answers it; every later step is that model.
+        model = _embed(db, held, todo, wanted, None)
         done = len(todo)
         rest = [i for i, r in held.items() if r.model != model]
         if rest:
-            again = models.embed_text([wanted[i] for i in rest], APP, model=model, priority="low")
-            _store(db, held, rest, wanted, again.vectors, model)
+            _embed(db, held, rest, wanted, model)
             done += len(rest)
     db.commit()
     return Embedded(embedded=done, up_to_date=len(wanted) - done, model=model)
+
+
+def _embed(
+    db: Session,
+    held: dict[int, ConceptEmbedding],
+    ids: list[int],
+    texts: dict[int, str],
+    model: str | None,
+) -> str:
+    """Embed `ids` a step at a time, keeping each as it arrives: the model may be queued behind other work for minutes,
+    and a restart or a failure then loses one step, not the lot. Answers the model that made them."""
+    for start in range(0, len(ids), STEP):
+        part = ids[start : start + STEP]
+        made = models.embed_text([texts[i] for i in part], APP, model=model, priority="normal")
+        model = made.model or ""
+        _store(db, held, part, texts, made.vectors, model)
+        db.commit()
+    return model or ""
 
 
 def _store(
