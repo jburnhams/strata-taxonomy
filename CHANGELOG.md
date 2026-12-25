@@ -22,6 +22,7 @@ Jonathan: apps should not die on one error.
 
 **strata-taxonomy reads requests, so every app reads them the same way.** Asked: it should own the understanding of a request, each app the asset.
 
+- `understanding.embed` keeps each step of 64 as it arrives, at normal priority: the first build waited behind other work and lost everything when stopped.
 - **new** `src/taxonomy/understanding.py`: `POST /api/v1/understand` (concept and variant by name, the nearest by words (BM25) and meaning, fused, through strata-models' `text-embed`, a place named) and `GET /api/v1/places`.
 - **new** `src/taxonomy/places.json`: countries and their names, moved from strata-etch.
 - `models.py`, **new** migration: `concept_embeddings`. `cli.py`: `taxonomy embed`. `settings.py`: `close_distance`.

@@ -143,3 +143,22 @@ def test_an_exact_word_and_meaning_rank_together(held: Session):
     understanding.embed(held)
     got = _ask(held, "milk in a glass", limit=1).nearest[0]
     assert (got.name, got.words, got.close) == ("milk", True, True)
+
+
+def test_what_was_embedded_is_kept_when_a_later_step_fails(held: Session, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(understanding, "STEP", 2)
+    calls: list[int] = []
+
+    def once(texts: Sequence[str], app: str, **kw: Any) -> models.TextEmbeddings:
+        calls.append(1)
+        if len(calls) > 1:
+            raise models.Unavailable("down")
+        return _embed(texts, app, **kw)
+
+    monkeypatch.setattr(models, "embed_text", once)
+    with pytest.raises(models.Unavailable):
+        understanding.embed(held)
+    monkeypatch.setattr(models, "embed_text", _embed)
+    done = understanding.embed(held)
+    assert done.up_to_date == 2
+    assert not understanding.stale(held)
