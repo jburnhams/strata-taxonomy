@@ -35,6 +35,7 @@ APP = "taxonomy"  # the app name strata-models books its work under
 PLACES = Path(__file__).parent / "places.json"
 MAX_REQUEST = 200
 STEP = 64  # concepts embedded and kept at a time: one call of the model service
+WAIT = 8  # seconds a request waits for its own vector before answering from words alone
 
 
 class Place(ApiModel):
@@ -239,8 +240,8 @@ def _meant(db: Session, text: str, ids: set[int]) -> dict[int, float] | None:
     if model is None:
         return None
     try:
-        (vector,) = models.embed_text([text], APP, model=model, priority="high", timeout=20).vectors
-    except (models.Unavailable, models.JobFailed):
+        (vector,) = models.embed_text([text], APP, model=model, priority="high", timeout=WAIT).vectors
+    except (models.Unavailable, models.JobFailed, TimeoutError):  # down, or busy with other work
         return None
     where = [ConceptEmbedding.model == model, ConceptEmbedding.concept_id.in_(ids)]
     return {r.concept_id: d for r, d in nearest(db, ConceptEmbedding.vector, vector, k=POOL, where=where)}
@@ -368,7 +369,7 @@ def refresh(engine: Engine) -> None:
         with Session(engine) as db:
             if stale(db):
                 embed(db)
-    except (models.Unavailable, models.JobFailed):
+    except (models.Unavailable, models.JobFailed, TimeoutError):
         pass
     finally:
         _refreshing.release()

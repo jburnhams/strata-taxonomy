@@ -2,6 +2,11 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
+## 2026-12-25 (a busy GPU does not fail a request)
+
+- `POST /api/v1/understand` answered 500 when its query vector was still queued: the wait's `TimeoutError` was not
+  caught. It now answers from the words (`meaning_available: false`), after 8 seconds rather than 20.
+
 ## 2026-12-25 (the meaning index survives a long wait for the model)
 
 - `taxonomy embed` and the background refresh commit before each model call. A queued job can take many minutes, and

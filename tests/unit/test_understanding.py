@@ -162,6 +162,26 @@ def test_no_transaction_is_held_while_the_model_is_awaited(held: Session, monkey
     assert not any(open_during_the_wait)
 
 
+def test_a_busy_model_leaves_the_words_answering(held: Session, monkeypatch: pytest.MonkeyPatch):
+    understanding.embed(held)
+
+    asked: list[object] = []
+
+    def busy(*args: Any, **kw: Any) -> models.TextEmbeddings:
+        asked.append(args[0])
+        raise TimeoutError("job 1 is still queued")
+
+    monkeypatch.setattr(models, "embed_text", busy)
+    got = _ask(held, "milk")
+    assert (got.how, got.meaning_available) == ("name", False)
+    concepts.ensure(held, concepts.NewConcept(name="yak"))
+    held.commit()
+    asked.clear()
+    understanding.refresh(held.get_bind().engine)  # gives up quietly, to try again later
+    assert len(asked) == 1
+    assert understanding.stale(held)
+
+
 def test_the_command_embeds(client: TestClient, capsys: pytest.CaptureFixture[str]):
     client.post("/api/v1/concepts", json={"name": "cat"}).raise_for_status()
     assert cli.main(["embed"]) == 0
