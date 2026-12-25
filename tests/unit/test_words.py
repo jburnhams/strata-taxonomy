@@ -7,9 +7,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from sample_checkout import write_meanings
+from sqlalchemy import update
 from sqlalchemy.orm import Session
+from strata_python.db.web import db_session
 
-from taxonomy import checkout, cli, db, words
+from taxonomy import checkout, cli, db, pronunciation, words
+from taxonomy.models import File
 
 # The picture words mark stress and write /æ/; the ranked words do neither.
 PICTURES = (
@@ -161,3 +164,24 @@ def test_words_that_start_or_end_like_another_and_their_links(held: Session, cli
     with pytest.raises(KeyError):
         words.links(held, "zzz")
     assert client.get("/api/v1/words/links", params={"word": "ship"}).status_code == 404  # the server's own, empty one
+
+
+def test_links_over_http(held: Session, client: TestClient):
+    client.app.dependency_overrides[db_session] = lambda: held  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
+    got = client.get("/api/v1/words/links", params={"word": "cat"}).json()
+    assert (got["word"], got["rhymes"], got["same_end"]) == ("cat", ["hat"], ["hat"])
+
+
+def test_the_table_follows_the_dictionaries_and_the_files(held: Session, monkeypatch: pytest.MonkeyPatch):
+    def sounds() -> list[str]:
+        return next(w.sounds for w in words.search(held, limit=100).items if w.word == "cat")
+
+    listed = sounds()
+    monkeypatch.setattr(pronunciation, "stamp", lambda: "other dictionaries")
+    monkeypatch.setattr(pronunciation, "sayer", lambda: lambda text, meaning="": "ˈdɒg" if text == "cat" else None)
+    assert sounds() == ["d", "ɒ", "ɡ"] != listed
+
+    monkeypatch.setattr(pronunciation, "sayer", lambda: lambda text, meaning="": None)
+    assert sounds() == ["d", "ɒ", "ɡ"]  # held: nothing it is built from has changed
+    held.execute(update(File).values(sha256="changed"))
+    assert sounds() == listed
