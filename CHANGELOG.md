@@ -2,6 +2,15 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
+## 2026-12-25
+
+**The plans say what is done and what is left (branch `claude/project-thread-iesqfr`)**
+Jonathan: "Go back to master plan and see what is still needed". Each step was checked against what is merged and running.
+
+- `docs/master-plan.md`, `docs/moving-the-master.md`: a "Where it stands" for each. **Corrects** the plan saying the second reading was still to do, and that two terms fit no category (three).
+- The same day: step T3 ran and found no help, W1 has an error rate, a restore was tried, and Etch and threedee now read their words from here.
+- `docs/implementation-plan.md`: **corrects** deploying and the first real second reading, both done on 2026-12-24.
+
 ## 2026-12-24: one CI job per PR
 
 - A PR waits for one Linux job (`ci.yml`). Python 3.13 or later.
