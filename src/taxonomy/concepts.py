@@ -9,7 +9,7 @@ the catalogue does not have (a flag, a map, a model's "bus stop") an app adds (`
 it again."""
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Literal
 
 from pydantic import Field
@@ -19,6 +19,7 @@ from strata_python.assets.names import clean_name, parse_tags, parse_variants
 from strata_python.clients.taxonomy import name_table
 from strata_python.contracts import ApiModel
 
+from taxonomy import pronunciation
 from taxonomy.models import Concept, ConceptName, Domain, Entry, File, Revision, Use
 
 CATALOGUE = "domains/pictures/concepts.csv"
@@ -50,6 +51,7 @@ class ConceptOut(ApiModel):
     variants: str
     names: list[Name]
     merged: dict[int, str]
+    pronunciation: str | None  # British IPA of the name
 
 
 class Book(ApiModel):
@@ -114,6 +116,11 @@ def version(db: Session) -> int:
     return db.scalar(select(Revision.number).where(Revision.id == 1)) or 0
 
 
+def reload(db: Session) -> None:
+    """Move the revision on with nothing changed here, so apps read the book again: what it answers with has changed."""
+    _moved(db)
+
+
 def _lock(db: Session) -> None:
     """Take the revision's row before reading anything to be changed, so writers go one at a time: two merges could
     otherwise each pass the other and leave a ring of redirects. The migration makes the row."""
@@ -160,7 +167,7 @@ def _all(db: Session) -> list[Concept]:
     return list(db.scalars(q.execution_options(populate_existing=True)))
 
 
-def _out(c: Concept, merged: dict[int, str]) -> ConceptOut:
+def _out(c: Concept, merged: dict[int, str], said: Callable[[str, str], str | None]) -> ConceptOut:
     return ConceptOut(
         id=c.id,
         name=c.name,
@@ -174,6 +181,7 @@ def _out(c: Concept, merged: dict[int, str]) -> ConceptOut:
         variants=c.variants,
         names=[Name(text=n.text, tags=n.tags, source=n.source) for n in c.names],
         merged=merged,
+        pronunciation=said(c.name, c.meaning),
     )
 
 
@@ -187,7 +195,8 @@ def book(db: Session) -> Book:
     for c in rows:
         if c.merged_into is not None:
             merged.setdefault(c.merged_into, {})[c.id] = c.merged_tags
-    out = [_out(c, merged.get(c.id, {})) for c in rows if c.merged_into is None]
+    said = pronunciation.sayer()
+    out = [_out(c, merged.get(c.id, {}), said) for c in rows if c.merged_into is None]
     return Book(version=at, concepts=out, called=name_table(out))
 
 
@@ -204,7 +213,7 @@ def _get(db: Session, concept_id: int) -> Concept:
 def one(db: Session, concept_id: int) -> ConceptOut:
     c = _get(db, concept_id)
     q = select(Concept.id, Concept.merged_tags).where(Concept.merged_into == c.id)
-    return _out(c, {r.id: r.merged_tags for r in db.execute(q)})
+    return _out(c, {r.id: r.merged_tags for r in db.execute(q)}, pronunciation.sayer())
 
 
 def _named(db: Session, name: str, strict: bool) -> tuple[Concept, str] | None:

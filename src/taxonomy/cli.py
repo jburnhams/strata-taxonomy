@@ -15,7 +15,20 @@ from strata_python import cli as shared
 from strata_python.clients import agent
 from strata_python.http import HttpError
 
-from taxonomy import __version__, checkout, db, outside, reading, settings, understanding, vocabulary, wordlists, words
+from taxonomy import (
+    __version__,
+    checkout,
+    concepts,
+    db,
+    outside,
+    pronunciation,
+    reading,
+    settings,
+    understanding,
+    vocabulary,
+    wordlists,
+    words,
+)
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -196,6 +209,38 @@ def cmd_outside(args: argparse.Namespace) -> int:
     return 0 if found else 1
 
 
+def cmd_pronunciations(args: argparse.Namespace) -> int:
+    if args.do == "fetch":
+        pronunciation.fetch()
+        with db.session() as s:
+            concepts.reload(s)
+            s.commit()
+        print("the dictionaries are here")
+        return 0
+    if args.do == "say":
+        said = pronunciation.say(
+            " ".join(args.words), meaning=args.meaning, pos=pronunciation.part_of_speech(args.meaning)
+        )
+        print(said.ipa or said.status)
+        for w in said.words:
+            print(f"  {w.word}: {w.ipa or ', '.join(f'{v.ipa} ({v.gloss})' for v in w.variants) or 'nothing'}")
+        return 0 if said.ipa else 1
+    with db.session() as s:
+        if args.do == "export":
+            n = pronunciation.export(Path(folder(args)), pronunciation.held(s, public=True))
+            print(f"{n} rows written")
+            return 0
+        pronunciation.dictionaries()
+        found = pronunciation.gaps(s)
+    for status in ("ambiguous", "missing"):
+        texts = sorted({g.text for g in found if g.status == status})
+        print(f"{status}: {len(texts)}")
+        if args.all:
+            for t in texts:
+                print(f"  {t}")
+    return 0
+
+
 def cmd_check_terms(args: argparse.Namespace) -> int:
     path = Path(args.readings)
     client = agent.AgentClient(app="strata-taxonomy")
@@ -307,6 +352,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     t.add_argument("--timeout", type=float, default=1800, help="seconds to wait for each run")
     t.add_argument("--no-wait", action="store_true", help="queue the runs and stop; run the command again to collect")
     t.set_defaults(fn=said(cmd_check_terms))
+    r = sub.add_parser("pronunciations", help="how our words are said in British English")
+    acts = r.add_subparsers(dest="do", required=True)
+    acts.add_parser("fetch", help="download the pinned dictionaries")
+    one = acts.add_parser("say", help="one word or phrase; exit 1 when it cannot be said for certain")
+    one.add_argument("words", nargs="+")
+    one.add_argument("--meaning", default="", help="a WordNet id, to choose between ways of saying a spelling")
+    gap = acts.add_parser("check", help="count what of ours has no pronunciation")
+    gap.add_argument("--all", action="store_true", help="and list them")
+    out = acts.add_parser("export", help="write data/pronunciations into a taxonomies checkout")
+    out.add_argument("checkout", nargs="?")
+    r.set_defaults(fn=said(cmd_pronunciations))
     shared.add_set(sub, settings.SETTINGS)
     shared.add_serve(sub, run_server, default_port=8378)
     shared.add_openapi(sub, create_app)

@@ -48,6 +48,7 @@ For hot-reload frontend development, run `./taxonomy serve` in one terminal and 
 | [docs/overview.md](docs/overview.md) | The design: the model, import and export, what is left open. |
 | [docs/master-plan.md](docs/master-plan.md) | How to reuse outside ontologies and datasets for technical terms and everyday words, and what to do next. |
 | [docs/implementation-plan.md](docs/implementation-plan.md) | What is built and what waits on a decision. |
+| [docs/pronunciations.md](docs/pronunciations.md) | British pronunciations: the sources, and how the right variant is chosen. |
 | [docs/deploying.md](docs/deploying.md) | Running it as a service. |
 | [AGENTS.md](AGENTS.md) | Repository conventions and commands (for people and coding agents). |
 | [CHANGELOG.md](CHANGELOG.md) | Every change, newest first. |

@@ -279,6 +279,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pronunciations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Pronunciation */
+        get: operations["get_pronunciation_api_v1_pronunciations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/understand": {
         parameters: {
             query?: never;
@@ -434,6 +451,8 @@ export interface components {
             names: components["schemas"]["Name-Output"][];
             /** Plural */
             plural: string;
+            /** Pronunciation */
+            pronunciation: string | null;
             /** Subject Group */
             subject_group: string;
             /** Variants */
@@ -496,6 +515,8 @@ export interface components {
             links: components["schemas"]["LinkTo"][];
             /** Names */
             names: components["schemas"]["OtherName"][];
+            /** Pronunciation */
+            pronunciation: string | null;
             /** Same Word */
             same_word: components["schemas"]["EntrySummary"][];
             /** Status */
@@ -697,6 +718,8 @@ export interface components {
             meaning: string | null;
             /** Names */
             names: components["schemas"]["OtherName"][];
+            /** Pronunciation */
+            pronunciation: string | null;
             /** Relation */
             relation: string | null;
             /** Status */
@@ -979,6 +1002,37 @@ export interface components {
             type: string;
         };
         /**
+         * Said
+         * @description `ipa` is there only when every word of the text has one.
+         */
+        Said: {
+            /** Ipa */
+            ipa: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "said" | "ambiguous" | "missing";
+            /** Text */
+            text: string;
+            /** Words */
+            words: components["schemas"]["SaidWord"][];
+        };
+        /**
+         * SaidWord
+         * @description `source` is `ours`, `britfone` or `misaki`. An ambiguous word has no `ipa`, and `variants` says what it can be.
+         */
+        SaidWord: {
+            /** Ipa */
+            ipa: string | null;
+            /** Source */
+            source: string | null;
+            /** Variants */
+            variants: components["schemas"]["Variation"][];
+            /** Word */
+            word: string;
+        };
+        /**
          * ServiceStatus
          * @description Another strata service this app calls, as its health endpoint answered just now.
          */
@@ -1059,6 +1113,13 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** Variation */
+        Variation: {
+            /** Gloss */
+            gloss: string;
+            /** Ipa */
+            ipa: string;
         };
         /** Version */
         Version: {
@@ -1676,6 +1737,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Place"][];
+                };
+            };
+        };
+    };
+    get_pronunciation_api_v1_pronunciations_get: {
+        parameters: {
+            query: {
+                text: string;
+                meaning?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Said"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

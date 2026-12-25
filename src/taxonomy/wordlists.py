@@ -15,13 +15,14 @@ from sqlalchemy import func, literal, or_, select
 from sqlalchemy.orm import Session, selectinload
 from strata_python.contracts import ApiModel
 
+from taxonomy import pronunciation, senses
 from taxonomy.checkout import MEANINGS
 from taxonomy.grammar import fold
 from taxonomy.models import Domain, Entry, File, Meaning, Name, Use
 from taxonomy.vocabulary import OtherName
 
 PICTURES = "pictures"  # what the catalogue is called here; its file is domains/pictures/concepts.csv
-LISTED = ("picture", "word")  # the kinds of entry that make a file a list
+LISTED = senses.LISTED
 PICKED = "picture_ref"  # a word list's column naming the picture chosen for the word
 
 
@@ -57,6 +58,7 @@ class ListItem(ApiModel):
     meaning: str | None
     relation: str | None
     also: list[str]
+    pronunciation: str | None  # British IPA of the label (pronunciation.py)
 
 
 class WordList(ApiModel):
@@ -160,7 +162,8 @@ def _list_files(db: Session) -> list[File]:
 def _version(db: Session, file: File) -> str:
     """Of the list and of the meanings joined to it: a correction to either is a new version."""
     q = select(File.sha256).join(Domain).where(Domain.name == MEANINGS).order_by(File.path)
-    return hashlib.sha256("\n".join([file.sha256, *db.scalars(q)]).encode()).hexdigest()[:12]
+    parts = [file.sha256, *db.scalars(q), pronunciation.stamp()]
+    return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:12]
 
 
 def lists(db: Session) -> list[ListSummary]:
@@ -176,14 +179,6 @@ def _fields(e: Entry) -> dict[str, str]:
     return {f.name: f.value for f in e.fields}
 
 
-def _use_keys(e: Entry) -> list[str]:
-    """The ids an entry's meanings may be filed under, best first. A picture's variant has its concept's meaning, and an
-    inflected word ("running") its base word's where it has none of its own."""
-    row = _fields(e)
-    fallback = row.get("variant_of") if e.kind == "picture" else row.get("lemma")
-    return [e.key if e.kind == "picture" else e.label, *([fallback] if fallback else [])]
-
-
 def read(db: Session, name: str) -> WordList:
     """The list called `name`, whole and in its own order."""
     file = next((f for f in _list_files(db) if list_name(f) == name), None)
@@ -191,12 +186,12 @@ def read(db: Session, name: str) -> WordList:
         raise KeyError(f"There is no list called {name}. There are: {', '.join(x.name for x in lists(db)) or 'none'}.")
     q = select(Entry).where(Entry.file_id == file.id).order_by(Entry.position)
     entries = list(db.scalars(q.options(selectinload(Entry.fields), selectinload(Entry.names))))
-    uses: dict[tuple[str, str], list[Use]] = {}
-    for u in db.scalars(select(Use).where(Use.source.in_(LISTED), Use.meaning != "").order_by(Use.position)):
-        uses.setdefault((u.source, u.key), []).append(u)
+    uses = senses.uses_of(db)
     items: list[ListItem] = []
+    version = _version(db, file)  # before the items: a fetch in between then shows as a later change
+    said = pronunciation.sayer()
     for e in entries:
-        mine = next((found for k in _use_keys(e) if (found := uses.get((e.kind, k)))), list[Use]())
+        mine = senses.mine(e, uses)
         main = next((u for u in mine if u.use == "main"), None)
         items.append(
             ListItem(
@@ -208,13 +203,14 @@ def read(db: Session, name: str) -> WordList:
                 meaning=main.meaning if main else None,
                 relation=main.relation if main else None,
                 also=[u.meaning for u in mine if u.use == "also"],
+                pronunciation=said(e.label, main.meaning if main else ""),
             )
         )
     return WordList(
         name=name,
         domain=file.domain.name,
         path=file.path,
-        version=_version(db, file),
+        version=version,
         items=items,
         meanings=_texts(db, (k for i in items for k in (i.meaning, *i.also) if k)),
     )
@@ -223,7 +219,7 @@ def read(db: Session, name: str) -> WordList:
 def _meanings_of(db: Session, text: str, words: Sequence[Entry]) -> list[FoundMeaning]:
     """What `text` can mean, the settled ones first. A word nobody has read yet is still answered from WordNet, whose
     lists of words hold it, but without a `use`: which meaning is the usual one has not been decided."""
-    keys = [text.lower(), *(k.lower() for e in words for k in _use_keys(e))]
+    keys = [text.lower(), *(k.lower() for e in words for k in senses.use_keys(e))]
     settled: list[Use] = []
     for k in dict.fromkeys(keys):  # its own meanings, or else its base word's; never a mixture
         q = select(Use).where(Use.source == "word", func.lower(Use.key) == k, Use.meaning != "")

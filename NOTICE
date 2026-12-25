@@ -1,3 +1,5 @@
 Third-party material used or ported:
 
+Pronunciations are read at run time from Britfone (MIT) and misaki (Apache 2.0): see src/taxonomy/pronunciations/NOTICE.md.
+
 Structure, build configuration, test harness and conventions extracted from strata-360 and strata-stills.
