@@ -18,6 +18,7 @@ from strata_python.http import HttpError
 from taxonomy import (
     __version__,
     checkout,
+    colouring,
     concepts,
     db,
     materials,
@@ -220,6 +221,13 @@ def cmd_seed_materials(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_seed_colours(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        report = colouring.seed(s)
+    print(f"Recorded colours for {report.added} things; {len(report.skipped)} missing or already recorded.")
+    return 0
+
+
 def cmd_world(args: argparse.Namespace) -> int:
     with db.session() as s:
         if args.do == "seed-sizes":
@@ -393,6 +401,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     r.set_defaults(fn=said(cmd_pronunciations))
     mat = sub.add_parser("seed-materials", help="add the basic materials (oak, steel, leather...) that are missing")
     mat.set_defaults(fn=said(cmd_seed_materials))
+    col = sub.add_parser("seed-colours", help="record the usual colours of things that only come in some")
+    col.set_defaults(fn=said(cmd_seed_colours))
     wd = sub.add_parser("world", help="seed or export concept-level physical and behavioural world facts")
     wacts = wd.add_subparsers(dest="do", required=True)
     ws = wacts.add_parser("seed-sizes", help="seed dimensions and masses from a sizes.txt file")

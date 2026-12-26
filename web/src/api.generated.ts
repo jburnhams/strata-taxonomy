@@ -106,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/colouring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Colouring */
+        get: operations["get_colouring_api_v1_colouring_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/concepts": {
         parameters: {
             query?: never;
@@ -492,6 +509,18 @@ export interface components {
             subject_group?: string | null;
             /** Variants */
             variants?: string | null;
+        };
+        /**
+         * Colouring
+         * @description `any_colour`: may be repainted freely. Otherwise only to one of `usual`, which empty means not at all.
+         */
+        Colouring: {
+            /** Any Colour */
+            any_colour: boolean;
+            /** Concept Id */
+            concept_id: number;
+            /** Usual */
+            usual: string[];
         };
         /**
          * ConceptOut
@@ -1372,6 +1401,8 @@ export interface components {
             source: string;
             /** Typical Materials */
             typical_materials?: string[];
+            /** Usual Colours */
+            usual_colours?: string[];
         };
         /**
          * WorldFactsOut
@@ -1414,6 +1445,8 @@ export interface components {
             source: string;
             /** Typical Materials */
             typical_materials: string[];
+            /** Usual Colours */
+            usual_colours: string[];
             /**
              * Variant
              * @default
@@ -1611,6 +1644,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StrataTaxonomySystemInfo"];
+                };
+            };
+        };
+    };
+    get_colouring_api_v1_colouring_get: {
+        parameters: {
+            query: {
+                concept: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Colouring"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

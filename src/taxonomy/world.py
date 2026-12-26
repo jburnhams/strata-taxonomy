@@ -60,6 +60,7 @@ MAX_ROLE = 40
 MAX_SOURCE = 200
 MAX_ITEM = 60
 MAX_FAMILY = 40
+MAX_COLOUR = 40
 
 
 class PartOut(ApiModel):
@@ -93,6 +94,8 @@ class WorldFactsOut(ApiModel):
     material_family: str | None = None
     density_kg_m3: float | None = None
     typical_materials: list[str] = Field(default_factory=list[str])
+    # What colours it comes in; empty is not recorded (`colouring.py`).
+    usual_colours: list[str] = Field(default_factory=list[str])
     affordances: list[str] = Field(default_factory=list[str])
     sound_actions: dict[str, str] = Field(default_factory=dict[str, str])
     parts: list[PartOut] = Field(default_factory=list[PartOut])
@@ -113,6 +116,8 @@ class WorldFactsIn(ApiModel):
     material_family: str | None = None
     density_kg_m3: float | None = None
     typical_materials: list[str] = Field(default_factory=list[str])
+    # What colours it comes in; empty is not recorded (`colouring.py`).
+    usual_colours: list[str] = Field(default_factory=list[str])
     affordances: list[str] = Field(default_factory=list[str])
     sound_actions: dict[str, str] = Field(default_factory=dict[str, str])
     parts: list[PartIn] | None = None
@@ -204,6 +209,7 @@ def to_out(row: ConceptWorld, parts: Sequence[PartOut] = ()) -> WorldFactsOut:
         material_family=row.material_family,
         density_kg_m3=row.density_kg_m3,
         typical_materials=list(row.typical_materials),
+        usual_colours=list(row.usual_colours or []),
         affordances=list(row.affordances),
         sound_actions=dict(row.sound_actions),
         parts=list(parts) if row.variant == "" else [],
@@ -275,6 +281,9 @@ def put(db: Session, concept_id: int, body: WorldFactsIn, *, variant: str = "") 
     c = concepts.live(db, concept_id)
     clean_variant = _clean_variant(variant)
     materials, affordances, sound_actions, source = _validate(body, clean_variant)
+    colours = list(dict.fromkeys(t for c in body.usual_colours if (t := clean_name(c))))
+    if any(len(c) > MAX_COLOUR for c in colours):
+        raise ValueError(f"A colour is at most {MAX_COLOUR} characters.")
     family = clean_name(body.material_family or "") or None
     if family and len(family) > MAX_FAMILY:
         raise ValueError(f"A material family is at most {MAX_FAMILY} characters.")
@@ -294,6 +303,7 @@ def put(db: Session, concept_id: int, body: WorldFactsIn, *, variant: str = "") 
     row.material_family = family
     row.density_kg_m3 = body.density_kg_m3
     row.typical_materials = materials
+    row.usual_colours = colours
     row.affordances = affordances
     row.sound_actions = sound_actions
     row.basis = body.basis
@@ -382,6 +392,8 @@ def _merge_world_blanks(surviving: ConceptWorld, incoming: ConceptWorld) -> None
             setattr(surviving, field, getattr(incoming, field))
     if incoming.typical_materials:
         surviving.typical_materials = sorted({*surviving.typical_materials, *incoming.typical_materials})
+    if incoming.usual_colours and not surviving.usual_colours:
+        surviving.usual_colours = list(incoming.usual_colours or [])
     if incoming.affordances:
         surviving.affordances = sorted({*surviving.affordances, *incoming.affordances})
     if incoming.sound_actions:
@@ -593,6 +605,7 @@ def export_world(db: Session, checkout_folder: str | Path) -> tuple[int, int]:
         "material_family",
         "density_kg_m3",
         "typical_materials",
+        "usual_colours",
         "affordances",
         "sound_actions",
         "basis",
@@ -612,6 +625,7 @@ def export_world(db: Session, checkout_folder: str | Path) -> tuple[int, int]:
                 "material_family": r.material_family or "",
                 "density_kg_m3": _fmt_num(r.density_kg_m3),
                 "typical_materials": "|".join(sorted(r.typical_materials)),
+                "usual_colours": "|".join(r.usual_colours or []),
                 "affordances": "|".join(sorted(r.affordances)),
                 "sound_actions": _fmt_sounds(r.sound_actions),
                 "basis": r.basis,

@@ -21,6 +21,7 @@ error answers ({detail, payload}) and the web app's pages. This app's own routes
     POST, PATCH, DELETE under /api/v1/concepts   an app adds a concept or a name, corrects one or merges two
     GET              /api/v1/materials?family=      the materials, with their properties
     GET              /api/v1/concepts/{id}/materials  what a thing can believably be made of, by part
+    GET              /api/v1/colouring?concept=     which colours each thing may be repainted
     GET, PUT, DELETE /api/v1/concepts/{id}/world   physical and behavioural world facts for a concept (or variant)
     /mcp, /mcp/blind                  the same and the outside sources as MCP tools for agents (mcp_tools.py)
 
@@ -46,6 +47,7 @@ from strata_python.db.web import DbSession, add_database
 
 from taxonomy import (
     __version__,
+    colouring,
     concepts,
     db,
     materials,
@@ -225,6 +227,10 @@ def create_app() -> FastAPI:
     @app.get("/api/v1/concepts/{id}/materials")
     def get_concept_materials(id: int, s: DbSession) -> materials.Plausible:
         return materials.plausible(s, id)
+
+    @app.get("/api/v1/colouring")
+    def get_colouring(s: DbSession, concept: Annotated[list[int], Query()]) -> list[colouring.Colouring]:
+        return colouring.colouring(s, concept)
 
     @app.get("/api/v1/concepts/{id}/world")
     def get_concept_world(id: int, s: DbSession) -> list[world.WorldFactsOut]:
