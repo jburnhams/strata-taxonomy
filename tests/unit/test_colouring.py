@@ -1,0 +1,45 @@
+"""Which colours a thing may be repainted."""
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from taxonomy import colouring, concepts, world
+from taxonomy.models import Concept
+
+
+def _thing(db: Session, name: str, category: str) -> int:
+    c = Concept(name=name, category=category)
+    db.add(c)
+    db.commit()
+    return c.id
+
+
+def test_made_things_may_be_any_colour_and_nature_keeps_its_own(db_session: Session) -> None:
+    ids = [_thing(db_session, "bucket", "objects"), _thing(db_session, "frog", "animals-nature")]
+    assert [(c.any_colour, c.usual) for c in colouring.colouring(db_session, ids)] == [(True, []), (False, [])]
+
+
+def test_seeding_records_colours_and_keeps_other_facts(db_session: Session) -> None:
+    coin = _thing(db_session, "coin", "objects")
+    man = _thing(db_session, "man", "people")
+    world.put(db_session, coin, world.WorldFactsIn(typical_materials=["metal"], source="kept"))
+    assert colouring.seed(db_session).added == 2
+    assert colouring.seed(db_session).added == 0
+    assert [(c.any_colour, c.usual) for c in colouring.colouring(db_session, [coin, man])] == [
+        (False, ["gold", "silver"]),
+        (False, []),
+    ]
+    facts = world.list_for(db_session, coin)[0]
+    assert (facts.typical_materials, facts.source) == (["metal"], "kept")
+    assert concepts.get(db_session, coin).id == coin
+
+
+def test_the_route_answers_in_the_order_asked(client: TestClient) -> None:
+    def made(name: str, category: str) -> int:
+        response = client.post("/api/v1/concepts", json={"name": name, "category": category})
+        assert response.is_success, response.text
+        return response.json()["concept"]["id"]
+
+    ids = [made("kettle", "objects"), made("leaf", "nature")]
+    response = client.get("/api/v1/colouring", params={"concept": ids})
+    assert [(c["concept_id"], c["any_colour"]) for c in response.json()] == [(ids[0], True), (ids[1], False)]

@@ -199,6 +199,33 @@
     "title": "Change",
     "type": "object"
    },
+   "Colouring": {
+    "description": "`any_colour`: may be repainted freely. Otherwise only to one of `usual`, which empty means not at all.",
+    "properties": {
+     "any_colour": {
+      "title": "Any Colour",
+      "type": "boolean"
+     },
+     "concept_id": {
+      "title": "Concept Id",
+      "type": "integer"
+     },
+     "usual": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Usual",
+      "type": "array"
+     }
+    },
+    "required": [
+     "concept_id",
+     "any_colour",
+     "usual"
+    ],
+    "title": "Colouring",
+    "type": "object"
+   },
    "ConceptOut": {
     "description": "A concept as apps read it. `merged` are the ids of concepts found to be this one, each with the tags of the\nassets it meant, so an app holding an old id still finds the thing.",
     "properties": {
@@ -2545,6 +2572,13 @@
       },
       "title": "Typical Materials",
       "type": "array"
+     },
+     "usual_colours": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Usual Colours",
+      "type": "array"
      }
     },
     "title": "WorldFactsIn",
@@ -2679,6 +2713,13 @@
       "title": "Typical Materials",
       "type": "array"
      },
+     "usual_colours": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Usual Colours",
+      "type": "array"
+     },
      "variant": {
       "default": "",
       "title": "Variant",
@@ -2696,6 +2737,7 @@
      "material_family",
      "density_kg_m3",
      "typical_materials",
+     "usual_colours",
      "affordances",
      "sound_actions",
      "parts",
@@ -3028,6 +3070,52 @@
      }
     },
     "summary": "Get System"
+   }
+  },
+  "/api/v1/colouring": {
+   "get": {
+    "operationId": "get_colouring_api_v1_colouring_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "concept",
+      "required": true,
+      "schema": {
+       "items": {
+        "type": "integer"
+       },
+       "title": "Concept",
+       "type": "array"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Colouring"
+         },
+         "title": "Response Get Colouring Api V1 Colouring Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Colouring"
    }
   },
   "/api/v1/concepts": {

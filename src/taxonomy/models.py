@@ -252,6 +252,7 @@ class ConceptWorld(Base):
     material_family: Mapped[str | None] = mapped_column(String(40), default=None, index=True)  # when it is a material
     density_kg_m3: Mapped[float | None] = mapped_column(Float, default=None)
     typical_materials: Mapped[list[str]] = mapped_column(JSON, default_factory=list[str])
+    usual_colours: Mapped[list[str]] = mapped_column(JSON, default_factory=list[str], server_default="[]")
     affordances: Mapped[list[str]] = mapped_column(JSON, default_factory=list[str])
     sound_actions: Mapped[dict[str, str]] = mapped_column(JSON, default_factory=dict[str, str])
     basis: Mapped[str] = mapped_column(String(20), default="typical", server_default="typical")

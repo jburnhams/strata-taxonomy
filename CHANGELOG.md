@@ -4,6 +4,11 @@ Newest first, grouped by day. One entry per change, in the same commit or PR as 
 
 ## 2026-12-26 (concept-level world model)
 
+**What colours a thing may be.** So apps know what they may repaint without keeping such facts themselves.
+- **new** `colouring.py`, `GET /api/v1/colouring?concept=`: nature and food keep their colour, made things may be any, and a recorded `usual_colours` says otherwise. `taxonomy seed-colours` records the obvious ones.
+- `models.py`, `world.py`, `concepts.py`, **new** migration `b90ec269142c`: the `usual_colours` world fact.
+- `server/app.py`, `cli.py`, `web/openapi.json`, `api.generated.ts`, **new** `tests/unit/test_colouring.py`.
+
 **Materials, with properties, and which are plausible for a thing.** Asked: a materials library whose properties link to taxonomy, so it can say which materials suit an asset.
 
 - **new** `src/taxonomy/materials.py`: the materials list, what a concept and its parts can be made of, and a seed of 23 basic materials with estimated densities.
