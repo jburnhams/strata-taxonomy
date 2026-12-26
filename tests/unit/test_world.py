@@ -106,6 +106,8 @@ def test_put_list_delete_and_book_inclusion(held: Session):
         (world.WorldFactsIn(affordances=["fly"]), "", "affordance"),
         (world.WorldFactsIn(wear_slot="nose"), "", "wear_slot"),
         (world.WorldFactsIn(actions=["x" * 61]), "", "Action"),
+        (world.WorldFactsIn(states=["melting"]), "", "state"),
+        (world.WorldFactsIn(usual_colours=["ultraviolet"]), "", "usual_colours"),
         (world.WorldFactsIn(sound_actions={"bark": "woof"}), "", "sound event"),
         (world.WorldFactsIn(sound_actions={"vocal": ""}), "", "sound action"),
         (world.WorldFactsIn(parts=[]), "small", "default concept record"),
@@ -128,6 +130,8 @@ def test_part_validation_and_long_variant(held: Session):
         world.put(held, box.id, world.WorldFactsIn(), variant="v" * 61)
     with pytest.raises(ValueError, match="role"):
         world.put(held, box.id, world.WorldFactsIn(parts=[world.PartIn(part_id=lid.id, role="r" * 41)]))
+    with pytest.raises(ValueError, match="joint"):
+        world.put(held, box.id, world.WorldFactsIn(parts=[world.PartIn(part_id=lid.id, joint="weld")]))
 
 
 def test_merge_migrates_world_records_and_parts(held: Session):
@@ -351,7 +355,7 @@ h 5.0 0 = house
     assert house_row["typical_materials"] == "brick"
     with (repo / "data" / "world" / "parts.csv").open(encoding="utf-8", newline="") as f:
         prows = list(csv.DictReader(f))
-    assert prows == [{"whole": "house", "part": "roof", "role": "cover", "count": "1"}]
+    assert prows == [{"whole": "house", "part": "roof", "role": "cover", "count": "1", "joint": ""}]
 
     with pytest.raises(ValueError, match="no domains folder"):
         world.export_world(held, repo / "nonexistent")
@@ -420,3 +424,186 @@ def test_seed_basics_merges_and_preserves_measured_and_idempotent(held: Session)
     # Second run is a clean no-op.
     second = world.seed_basics(held, source="curated basics")
     assert (second.updated, second.parts_added) == (0, 0)
+
+
+def test_seeds_are_self_consistent():
+    from taxonomy import materials
+
+    for name, spec in world.BASIC_WORLD_FACTS.items():
+        body = world.WorldFactsIn(
+            measure=spec.get("measure"),
+            size_m=spec.get("size_m"),
+            mass_kg=spec.get("mass_kg"),
+            shape_hint=spec.get("shape_hint"),
+            restitution=spec.get("restitution"),
+            friction=spec.get("friction"),
+            typical_materials=list(spec.get("typical_materials", ())),
+            usual_colours=list(spec.get("usual_colours", ())),
+            affordances=list(spec.get("affordances", ())),
+            wear_slot=spec.get("wear_slot"),
+            actions=list(spec.get("actions", ())),
+            states=list(spec.get("states", ())),
+            sound_actions=dict(spec.get("sound_actions", {})),
+        )
+        world._validate(body, "")
+        for _part_name, role, count, joint in spec.get("parts", ()):
+            assert len(role) <= world.MAX_ROLE, name
+            assert count is None or count >= 1, name
+            assert joint is None or joint in world.JOINTS, (name, joint)
+
+    for mat_name, family, density in materials.SEED:
+        assert mat_name.strip()
+        assert family.strip()
+        assert density > 0
+
+
+def test_world_export_import_round_trip_and_gaps(
+    held: Session,
+    repo: Path,
+    client: TestClient,
+    capsys: pytest.CaptureFixture[str],
+):
+    door = concepts.ensure(held, concepts.NewConcept(name="door", category="buildings")).concept
+    handle = concepts.ensure(held, concepts.NewConcept(name="handle", category="buildings")).concept
+    concepts.ensure(held, concepts.NewConcept(name="mystery", category="objects"))
+    world.put(
+        held,
+        door.id,
+        world.WorldFactsIn(
+            measure="h",
+            size_m=2.05,
+            mass_kg=0.0,
+            shape_hint="box",
+            typical_materials=["wood"],
+            usual_colours=["gray"],  # alias normalises to grey
+            affordances=["openable", "immovable"],
+            states=["open", "closed", "locked", "unlocked"],
+            sound_actions={"use": "creak"},
+            parts=[world.PartIn(part_id=handle.id, role="grip", count=1, joint="hinge")],
+            basis="typical",
+            source="seed",
+        ),
+    )
+    door_out = concepts.one(held, door.id)
+    assert door_out.world is not None
+    assert door_out.world.usual_colours == ["grey"]
+    assert door_out.world.states == ["closed", "locked", "open", "unlocked"]
+    assert door_out.world.parts[0].joint == "hinge"
+
+    world.export_world(held, repo)
+    first_phys = (repo / "data" / "world" / "physical.csv").read_bytes()
+    first_parts = (repo / "data" / "world" / "parts.csv").read_bytes()
+
+    # Round-trip import + export is byte-identical.
+    world.import_world(held, repo)
+    world.export_world(held, repo)
+    assert (repo / "data" / "world" / "physical.csv").read_bytes() == first_phys
+    assert (repo / "data" / "world" / "parts.csv").read_bytes() == first_parts
+
+    # Gap checker finds incomplete concepts.
+    gap_data = world.gaps(held, require=["size_m", "mass_kg"])
+    gap_names = {g.name for g in gap_data.gaps}
+    assert "mystery" in gap_names
+    assert "door" not in gap_names
+
+    # HTTP route and CLI --strict operate on db_env.
+    api_cid = client.post("/api/v1/concepts", json={"name": "mystery", "category": "objects"}).json()["concept"]["id"]
+    gap_resp = client.get("/api/v1/world/gaps", params=[("require", "size_m"), ("require", "mass_kg")])
+    assert gap_resp.status_code == 200
+    assert {g["concept_id"] for g in gap_resp.json()["gaps"]} == {api_cid}
+    assert cli.main(["world", "check", "--strict", "--require", "size_m"]) == 1
+    assert "missing size_m" in capsys.readouterr().out
+
+    # Complete the remaining records so --strict passes 0.
+    client.put(f"/api/v1/concepts/{api_cid}/world", json={"measure": "h", "size_m": 0.5, "mass_kg": 1.0})
+    assert cli.main(["world", "check", "--strict", "--json"]) == 0
+    assert '"gaps": []' in capsys.readouterr().out
+
+    # Word list check, round-trip import, and error handling.
+    assert cli.main(["world", "import", str(repo), "--create-missing"]) == 0
+    capsys.readouterr()
+    # Non-default world_list check covers word-list resolution, missing concept, and deduplication.
+    wl_report = world.gaps(held, word_list="picture-words", require=["size_m", "parts", "meaning"])
+    assert wl_report.word_list == "picture-words"
+    assert wl_report.checked >= 1
+    assert any("concept" in g.missing or "parts" in g.missing for g in wl_report.gaps)
+    # Missing files / invalid arguments are rejected clearly.
+    with pytest.raises(ValueError, match="no data/world"):
+        world.import_world(held, repo / "nonexistent")
+    with pytest.raises(ValueError, match="Unknown world field"):
+        world.gaps(held, require=["bogus"])
+    with pytest.raises(ValueError, match="at least one field"):
+        world.gaps(held, require=[])
+
+    # import_world handles missing concepts, measured protection, checkout auto-import and invalid rows.
+    fresh = repo / "fresh_world"
+    (fresh / "domains").mkdir(parents=True)
+    world_dir = fresh / "data" / "world"
+    world_dir.mkdir(parents=True)
+    (world_dir / "physical.csv").write_text(
+        "concept,variant,measure,size_m,mass_kg,shape_hint,restitution,friction,material_family,density_kg_m3,"
+        "typical_materials,usual_colours,affordances,wear_slot,actions,states,sound_actions,basis,source\n"
+        "ghost,,h,1.2,5.0,,,,,,,,,,,open,use=creak,typical,csv\n"
+        "door,,h,3.0,0.0,,,,,,,,,,,open,use=creak,typical,csv\n",
+        encoding="utf-8",
+    )
+    (world_dir / "parts.csv").write_text(
+        "whole,part,role,count,joint\nghost,knob,grip,1,hinge\n",
+        encoding="utf-8",
+    )
+    world.put(held, door.id, world.WorldFactsIn(measure="h", size_m=2.05, mass_kg=0.0, basis="measured", source="lab"))
+    skipped_rep = world.import_world(held, fresh, create_missing=False, overwrite_measured=False)
+    assert "ghost" in skipped_rep.skipped
+    assert "door" in skipped_rep.skipped
+    assert "ghost->knob" in skipped_rep.skipped
+    # Overwrite measured + create missing concepts and parts.
+    created_rep = world.import_world(held, fresh, create_missing=True, overwrite_measured=True)
+    assert created_rep.created == 2
+    assert concepts.one(held, door.id).world is not None
+    assert concepts.one(held, door.id).world.size_m == 3.0  # type: ignore[union-attr]
+    # Full checkout import picks up data/world automatically.
+    checkout.import_checkout(held, repo)
+    # Bad CSV entries raise clear ValueErrors.
+    (world_dir / "physical.csv").write_text("concept,variant,sound_actions\ndoor,,badpair\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="event=action"):
+        world.import_world(held, fresh, overwrite_measured=True)
+    (world_dir / "physical.csv").write_text("concept,variant,density_kg_m3\ndoor,,0\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="density_kg_m3"):
+        world.import_world(held, fresh, overwrite_measured=True)
+    (world_dir / "physical.csv").write_text(f"concept,variant,material_family\ndoor,,{'f' * 41}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="material family"):
+        world.import_world(held, fresh, overwrite_measured=True)
+
+    # WordNet kind_of hypernym resolution on ConceptOut.
+    from taxonomy.models import File, Meaning
+
+    meanings_file = held.query(File).filter(File.path == "data/meanings/meanings.csv").one()
+    meanings_file.meanings.append(
+        Meaning(
+            position=900,
+            key="oewn-99900001-n",
+            part_of_speech="noun",
+            words="doorway|portal",
+            definition="an entrance",
+            topic="noun.artifact",
+            kind_of="",
+            wikidata="",
+        )
+    )
+    meanings_file.meanings.append(
+        Meaning(
+            position=901,
+            key="oewn-99900002-n",
+            part_of_speech="noun",
+            words="door",
+            definition="a swinging barrier",
+            topic="noun.artifact",
+            kind_of="oewn-99900001-n",
+            wikidata="",
+        )
+    )
+    held.commit()
+    concepts.change(held, door.id, concepts.Change(meaning="oewn-99900002-n"))
+    assert concepts.one(held, door.id).kind_of == ["doorway"]
+    book_door = next(c for c in concepts.book(held).concepts if c.id == door.id)
+    assert book_door.kind_of == ["doorway"]

@@ -53,6 +53,10 @@ def test_the_tools_read_only_and_answer_our_terms(base: str):
         "search_outside",
         "read_outside",
         "read_world",
+        "list_materials",
+        "read_colouring",
+        "list_colours",
+        "world_gaps",
     ]
     assert all((t.annotations or {}).get("readOnlyHint") for t in tools)
 
@@ -102,17 +106,25 @@ def test_the_outside_sources(base: str, monkeypatch: pytest.MonkeyPatch):
     assert call("search_outside", words="agent", source="wd")[0] == f"- agent [wd:Q7]: {'x' * 300}…"
 
 
-def test_read_world_tool(base: str):
-    from taxonomy import concepts, db, world
+def test_read_world_tool_and_new_world_tools(base: str):
+    from taxonomy import concepts, db, materials, world
 
     call = caller(f"{base}/mcp")
     assert call("read_world")[1]
     assert call("read_world", name="table", concept_id=1)[1]
     assert call("read_world", name="unicorn")[1]
+    assert call("list_materials")[0] == "No materials found."
+    colours_text, colours_err = call("list_colours")
+    assert not colours_err
+    assert "grey: #9e9e9e (aliases: gray)" in colours_text
+    assert "gold: #f2bc1a [metallic]" in colours_text
+
     with db.session() as s:
+        materials.seed(s)
         table = concepts.ensure(s, concepts.NewConcept(name="table", category="furniture")).concept
         leg = concepts.ensure(s, concepts.NewConcept(name="leg", category="furniture")).concept
         assert "no world facts recorded" in call("read_world", concept_id=table.id)[0]
+        # Populate every field of WorldFactsOut and PartOut to guard against silent MCP omissions.
         world.put(
             s,
             table.id,
@@ -121,20 +133,77 @@ def test_read_world_tool(base: str):
                 size_m=0.75,
                 mass_kg=18.0,
                 shape_hint="compound",
-                restitution=0.0,
-                friction=0.6,
+                restitution=0.12,
+                friction=0.63,
+                material_family="furniture_sentinel",
+                density_kg_m3=712.0,
                 typical_materials=["wood"],
+                usual_colours=["brown"],
                 affordances=["support_surface"],
+                wear_slot="hands",
+                actions=["push"],
+                states=["whole", "broken"],
                 sound_actions={"impact": "knock"},
-                parts=[world.PartIn(part_id=leg.id, role="support", count=4)],
-                source="lab",
+                parts=[world.PartIn(part_id=leg.id, role="support", count=4, joint="fixed")],
+                basis="measured",
+                source="lab_sentinel",
             ),
         )
     text, is_err = call("read_world", name="table")
     assert not is_err
-    assert "table [concept" in text
-    assert "h=0.75 m" in text
-    assert "mass=18 kg" in text
-    assert "restitution=0" in text
-    assert "friction=0.6" in text
-    assert "4\u00d7 leg" in text
+    expected_tokens = (
+        "table [concept",
+        "h=0.75 m",
+        "mass=18 kg",
+        "shape=compound",
+        "restitution=0.12",
+        "friction=0.63",
+        "material_family=furniture_sentinel",
+        "density=712 kg/m3",
+        "materials=wood",
+        "usual_colours=brown",
+        "affordances=support_surface",
+        "wear_slot=hands",
+        "actions=push",
+        "states=broken, whole",
+        "sounds=impact:knock",
+        "basis=measured (lab_sentinel)",
+        "4\u00d7 leg",
+        "[joint=fixed]",
+    )
+    for token in expected_tokens:
+        assert token in text, f"missing {token!r} in read_world output: {text}"
+    assert set(world.WorldFactsOut.model_fields) - {"variant", "parts"} == {
+        "measure",
+        "size_m",
+        "mass_kg",
+        "shape_hint",
+        "restitution",
+        "friction",
+        "material_family",
+        "density_kg_m3",
+        "typical_materials",
+        "usual_colours",
+        "affordances",
+        "wear_slot",
+        "actions",
+        "states",
+        "sound_actions",
+        "basis",
+        "source",
+    }
+
+    mats_text, mats_err = call("list_materials", family="wood")
+    assert not mats_err
+    assert "oak" in mats_text
+    assert "steel" not in mats_text
+
+    col_text, col_err = call("read_colouring", concept_ids=[table.id])
+    assert not col_err
+    assert "usual=brown" in col_text
+    assert call("read_colouring", concept_ids=[999999])[1]
+
+    gaps_text, gaps_err = call("world_gaps", require=["size_m", "states"])
+    assert not gaps_err
+    assert "Checked " in gaps_text
+    assert call("world_gaps", require=["bogus"])[1]

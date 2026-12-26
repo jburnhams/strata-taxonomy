@@ -6,16 +6,67 @@ anything else, being made, may be any. That is a first pass: a wrong answer is c
 
 from collections.abc import Sequence
 
+from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from strata_python.assets.names import clean_name
 from strata_python.contracts import ApiModel
 
 from taxonomy import concepts, world
-from taxonomy.models import Concept, ConceptWorld, Entry, Field, File
+from taxonomy.models import Concept, ConceptWorld, Entry, File
+from taxonomy.models import Field as DbField
 
 OWN = "own"
 # Catalogue categories whose things come coloured.
 KEEPS = frozenset(("animals-nature", "food-drink", "animals", "food", "nature", "plants", "material"))
+
+
+class ColourEntry(ApiModel):
+    """A canonical colour word, its display hex value, spelling aliases, and whether it is a basic colour term."""
+
+    name: str
+    hex: str
+    aliases: list[str] = Field(default_factory=list[str])
+    basic: bool = True
+
+
+# Canonical colour vocabulary served by GET /api/v1/colours so apps (Etch, Flashtap, Game) share one list.
+COLOURS: tuple[ColourEntry, ...] = (
+    ColourEntry(name="red", hex="#d32f2f"),
+    ColourEntry(name="orange", hex="#f57c00"),
+    ColourEntry(name="yellow", hex="#fbc02d"),
+    ColourEntry(name="green", hex="#388e3c"),
+    ColourEntry(name="blue", hex="#1565c0"),
+    ColourEntry(name="purple", hex="#7b1fa2"),
+    ColourEntry(name="pink", hex="#f06292"),
+    ColourEntry(name="brown", hex="#6d4c41"),
+    ColourEntry(name="black", hex="#212121"),
+    ColourEntry(name="white", hex="#fafafa"),
+    ColourEntry(name="grey", hex="#9e9e9e", aliases=["gray"]),
+    ColourEntry(name="silver", hex="#b8bec6", basic=False),
+    ColourEntry(name="gold", hex="#f2bc1a", basic=False),
+)
+
+_BY_WORD: dict[str, str] = {word: entry.name for entry in COLOURS for word in (entry.name, *entry.aliases)}
+
+
+def list_colours() -> list[ColourEntry]:
+    """The canonical colour vocabulary in display order."""
+    return [entry.model_copy(deep=True) for entry in COLOURS]
+
+
+def colour_map() -> dict[str, str]:
+    """Every canonical colour name and alias mapped to its lower-case `#rrggbb` value."""
+    return {word: entry.hex for entry in COLOURS for word in (entry.name, *entry.aliases)}
+
+
+def canonical_colour(word: str) -> str | None:
+    """Normalise a colour name or alias (e.g. `gray` -> `grey`, or `own`), or None if unknown."""
+    clean = clean_name(word)
+    if clean == OWN:
+        return OWN
+    return _BY_WORD.get(clean)
+
 
 SEED: dict[str, tuple[str, ...]] = {
     "sun": ("yellow",),
@@ -66,10 +117,10 @@ def _catalogued(db: Session) -> dict[str, str]:
     """The catalogue's category of each of its rows. An import does not copy it onto the concept (`concepts.sync`), so
     it is read from the row, or most of nature would count as made."""
     q = (
-        select(Entry.key, Field.value)
-        .join(Field, Field.entry_id == Entry.id)
+        select(Entry.key, DbField.value)
+        .join(DbField, DbField.entry_id == Entry.id)
         .join(File, File.id == Entry.file_id)
-        .where(File.path == concepts.CATALOGUE, Field.name == "flashtap_category")
+        .where(File.path == concepts.CATALOGUE, DbField.name == "flashtap_category")
     )
     return {key: value.strip() for key, value in db.execute(q).tuples()}
 

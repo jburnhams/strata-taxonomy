@@ -21,7 +21,7 @@ from strata_python.contracts import ApiModel
 
 from taxonomy import pronunciation
 from taxonomy import world as world_facts
-from taxonomy.models import Concept, ConceptName, ConceptWorld, Domain, Entry, File, Revision, Use
+from taxonomy.models import Concept, ConceptName, ConceptWorld, Domain, Entry, File, Meaning, Revision, Use
 
 CATALOGUE = "domains/pictures/concepts.csv"
 # A `keyword` is a search word ("car" for an aerial tramway): it finds a concept in a search and never answers for it.
@@ -53,6 +53,7 @@ class ConceptOut(ApiModel):
     names: list[Name]
     merged: dict[int, str]
     pronunciation: str | None  # British IPA of the name
+    kind_of: list[str] = Field(default_factory=list[str])  # direct WordNet hypernym labels from `meanings`
     world: world_facts.WorldFactsOut | None = None
     world_variants: dict[str, world_facts.WorldFactsOut] = Field(default_factory=dict[str, world_facts.WorldFactsOut])
 
@@ -201,11 +202,43 @@ def _all(db: Session) -> list[Concept]:
     return list(db.scalars(q.execution_options(populate_existing=True)))
 
 
+def _load_kind_of(db: Session, meaning_keys: Iterable[str]) -> dict[str, list[str]]:
+    """Map each concept WordNet meaning id to deduplicated labels of its direct hypernyms."""
+    wanted = sorted({k for k in meaning_keys if k})
+    if not wanted:
+        return {}
+    parent_ids_by_key: dict[str, list[str]] = {}
+    all_parents: set[str] = set()
+    for i in range(0, len(wanted), 500):
+        rows = db.execute(select(Meaning.key, Meaning.kind_of).where(Meaning.key.in_(wanted[i : i + 500])))
+        for key, raw_kind_of in rows:
+            parents = [p for p in str(raw_kind_of).split("|") if p]
+            parent_ids_by_key[str(key)] = parents
+            all_parents.update(parents)
+    if not all_parents:
+        return {}
+    parent_label: dict[str, str] = {}
+    parent_list = sorted(all_parents)
+    for i in range(0, len(parent_list), 500):
+        rows = db.execute(select(Meaning.key, Meaning.words).where(Meaning.key.in_(parent_list[i : i + 500])))
+        for pkey, raw_words in rows:
+            first = next((w.strip() for w in str(raw_words).split("|") if w.strip()), "")
+            if first:
+                parent_label[str(pkey)] = first
+    out: dict[str, list[str]] = {}
+    for key, parents in parent_ids_by_key.items():
+        labels = list(dict.fromkeys(parent_label[p] for p in parents if p in parent_label))
+        if labels:
+            out[key] = labels
+    return out
+
+
 def _out(
     c: Concept,
     merged: dict[int, str],
     said: Callable[[str, str], str | None],
     parts: Sequence[world_facts.PartOut] = (),
+    kind_of: Sequence[str] = (),
 ) -> ConceptOut:
     default_world: world_facts.WorldFactsOut | None = None
     variants: dict[str, world_facts.WorldFactsOut] = {}
@@ -228,6 +261,7 @@ def _out(
         names=[Name(text=n.text, tags=n.tags, source=n.source) for n in c.names],
         merged=merged,
         pronunciation=said(c.name, c.meaning),
+        kind_of=list(kind_of),
         world=default_world,
         world_variants=variants,
     )
@@ -237,7 +271,9 @@ def book(db: Session) -> Book:
     while True:  # read again if a change landed between the rows and their version
         at = version(db)
         rows = _all(db)
-        parts = world_facts.load_parts(db, (c.id for c in rows if c.merged_into is None))
+        live_rows = [c for c in rows if c.merged_into is None]
+        parts = world_facts.load_parts(db, (c.id for c in live_rows))
+        hypernyms = _load_kind_of(db, (c.meaning for c in live_rows))
         if version(db) == at:
             break
     merged: dict[int, dict[int, str]] = {}
@@ -245,7 +281,7 @@ def book(db: Session) -> Book:
         if c.merged_into is not None:
             merged.setdefault(c.merged_into, {})[c.id] = c.merged_tags
     said = pronunciation.sayer()
-    out = [_out(c, merged.get(c.id, {}), said, parts.get(c.id, ())) for c in rows if c.merged_into is None]
+    out = [_out(c, merged.get(c.id, {}), said, parts.get(c.id, ()), hypernyms.get(c.meaning, ())) for c in live_rows]
     return Book(version=at, concepts=out, called=name_table(out))
 
 
@@ -263,7 +299,8 @@ def one(db: Session, concept_id: int) -> ConceptOut:
     c = _get(db, concept_id)
     q = select(Concept.id, Concept.merged_tags).where(Concept.merged_into == c.id)
     parts = world_facts.load_parts(db, [c.id]).get(c.id, ())
-    return _out(c, {r.id: r.merged_tags for r in db.execute(q)}, pronunciation.sayer(), parts)
+    hypernyms = _load_kind_of(db, [c.meaning]).get(c.meaning, ())
+    return _out(c, {r.id: r.merged_tags for r in db.execute(q)}, pronunciation.sayer(), parts, hypernyms)
 
 
 def _named(db: Session, name: str, strict: bool) -> tuple[Concept, str] | None:
@@ -574,6 +611,7 @@ def _world_key(r: ConceptWorld) -> tuple[object, ...]:
         tuple(r.affordances),
         r.wear_slot,
         tuple(r.actions or []),
+        tuple(r.states or []),
         tuple(sorted(r.sound_actions.items())),
         r.basis,
         r.source,
