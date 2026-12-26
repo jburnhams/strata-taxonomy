@@ -43,3 +43,10 @@ def test_the_route_answers_in_the_order_asked(client: TestClient) -> None:
     ids = [made("kettle", "objects"), made("leaf", "nature")]
     response = client.get("/api/v1/colouring", params={"concept": ids})
     assert [(c["concept_id"], c["any_colour"]) for c in response.json()] == [(ids[0], True), (ids[1], False)]
+
+
+def test_a_merged_id_answers_for_the_thing_it_became(db_session: Session) -> None:
+    pail, frog = _thing(db_session, "pail", "objects"), _thing(db_session, "frog", "animals-nature")
+    concepts.merge(db_session, frog, pail)
+    (found,) = colouring.colouring(db_session, [pail])
+    assert (found.concept_id, found.any_colour) == (pail, False)

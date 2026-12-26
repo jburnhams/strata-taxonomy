@@ -60,6 +60,7 @@ MAX_ROLE = 40
 MAX_SOURCE = 200
 MAX_ITEM = 60
 MAX_FAMILY = 40
+MAX_COLOUR = 40
 
 
 class PartOut(ApiModel):
@@ -281,8 +282,8 @@ def put(db: Session, concept_id: int, body: WorldFactsIn, *, variant: str = "") 
     clean_variant = _clean_variant(variant)
     materials, affordances, sound_actions, source = _validate(body, clean_variant)
     colours = list(dict.fromkeys(t for c in body.usual_colours if (t := clean_name(c))))
-    if any(len(c) > MAX_FAMILY for c in colours):
-        raise ValueError(f"A colour is at most {MAX_FAMILY} characters.")
+    if any(len(c) > MAX_COLOUR for c in colours):
+        raise ValueError(f"A colour is at most {MAX_COLOUR} characters.")
     family = clean_name(body.material_family or "") or None
     if family and len(family) > MAX_FAMILY:
         raise ValueError(f"A material family is at most {MAX_FAMILY} characters.")
