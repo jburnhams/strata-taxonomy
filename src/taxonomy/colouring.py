@@ -71,7 +71,7 @@ def _catalogued(db: Session) -> dict[str, str]:
         .join(File, File.id == Entry.file_id)
         .where(File.path == concepts.CATALOGUE, Field.name == "flashtap_category")
     )
-    return dict(db.execute(q).tuples().all())
+    return {key: value.strip() for key, value in db.execute(q).tuples()}
 
 
 def _of(concept: Concept, recorded: Sequence[str], category: str) -> Colouring:
