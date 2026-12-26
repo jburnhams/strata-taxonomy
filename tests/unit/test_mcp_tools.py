@@ -196,6 +196,7 @@ def test_read_world_tool_and_new_world_tools(base: str):
     mats_text, mats_err = call("list_materials", family="wood")
     assert not mats_err
     assert "oak" in mats_text
+    assert "basis=estimate (rounded handbook values)" in mats_text
     assert "steel" not in mats_text
 
     col_text, col_err = call("read_colouring", concept_ids=[table.id])

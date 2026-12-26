@@ -101,10 +101,12 @@ describe('the World screen helpers', () => {
     expect(formatWorldSize(doorWorld)).toBe('2.05 m tall')
     expect(formatWorldSize({ ...doorWorld, measure: 'd', size_m: 0.22 })).toBe('22 cm across')
     expect(formatWorldSize({ ...doorWorld, measure: 'l', size_m: 0.5 })).toBe('50 cm long')
+    expect(formatWorldSize({ ...doorWorld, measure: 'l', size_m: 0.004 })).toBe('4 mm long')
     expect(formatWorldSize({ ...doorWorld, size_m: null })).toBe('Unknown')
 
     expect(formatWorldMass(doorWorld)).toBe('Immovable')
     expect(formatWorldMass({ ...doorWorld, mass_kg: null })).toBe('Unknown')
+    expect(formatWorldMass({ ...doorWorld, mass_kg: 0.0004 })).toBe('0.4 g')
     expect(formatWorldMass({ ...doorWorld, mass_kg: 0.25 })).toBe('250 g')
     expect(formatWorldMass({ ...doorWorld, mass_kg: 4.5 })).toBe('4.5 kg')
   })

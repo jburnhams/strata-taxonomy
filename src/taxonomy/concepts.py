@@ -202,6 +202,14 @@ def _all(db: Session) -> list[Concept]:
     return list(db.scalars(q.execution_options(populate_existing=True)))
 
 
+def kind_of_snapshot(db: Session) -> dict[str, tuple[str, ...]]:
+    """Resolved hypernym labels for all live concepts' meanings, so checkout imports detect hypernym label changes."""
+    keys = [
+        str(m) for m in db.scalars(select(Concept.meaning).where(Concept.merged_into.is_(None), Concept.meaning != ""))
+    ]
+    return {k: tuple(v) for k, v in _load_kind_of(db, keys).items()}
+
+
 def _load_kind_of(db: Session, meaning_keys: Iterable[str]) -> dict[str, list[str]]:
     """Map each concept WordNet meaning id to deduplicated labels of its direct hypernyms."""
     wanted = sorted({k for k in meaning_keys if k})

@@ -261,6 +261,8 @@ def _add(
             + (f", density={m.density_kg_m3:g} kg/m3" if m.density_kg_m3 is not None else "")
             + (f", friction={m.friction:g}" if m.friction is not None else "")
             + (f", restitution={m.restitution:g}" if m.restitution is not None else "")
+            + f", basis={m.basis}"
+            + (f" ({m.source})" if m.source else "")
             for m in items
         )
 

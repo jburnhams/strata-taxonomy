@@ -302,6 +302,7 @@ def import_checkout(db: Session, folder: str | Path, domains: Sequence[str] = ()
             raise ValueError(f"There is no domain {name} in {root}. It has: {', '.join(there)}.")
     reports: list[ImportedFile] = []
     try:
+        before_kind_of = concepts.kind_of_snapshot(db)
         for name in domains or there:
             home = root / ("data" if name == MEANINGS else "domains") / name
             domain = db.scalar(select(Domain).where(Domain.name == name))
@@ -322,6 +323,8 @@ def import_checkout(db: Session, folder: str | Path, domains: Sequence[str] = ()
                 except ValueError as e:
                     raise ValueError(f"{rel}: {e}") from e
         concepts.sync(db)
+        if concepts.kind_of_snapshot(db) != before_kind_of:
+            concepts.moved(db)
         if not domains and (root / "data" / "world" / "physical.csv").is_file():
             world.import_world(db, root, commit=False)
         db.commit()

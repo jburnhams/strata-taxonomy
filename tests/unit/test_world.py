@@ -573,6 +573,20 @@ def test_world_export_import_round_trip_and_gaps(
     (world_dir / "physical.csv").write_text(f"concept,variant,material_family\ndoor,,{'f' * 41}\n", encoding="utf-8")
     with pytest.raises(ValueError, match="material family"):
         world.import_world(held, fresh, overwrite_measured=True)
+    (world_dir / "physical.csv").write_text("concept,size_m\n,9\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="cannot be blank"):
+        world.import_world(held, fresh, overwrite_measured=True)
+    # Alias resolution preserves tags as the world variant rather than overwriting the default record.
+    fox = concepts.ensure(held, concepts.NewConcept(name="fox")).concept
+    concepts.add_name(held, fox.id, concepts.Name(text="fox head", tags="head"))
+    world.put(held, fox.id, world.WorldFactsIn(measure="h", size_m=0.5, mass_kg=7.0))
+    (world_dir / "physical.csv").write_text("concept,size_m\nfox head,0.25\n", encoding="utf-8")
+    (world_dir / "parts.csv").write_text("whole,part,role,count,joint\n", encoding="utf-8")
+    world.import_world(held, fresh)
+    fox_out = concepts.one(held, fox.id)
+    assert fox_out.world is not None
+    assert fox_out.world.size_m == 0.5
+    assert fox_out.world_variants["head"].size_m == 0.25
 
     # WordNet kind_of hypernym resolution on ConceptOut.
     from taxonomy.models import File, Meaning
@@ -607,3 +621,15 @@ def test_world_export_import_round_trip_and_gaps(
     assert concepts.one(held, door.id).kind_of == ["doorway"]
     book_door = next(c for c in concepts.book(held).concepts if c.id == door.id)
     assert book_door.kind_of == ["doorway"]
+    # Changing only a parent meaning's words on import invalidates concepts/version.
+    before_ver = concepts.version(held)
+    m_csv = repo / "data" / "meanings" / "meanings.csv"
+    m_rows = m_csv.read_text(encoding="utf-8")
+    m_csv.write_text(
+        m_rows + "oewn-99900001-n,noun,entranceway|portal,an entrance,noun.artifact,,\n"
+        "oewn-99900002-n,noun,door,a swinging barrier,noun.artifact,oewn-99900001-n,\n",
+        encoding="utf-8",
+    )
+    checkout.import_checkout(held, repo)
+    assert concepts.version(held) > before_ver
+    assert concepts.one(held, door.id).kind_of == ["entranceway"]

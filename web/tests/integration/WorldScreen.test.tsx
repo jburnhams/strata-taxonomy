@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { saveWorldFails, worldEmpty, worldError, worldGapsLoading, worldNoColours, worldNoGaps } from '../../src/mocks/handlers'
+import {
+  saveWorldFails,
+  worldEmpty,
+  worldError,
+  worldGapsError,
+  worldGapsLoading,
+  worldMaterialsError,
+  worldNoColours,
+  worldNoGaps,
+} from '../../src/mocks/handlers'
 import { openApp, screen } from '../utils/render'
 import { server } from '../utils/server'
 
@@ -55,14 +64,35 @@ describe('World', () => {
     server.use(worldNoGaps, worldNoColours)
     openApp('/world')
     expect(await screen.findByText('Every concept has size and mass.')).toBeInTheDocument()
-    expect(screen.queryByText('Canonical colours')).toBeNull()
+    expect(await screen.findByText('No colours returned.')).toBeInTheDocument()
   })
 
-  it('shows dash while gaps are still loading', async () => {
+  it('shows dash while gaps are still loading and surfaces auxiliary request errors', async () => {
     server.use(worldGapsLoading)
     openApp('/world')
     expect(await screen.findByRole('heading', { name: 'door' })).toBeInTheDocument()
     expect(screen.getByText('—')).toBeInTheDocument()
+  })
+
+  it('shows alert when materials fail to load', async () => {
+    server.use(worldMaterialsError)
+    openApp('/world')
+    expect(await screen.findByText(/Materials could not load/)).toBeInTheDocument()
+  })
+
+  it('shows alert when gaps fail to load', async () => {
+    server.use(worldGapsError)
+    openApp('/world')
+    expect(await screen.findByText(/Gap checks could not load/)).toBeInTheDocument()
+  })
+
+  it('allows leaving measure unset when saving only mass', async () => {
+    const { user } = openApp('/world')
+    await screen.findByRole('heading', { name: 'door' })
+    await user.selectOptions(screen.getByLabelText('Measure'), '')
+    await user.clear(screen.getByLabelText('Size (m)'))
+    await user.click(screen.getByRole('button', { name: 'Save world facts' }))
+    expect(await screen.findByRole('button', { name: 'Saved' })).toBeInTheDocument()
   })
 
   it('handles empty state', async () => {

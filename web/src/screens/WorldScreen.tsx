@@ -18,22 +18,26 @@ import {
   useAsyncAction,
   useLoad,
 } from 'strata-react'
-import { api, type ColourEntry, type ConceptBook, type ConceptOut, keys, type Material, type WorldFactsOut } from '../api'
+import { api, type ColourEntry, type ConceptBook, type ConceptOut, keys, type WorldFactsOut } from '../api'
 
 export type WorldFilter = 'all' | 'with-facts' | 'missing-facts'
 
-/** Formats a world record's real-world dimension for the inspector. */
+/** Formats a world record's real-world dimension, keeping tiny positive values distinct from zero. */
 export function formatWorldSize(world: WorldFactsOut): string {
   if (world.size_m === null) return 'Unknown'
   const verb = world.measure === 'h' ? 'tall' : world.measure === 'd' ? 'across' : 'long'
-  return world.size_m < 1 ? `${Math.round(world.size_m * 100)} cm ${verb}` : `${Number(world.size_m.toFixed(2))} m ${verb}`
+  if (world.size_m < 0.01) return `${Number((world.size_m * 1000).toPrecision(2))} mm ${verb}`
+  if (world.size_m < 1) return `${Number((world.size_m * 100).toPrecision(2))} cm ${verb}`
+  return `${Number(world.size_m.toFixed(2))} m ${verb}`
 }
 
-/** Formats a world record's mass, distinguishing immovable (`0`) from unknown (`null`). */
+/** Formats a world record's mass, keeping tiny positive values distinct from zero and `0` as `Immovable`. */
 export function formatWorldMass(world: WorldFactsOut): string {
   if (world.mass_kg === null) return 'Unknown'
   if (world.mass_kg === 0) return 'Immovable'
-  return world.mass_kg < 1 ? `${Math.round(world.mass_kg * 1000)} g` : `${Number(world.mass_kg.toFixed(1))} kg`
+  if (world.mass_kg < 0.001) return `${Number((world.mass_kg * 1000).toPrecision(2))} g`
+  if (world.mass_kg < 1) return `${Math.round(world.mass_kg * 1000)} g`
+  return `${Number(world.mass_kg.toFixed(1))} kg`
 }
 
 /** Filters concepts by name/hypernym query and world-facts presence. */
@@ -53,9 +57,13 @@ export function WorldScreen() {
   const coloursLoad = useLoad({ queryKey: keys.colours, queryFn: () => api.get('/api/v1/colours') })
   const gapsLoad = useLoad({ queryKey: keys.worldGaps, queryFn: () => api.get('/api/v1/world/gaps') })
 
-  const materials = materialsLoad.status === 'ready' ? materialsLoad.data : []
-  const colours = coloursLoad.status === 'ready' ? coloursLoad.data : []
   const gapCount = gapsLoad.status === 'ready' ? gapsLoad.data.gaps.length : null
+  const summaryError =
+    materialsLoad.status === 'error'
+      ? { text: `Materials could not load (${materialsLoad.message}).`, retry: materialsLoad.retry }
+      : gapsLoad.status === 'error'
+        ? { text: `Gap checks could not load (${gapsLoad.message}).`, retry: gapsLoad.retry }
+        : null
 
   return (
     <>
@@ -73,6 +81,14 @@ export function WorldScreen() {
             : undefined
         }
       />
+      {summaryError !== null && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 type-body-sm text-danger">
+          <span>{summaryError.text}</span>
+          <button type="button" onClick={summaryError.retry} className="underline underline-offset-4">
+            Try again
+          </button>
+        </div>
+      )}
       <DataView
         state={conceptsLoad}
         isEmpty={book => book.concepts.length === 0}
@@ -83,7 +99,14 @@ export function WorldScreen() {
           </EmptyState>
         }
       >
-        {book => <WorldBrowser book={book} materials={materials} colours={colours} gapCount={gapCount} />}
+        {book => (
+          <WorldBrowser
+            book={book}
+            materialsCount={materialsLoad.status === 'ready' ? materialsLoad.data.length : null}
+            coloursState={coloursLoad}
+            gapCount={gapCount}
+          />
+        )}
       </DataView>
     </>
   )
@@ -91,13 +114,13 @@ export function WorldScreen() {
 
 function WorldBrowser({
   book,
-  materials,
-  colours,
+  materialsCount,
+  coloursState,
   gapCount,
 }: {
   book: ConceptBook
-  materials: Material[]
-  colours: ColourEntry[]
+  materialsCount: number | null
+  coloursState: ReturnType<typeof useLoad<ColourEntry[]>>
   gapCount: number | null
 }) {
   const [query, setQuery] = useState('')
@@ -114,27 +137,34 @@ function WorldBrowser({
         <Metric label="Concepts" value={format.integer(book.concepts.length)} />
         <Metric label="With facts" value={format.integer(withFacts)} />
         <Metric label="Missing size/mass" value={gapCount === null ? '—' : format.integer(gapCount)} />
-        <Metric label="Materials" value={format.integer(materials.length)} />
+        <Metric label="Materials" value={materialsCount === null ? '—' : format.integer(materialsCount)} />
       </MetricStrip>
 
-      {colours.length > 0 && (
-        <section aria-label="Canonical colours" className="grid gap-3">
-          <h2 className="type-heading">Canonical colours</h2>
-          <ul className="flex flex-wrap gap-2">
-            {colours.map(colour => (
-              <li key={colour.name} className="flex items-center gap-2 rounded-full border border-border px-3 py-1 type-caption">
-                <span
-                  aria-hidden
-                  className="inline-block h-3 w-3 rounded-full border border-border"
-                  style={{ backgroundColor: colour.hex }}
-                />
-                <span>{colour.name}</span>
-                <span className="font-mono text-muted-foreground">{colour.hex}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <section aria-label="Canonical colours" className="grid gap-3">
+        <h2 className="type-heading">Canonical colours</h2>
+        <DataView
+          state={coloursState}
+          isEmpty={rows => rows.length === 0}
+          skeleton={<Skeleton className="h-8 w-full" />}
+          empty={<p className="type-body-sm text-muted-foreground">No colours returned.</p>}
+        >
+          {colours => (
+            <ul className="flex flex-wrap gap-2">
+              {colours.map(colour => (
+                <li key={colour.name} className="flex items-center gap-2 rounded-full border border-border px-3 py-1 type-caption">
+                  <span
+                    aria-hidden
+                    className="inline-block h-3 w-3 rounded-full border border-border"
+                    style={{ backgroundColor: colour.hex }}
+                  />
+                  <span>{colour.name}</span>
+                  <span className="font-mono text-muted-foreground">{colour.hex}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </DataView>
+      </section>
 
       <div className="grid gap-4 sm:grid-cols-[1fr_14rem]">
         <Field label="Filter concepts">
@@ -188,7 +218,7 @@ function WorldBrowser({
 function ConceptInspector({ concept }: { concept: ConceptOut }) {
   const queryClient = useQueryClient()
   const w = concept.world
-  const [measure, setMeasure] = useState<string>(w?.measure ?? 'h')
+  const [measure, setMeasure] = useState<string>(w?.measure ?? '')
   const [sizeText, setSizeText] = useState<string>(w?.size_m !== null && w?.size_m !== undefined ? String(w.size_m) : '')
   const [massText, setMassText] = useState<string>(w?.mass_kg !== null && w?.mass_kg !== undefined ? String(w.mass_kg) : '')
   const [statesText, setStatesText] = useState<string>((w?.states ?? []).join(', '))
@@ -203,7 +233,7 @@ function ConceptInspector({ concept }: { concept: ConceptOut }) {
     await api.put('/api/v1/concepts/{id}/world', {
       path: { id: concept.id },
       json: {
-        measure: parsedSize === null ? null : measure,
+        measure: measure === '' ? null : measure,
         size_m: parsedSize,
         mass_kg: parsedMass,
         shape_hint: w?.shape_hint ?? null,
@@ -293,6 +323,7 @@ function ConceptInspector({ concept }: { concept: ConceptOut }) {
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Measure">
             <NativeSelect aria-label="Measure" value={measure} onChange={e => setMeasure(e.target.value)}>
+              <option value="">Unset</option>
               <option value="h">Height (h)</option>
               <option value="l">Length (l)</option>
               <option value="d">Diameter (d)</option>

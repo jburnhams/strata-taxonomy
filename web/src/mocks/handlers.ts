@@ -93,13 +93,18 @@ export const handlers = [
   http.get(at(paths.materials), () => HttpResponse.json(materials)),
   http.get(at(paths.colours), () => HttpResponse.json(colours)),
   http.get(at(paths.worldGaps), () => {
-    const missing = mock.book.concepts.filter(c => c.world === null || c.world.size_m === null || c.world.mass_kg === null)
+    const gaps = mock.book.concepts.flatMap(c => {
+      const missing: string[] = []
+      if (c.world === null || c.world.size_m === null) missing.push('size_m')
+      if (c.world === null || c.world.mass_kg === null) missing.push('mass_kg')
+      return missing.length > 0 ? [{ concept_id: c.id, name: c.name, missing }] : []
+    })
     return HttpResponse.json({
       ...worldGaps,
       checked: mock.book.concepts.length,
-      complete: mock.book.concepts.length - missing.length,
+      complete: mock.book.concepts.length - gaps.length,
       with_world: mock.book.concepts.filter(c => c.world !== null).length,
-      gaps: missing.map(c => ({ concept_id: c.id, name: c.name, missing: ['size_m', 'mass_kg'] })),
+      gaps,
     })
   }),
   http.put(at(paths.conceptWorld), async ({ params, request }) => {
@@ -163,6 +168,8 @@ export const saveSettingsFails = http.put(at(paths.settings), down)
 
 export const worldLoading = http.get(at(paths.concepts), () => delay('infinite'))
 export const worldGapsLoading = http.get(at(paths.worldGaps), () => delay('infinite'))
+export const worldMaterialsError = http.get(at(paths.materials), down)
+export const worldGapsError = http.get(at(paths.worldGaps), down)
 export const worldEmpty = http.get(at(paths.concepts), () => HttpResponse.json({ version: 0, concepts: [], called: {} }))
 export const worldError = http.get(at(paths.concepts), down)
 export const worldNoGaps = http.get(at(paths.worldGaps), () => HttpResponse.json(worldGapsComplete))

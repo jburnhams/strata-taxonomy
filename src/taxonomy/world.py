@@ -1545,21 +1545,23 @@ def export_world(db: Session, checkout_folder: str | Path) -> tuple[int, int]:
     return len(physical_rows), len(parts_rows)
 
 
-def _resolve_or_create_concept(db: Session, name: str, *, create_missing: bool) -> tuple[Concept | None, bool]:
+def _resolve_or_create_concept(db: Session, name: str, *, create_missing: bool) -> tuple[Concept | None, str, bool]:
     from taxonomy import concepts
 
     clean = clean_name(name)
+    if not clean:
+        raise ValueError("CSV concept name cannot be blank.")
     found = concepts.named(db, clean, strict=True)
     if found is None:
         found = concepts.named(db, clean, strict=False)
     if found is not None:
-        return found[0], False
+        return found[0], found[1], False
     if not create_missing:
-        return None, False
+        return None, "", False
     created = Concept(name=clean)
     db.add(created)
     db.flush()
-    return created, True
+    return created, "", True
 
 
 def import_world(
@@ -1588,11 +1590,16 @@ def import_world(
         table = grammar.parse_csv(physical_path.read_bytes().decode("utf8"))
         for r in table.rows:
             name = r.get("concept", "")
-            variant = _clean_variant(r.get("variant", ""))
-            concept, was_created = _resolve_or_create_concept(db, name, create_missing=create_missing)
+            raw_variant = _clean_variant(r.get("variant", ""))
+            concept, resolved_tags, was_created = _resolve_or_create_concept(db, name, create_missing=create_missing)
             if concept is None:
-                skipped.append(f"{name}|{variant}" if variant else name)
+                skipped.append(f"{name}|{raw_variant}" if raw_variant else name)
                 continue
+            variant = (
+                _clean_variant(parse_tags([*resolved_tags.split(), *raw_variant.split()]))
+                if resolved_tags
+                else raw_variant
+            )
             if was_created:
                 created += 1
                 changed = True
@@ -1661,8 +1668,8 @@ def import_world(
         table = grammar.parse_csv(parts_path.read_bytes().decode("utf8"))
         grouped: dict[int, list[PartIn]] = {}
         for r in table.rows:
-            whole, w_created = _resolve_or_create_concept(db, r.get("whole", ""), create_missing=create_missing)
-            part, p_created = _resolve_or_create_concept(db, r.get("part", ""), create_missing=create_missing)
+            whole, _, w_created = _resolve_or_create_concept(db, r.get("whole", ""), create_missing=create_missing)
+            part, _, p_created = _resolve_or_create_concept(db, r.get("part", ""), create_missing=create_missing)
             if whole is None or part is None:
                 skipped.append(f"{r.get('whole', '')}->{r.get('part', '')}")
                 continue
