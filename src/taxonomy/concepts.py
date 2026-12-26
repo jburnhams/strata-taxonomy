@@ -567,6 +567,8 @@ def _world_key(r: ConceptWorld) -> tuple[object, ...]:
         r.shape_hint,
         r.restitution,
         r.friction,
+        r.material_family,
+        r.density_kg_m3,
         tuple(r.typical_materials),
         tuple(r.affordances),
         tuple(sorted(r.sound_actions.items())),

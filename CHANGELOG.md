@@ -4,6 +4,13 @@ Newest first, grouped by day. One entry per change, in the same commit or PR as 
 
 ## 2026-12-26 (concept-level world model)
 
+**Materials, with properties, and which are plausible for a thing.** Asked: a materials library whose properties link to taxonomy, so it can say which materials suit an asset.
+
+- **new** `src/taxonomy/materials.py`: the materials list, what a concept and its parts can be made of, and a seed of 23 basic materials with estimated densities.
+- `src/taxonomy/world.py`, `models.py`, `concepts.py`, **new** migration `material_family_and_density`: `material_family` and `density_kg_m3` in world facts.
+- `src/taxonomy/server/app.py`: `GET /api/v1/materials`, `GET /api/v1/concepts/{id}/materials`; `cli.py`: `taxonomy seed-materials`.
+- **new** `tests/unit/test_materials.py`; `docs/overview.md`, `web/openapi.json` and types follow.
+
 **Concept-level world model and four-app architecture (branch `feat/world-model`).**
 Asked for so `strata-taxonomy` owns concept-level world facts (dimensions, mass, shape/surface hints, typical materials, affordances, structural parts and canonical sound actions) for `strata-etch`, `strata-game` and live `flashtap`.
 

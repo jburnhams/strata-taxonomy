@@ -159,6 +159,23 @@ export interface paths {
         patch: operations["patch_concept_api_v1_concepts__id__patch"];
         trace?: never;
     };
+    "/api/v1/concepts/{id}/materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Concept Materials */
+        get: operations["get_concept_materials_api_v1_concepts__id__materials_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/concepts/{id}/merge": {
         parameters: {
             query?: never;
@@ -256,6 +273,23 @@ export interface paths {
         };
         /** Get List */
         get: operations["get_list_api_v1_lists__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Materials */
+        get: operations["get_materials_api_v1_materials_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -808,6 +842,31 @@ export interface components {
             /** List */
             list: string;
         };
+        /** Material */
+        Material: {
+            /**
+             * Basis
+             * @default typical
+             */
+            basis: string;
+            /** Concept Id */
+            concept_id: number;
+            /** Density Kg M3 */
+            density_kg_m3: number | null;
+            /** Family */
+            family: string;
+            /** Friction */
+            friction: number | null;
+            /** Name */
+            name: string;
+            /** Restitution */
+            restitution: number | null;
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+        };
         /**
          * MeaningDetail
          * @description `above` runs from the nearest kind to the most general. `kinds` are the meanings directly below it here: only
@@ -1091,6 +1150,18 @@ export interface components {
             type: string;
         };
         /**
+         * Plausible
+         * @description What a thing can believably be made of: its main material, and each named part's.
+         */
+        Plausible: {
+            /** Main */
+            main: components["schemas"]["Material"][];
+            /** Parts */
+            parts: {
+                [key: string]: components["schemas"]["Material"][];
+            };
+        };
+        /**
          * Said
          * @description `ipa` is there only when every word of the text has one.
          */
@@ -1272,10 +1343,14 @@ export interface components {
              * @default typical
              */
             basis: string;
+            /** Density Kg M3 */
+            density_kg_m3?: number | null;
             /** Friction */
             friction?: number | null;
             /** Mass Kg */
             mass_kg?: number | null;
+            /** Material Family */
+            material_family?: string | null;
             /** Measure */
             measure?: string | null;
             /** Parts */
@@ -1310,10 +1385,14 @@ export interface components {
              * @default typical
              */
             basis: string;
+            /** Density Kg M3 */
+            density_kg_m3: number | null;
             /** Friction */
             friction: number | null;
             /** Mass Kg */
             mass_kg: number | null;
+            /** Material Family */
+            material_family: string | null;
             /** Measure */
             measure: string | null;
             /** Parts */
@@ -1675,6 +1754,37 @@ export interface operations {
             };
         };
     };
+    get_concept_materials_api_v1_concepts__id__materials_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plausible"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     post_concept_merge_api_v1_concepts__id__merge_post: {
         parameters: {
             query?: never;
@@ -1946,6 +2056,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WordList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_materials_api_v1_materials_get: {
+        parameters: {
+            query?: {
+                family?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Material"][];
                 };
             };
             /** @description Validation Error */
