@@ -204,6 +204,8 @@ def _add(
                     f"{r.measure}={r.size_m:g} m" if r.measure and r.size_m is not None else "",
                     f"mass={'immovable' if r.mass_kg == 0 else f'{r.mass_kg:g} kg'}" if r.mass_kg is not None else "",
                     f"shape={r.shape_hint}" if r.shape_hint else "",
+                    f"restitution={r.restitution:g}" if r.restitution is not None else "",
+                    f"friction={r.friction:g}" if r.friction is not None else "",
                     f"materials={', '.join(r.typical_materials)}" if r.typical_materials else "",
                     f"affordances={', '.join(r.affordances)}" if r.affordances else "",
                     f"sounds={', '.join(f'{k}:{v}' for k, v in sorted(r.sound_actions.items()))}"

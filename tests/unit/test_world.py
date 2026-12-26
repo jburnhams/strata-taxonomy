@@ -165,11 +165,103 @@ def test_merge_migrates_world_records_and_parts(held: Session):
     assert merged.world.size_m == 2.0
     assert merged.world_variants["two-seater"].size_m == 1.8
     assert merged.world_variants["small"].size_m == 1.5
+    assert merged.world_variants["small two-seater"].size_m == 1.6
     assert {(p.name, p.role) for p in merged.world.parts} == {("leg", "support"), ("cushion", "seat")}
+
+    # Delayed PUT/DELETE on a merged concept ID is rejected; GET still follows the merge.
+    with pytest.raises(ValueError, match="was merged into"):
+        world.put(held, b.id, world.WorldFactsIn(measure="l", size_m=9.0))
+    with pytest.raises(ValueError, match="was merged into"):
+        world.delete(held, b.id)
+    assert world.list_for(held, b.id)[0].size_m == 2.0
 
     # Merge a part referenced by another concept.
     concepts.merge(held, leg.id, dup_leg.id, ["oak"])
     assert concepts.one(held, a.id).world is not None
+
+
+def test_merge_scopes_tagged_default_and_preserves_conflicts(held: Session):
+    # Tagged merge into a target with no default scopes source default onto the tag variant.
+    dog = concepts.ensure(held, concepts.NewConcept(name="dog")).concept
+    pug = concepts.ensure(held, concepts.NewConcept(name="pug")).concept
+    world.put(held, pug.id, world.WorldFactsIn(measure="h", size_m=0.35, mass_kg=8.0))
+    dog_merged = concepts.merge(held, dog.id, pug.id, ["pug"])
+    assert dog_merged.world is None
+    assert dog_merged.world_variants["pug"].size_m == 0.35
+
+    # Untagged merge with non-conflicting blanks fills missing fields and unions lists.
+    wheel = concepts.ensure(held, concepts.NewConcept(name="wheel")).concept
+    keep = concepts.ensure(held, concepts.NewConcept(name="wagon")).concept
+    fill = concepts.ensure(held, concepts.NewConcept(name="cart")).concept
+    world.put(
+        held,
+        keep.id,
+        world.WorldFactsIn(
+            measure="l",
+            size_m=1.2,
+            typical_materials=["wood"],
+            sound_actions={"move": "creak"},
+            parts=[world.PartIn(part_id=wheel.id, role="rim", count=None)],
+        ),
+    )
+    world.put(
+        held,
+        fill.id,
+        world.WorldFactsIn(
+            mass_kg=25.0,
+            typical_materials=["iron"],
+            affordances=["rollable"],
+            sound_actions={"impact": "thud"},
+            source="catalogue",
+            parts=[world.PartIn(part_id=wheel.id, role="rim", count=4)],
+        ),
+    )
+    after_fill = concepts.merge(held, keep.id, fill.id)
+    assert after_fill.world is not None
+    assert after_fill.world.size_m == 1.2
+    assert after_fill.world.mass_kg == 25.0
+    assert after_fill.world.typical_materials == ["iron", "wood"]
+    assert after_fill.world.affordances == ["rollable"]
+    assert after_fill.world.sound_actions == {"move": "creak", "impact": "thud"}
+    assert after_fill.world.source == "catalogue"
+    assert [(p.name, p.role, p.count) for p in after_fill.world.parts] == [("wheel", "rim", 4)]
+
+    # Untagged merge with conflicting facts and conflicting part counts preserves both records.
+    other = concepts.ensure(held, concepts.NewConcept(name="barrow")).concept
+    long_var = "v" * 58
+    world.put(held, keep.id, world.WorldFactsIn(measure="l", size_m=1.5), variant=long_var)
+    world.put(
+        held,
+        other.id,
+        world.WorldFactsIn(
+            measure="l",
+            size_m=2.1,
+            sound_actions={"move": "rattle"},
+            parts=[world.PartIn(part_id=wheel.id, role="rim", count=2)],
+        ),
+    )
+    world.put(held, other.id, world.WorldFactsIn(measure="l", size_m=0.9), variant=long_var)
+    after_conflict = concepts.merge(held, keep.id, other.id)
+    assert after_conflict.world is not None
+    assert after_conflict.world.size_m == 1.2
+    assert after_conflict.world_variants["barrow"].size_m == 2.1
+    assert any(v.size_m == 0.9 for v in after_conflict.world_variants.values())
+    assert sorted(p.count for p in after_conflict.world.parts if p.count is not None) == [2, 4]
+
+
+def test_parse_sizes_validates_variant_and_preserves_resolved_tags(held: Session):
+    with pytest.raises(ValueError, match="at most 60"):
+        world.parse_sizes_text(f"h 0.5 1 = dog|{'a' * 61}")
+
+    fox = concepts.ensure(held, concepts.NewConcept(name="fox")).concept
+    concepts.add_name(held, fox.id, concepts.Name(text="fox head", tags="head"))
+    world.put(held, fox.id, world.WorldFactsIn(measure="h", size_m=0.5, mass_kg=7.0))
+    report = world.seed_sizes(held, "h 0.25 1 = fox head\n", source="etch-sizes")
+    assert report.matched == 1
+    refreshed = concepts.one(held, fox.id)
+    assert refreshed.world is not None
+    assert refreshed.world.size_m == 0.5
+    assert refreshed.world_variants["head"].size_m == 0.25
 
 
 def test_parse_and_seed_sizes_and_export(held: Session, repo: Path):

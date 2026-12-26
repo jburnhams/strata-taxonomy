@@ -14,7 +14,7 @@ from pydantic import Field
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from strata_python.assets.names import clean_name
+from strata_python.assets.names import clean_name, parse_tags
 from strata_python.contracts import ApiModel
 from strata_python.files import write_bytes_atomic
 
@@ -263,7 +263,7 @@ def put(db: Session, concept_id: int, body: WorldFactsIn, *, variant: str = "") 
     from taxonomy import concepts
 
     concepts.lock(db)
-    c = concepts.get(db, concept_id)
+    c = concepts.live(db, concept_id)
     clean_variant = _clean_variant(variant)
     materials, affordances, sound_actions, source = _validate(body, clean_variant)
     row = db.scalar(select(ConceptWorld).where(ConceptWorld.concept_id == c.id, ConceptWorld.variant == clean_variant))
@@ -294,7 +294,7 @@ def delete(db: Session, concept_id: int, *, variant: str = "") -> None:
     from taxonomy import concepts
 
     concepts.lock(db)
-    c = concepts.get(db, concept_id)
+    c = concepts.live(db, concept_id)
     clean_variant = _clean_variant(variant)
     row = db.scalar(select(ConceptWorld).where(ConceptWorld.concept_id == c.id, ConceptWorld.variant == clean_variant))
     if row is None:
@@ -307,22 +307,88 @@ def delete(db: Session, concept_id: int, *, variant: str = "") -> None:
     db.commit()
 
 
+_SCALAR_WORLD_FIELDS = ("measure", "size_m", "mass_kg", "shape_hint", "restitution", "friction")
+
+
+def _fit_suffixed(base: str, suffix: str, limit: int) -> str:
+    if not base:
+        return suffix[:limit]
+    candidate = f"{base} {suffix}"
+    if len(candidate) <= limit:
+        return candidate
+    keep = limit - len(suffix) - 1
+    return f"{base[: max(0, keep)].rstrip()} {suffix}".strip()[:limit]
+
+
+def _unique_label(base: str, other: Concept, taken: set[str], limit: int) -> str:
+    base_clean = clean_name(base)
+    tag = clean_name(other.name) or f"c{other.id}"
+    candidates = (
+        (tag[:limit], f"{tag[: max(0, limit - len(str(other.id)) - 1)]}-{other.id}")
+        if not base_clean
+        else (_fit_suffixed(base_clean, f"({tag})", limit), _fit_suffixed(base_clean, f"({tag}-{other.id})", limit))
+    )
+    for candidate in candidates:
+        if candidate and candidate not in taken:
+            return candidate
+    n = 2
+    while True:
+        candidate = _fit_suffixed(base_clean or tag, f"({tag}-{other.id}-{n})", limit)
+        if candidate not in taken:
+            return candidate
+        n += 1
+
+
+def _can_merge_without_conflict(surviving: ConceptWorld, incoming: ConceptWorld) -> bool:
+    for field in _SCALAR_WORLD_FIELDS:
+        a, b = getattr(surviving, field), getattr(incoming, field)
+        if a is not None and b is not None and a != b:
+            return False
+    for event, action in incoming.sound_actions.items():
+        if event in surviving.sound_actions and surviving.sound_actions[event] != action:
+            return False
+    return True
+
+
+def _merge_world_blanks(surviving: ConceptWorld, incoming: ConceptWorld) -> None:
+    for field in _SCALAR_WORLD_FIELDS:
+        if getattr(surviving, field) is None and getattr(incoming, field) is not None:
+            setattr(surviving, field, getattr(incoming, field))
+    if incoming.typical_materials:
+        surviving.typical_materials = sorted({*surviving.typical_materials, *incoming.typical_materials})
+    if incoming.affordances:
+        surviving.affordances = sorted({*surviving.affordances, *incoming.affordances})
+    if incoming.sound_actions:
+        merged_sounds = dict(surviving.sound_actions)
+        for event, action in incoming.sound_actions.items():
+            merged_sounds.setdefault(event, action)
+        surviving.sound_actions = merged_sounds
+    if not surviving.source and incoming.source:
+        surviving.source = incoming.source
+
+
 def migrate_on_merge(db: Session, target: Concept, other: Concept, given_tags: str) -> None:
-    """Move `other`'s world records and part links onto `target` during `concepts.merge`."""
-    existing = {r.variant for r in target.world_records}
+    """Move `other`'s world records and part links onto `target` during `concepts.merge` without silently discarding
+    distinct facts or conflicting part counts."""
+    by_variant = {r.variant: r for r in target.world_records}
     for row in list(other.world_records):
-        dest_variant = given_tags if row.variant == "" and "" in existing else row.variant
-        if dest_variant in existing or len(dest_variant) > MAX_VARIANT:
-            other.world_records.remove(row)
-            continue
+        dest_variant = parse_tags([*given_tags.split(), *row.variant.split()]) if given_tags else row.variant
         other.world_records.remove(row)
-        row.variant = dest_variant
-        target.world_records.append(row)
-        existing.add(dest_variant)
+        if len(dest_variant) <= MAX_VARIANT and dest_variant not in by_variant:
+            row.variant = dest_variant
+            target.world_records.append(row)
+            by_variant[dest_variant] = row
+        elif dest_variant in by_variant and _can_merge_without_conflict(by_variant[dest_variant], row):
+            _merge_world_blanks(by_variant[dest_variant], row)
+        else:
+            preserved = _unique_label(dest_variant, other, set(by_variant), MAX_VARIANT)
+            row.variant = preserved
+            target.world_records.append(row)
+            by_variant[preserved] = row
     db.flush()
 
-    held_pairs = {
-        (r.whole_id, r.part_id, r.role)
+    held_by_key = {
+        (r.whole_id, r.part_id, r.role): r
         for r in db.scalars(
             select(ConceptPart).where((ConceptPart.whole_id == target.id) | (ConceptPart.part_id == target.id))
         )
@@ -333,13 +399,28 @@ def migrate_on_merge(db: Session, target: Concept, other: Concept, given_tags: s
     for rel in affected:
         new_whole = target.id if rel.whole_id == other.id else rel.whole_id
         new_part = target.id if rel.part_id == other.id else rel.part_id
-        key = (new_whole, new_part, rel.role)
-        if new_whole == new_part or key in held_pairs:
+        if new_whole == new_part:
             db.delete(rel)
             continue
-        rel.whole_id = new_whole
-        rel.part_id = new_part
-        held_pairs.add(key)
+        key = (new_whole, new_part, rel.role)
+        if key not in held_by_key:
+            rel.whole_id = new_whole
+            rel.part_id = new_part
+            held_by_key[key] = rel
+            continue
+        surviving = held_by_key[key]
+        if surviving.count is None and rel.count is not None:
+            surviving.count = rel.count
+            db.delete(rel)
+        elif rel.count is None or rel.count == surviving.count:
+            db.delete(rel)
+        else:
+            taken_roles = {r for w, p, r in held_by_key if w == new_whole and p == new_part}
+            new_role = _unique_label(rel.role, other, taken_roles, MAX_ROLE)
+            rel.whole_id = new_whole
+            rel.part_id = new_part
+            rel.role = new_role
+            held_by_key[(new_whole, new_part, new_role)] = rel
 
 
 def parse_sizes_text(text: str) -> list[tuple[str, str, str, float, float]]:
@@ -371,7 +452,7 @@ def parse_sizes_text(text: str) -> list[tuple[str, str, str, float, float]]:
                 continue
             raw_name, _, raw_variant = item.partition("|")
             name = clean_name(raw_name)
-            variant = clean_name(raw_variant)
+            variant = _clean_variant(raw_variant)
             if name:
                 rows.append((name, variant, measure, size_m, mass_kg))
     return rows
@@ -405,19 +486,23 @@ def seed_sizes(
             concept = Concept(name=name)
             db.add(concept)
             db.flush()
+            resolved_tags = ""
             created += 1
             changed = True
         else:
-            concept = found[0]
+            concept, resolved_tags = found
+        effective_variant = (
+            _clean_variant(parse_tags([*resolved_tags.split(), *variant.split()])) if resolved_tags else variant
+        )
         matched += 1
         row = db.scalar(
-            select(ConceptWorld).where(ConceptWorld.concept_id == concept.id, ConceptWorld.variant == variant)
+            select(ConceptWorld).where(ConceptWorld.concept_id == concept.id, ConceptWorld.variant == effective_variant)
         )
         if row is not None and row.basis == "measured":
             continue
         is_new = row is None
         if row is None:
-            row = ConceptWorld(variant=variant)
+            row = ConceptWorld(variant=effective_variant)
             concept.world_records.append(row)
         shape_hint = row.shape_hint or ("sphere" if measure == "d" else None)
         restitution = row.restitution if row.restitution is not None else (0.7 if measure == "d" else None)

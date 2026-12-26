@@ -80,3 +80,7 @@ def test_world_facts_round_trip_over_http(server: str):
     req = urllib.request.Request(f"{server}/api/v1/concepts/{cid}/world", method="DELETE")  # noqa: S310 - loopback
     with urllib.request.urlopen(req, timeout=10) as r:  # noqa: S310 - loopback
         assert r.status == 204
+    other_id = call(server, "POST", "/api/v1/concepts", {"name": "bench"})[1]["concept"]["id"]
+    assert call(server, "POST", f"/api/v1/concepts/{cid}/merge", {"other": other_id})[0] == 200
+    assert call(server, "PUT", f"/api/v1/concepts/{other_id}/world", {"size_m": 1.2})[0] == 400
+    assert call(server, "DELETE", f"/api/v1/concepts/{other_id}/world")[0] == 400

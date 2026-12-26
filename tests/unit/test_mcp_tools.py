@@ -121,6 +121,8 @@ def test_read_world_tool(base: str):
                 size_m=0.75,
                 mass_kg=18.0,
                 shape_hint="compound",
+                restitution=0.0,
+                friction=0.6,
                 typical_materials=["wood"],
                 affordances=["support_surface"],
                 sound_actions={"impact": "knock"},
@@ -133,4 +135,6 @@ def test_read_world_tool(base: str):
     assert "table [concept" in text
     assert "h=0.75 m" in text
     assert "mass=18 kg" in text
+    assert "restitution=0" in text
+    assert "friction=0.6" in text
     assert "4\u00d7 leg" in text

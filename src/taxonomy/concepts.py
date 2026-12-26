@@ -148,6 +148,21 @@ def get(db: Session, concept_id: int) -> Concept:
     return _get(db, concept_id)
 
 
+def live(db: Session, concept_id: int) -> Concept:
+    """An unmerged concept for mutation; rejects merged ids so a delayed write cannot hit the wrong record."""
+    raw = db.get(Concept, concept_id)
+    if raw is None:
+        raise KeyError(f"There is no concept {concept_id}.")
+    if raw.merged_into is not None:
+        target = _get(db, concept_id)
+        tags = f" (variant {raw.merged_tags!r})" if raw.merged_tags else ""
+        raise ValueError(
+            f"Concept {concept_id} was merged into concept {target.id} ({target.name!r}){tags}; "
+            f"update concept {target.id} directly."
+        )
+    return raw
+
+
 def named(db: Session, name: str, *, strict: bool = False) -> tuple[Concept, str] | None:
     return _named(db, name, strict)
 
