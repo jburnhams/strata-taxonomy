@@ -1192,6 +1192,77 @@
     "title": "ListedWord",
     "type": "object"
    },
+   "Material": {
+    "properties": {
+     "basis": {
+      "default": "typical",
+      "title": "Basis",
+      "type": "string"
+     },
+     "concept_id": {
+      "title": "Concept Id",
+      "type": "integer"
+     },
+     "density_kg_m3": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Density Kg M3"
+     },
+     "family": {
+      "title": "Family",
+      "type": "string"
+     },
+     "friction": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Friction"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "restitution": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Restitution"
+     },
+     "source": {
+      "default": "",
+      "title": "Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "concept_id",
+     "name",
+     "family",
+     "density_kg_m3",
+     "friction",
+     "restitution",
+     "basis",
+     "source"
+    ],
+    "title": "Material",
+    "type": "object"
+   },
    "MeaningDetail": {
     "description": "`above` runs from the nearest kind to the most general. `kinds` are the meanings directly below it here: only\nthose our lists use or that stand above one, not all of WordNet's.",
     "properties": {
@@ -1820,6 +1891,34 @@
     "title": "Place",
     "type": "object"
    },
+   "Plausible": {
+    "description": "What a thing can believably be made of: its main material, and each named part's.",
+    "properties": {
+     "main": {
+      "items": {
+       "$ref": "#/components/schemas/Material"
+      },
+      "title": "Main",
+      "type": "array"
+     },
+     "parts": {
+      "additionalProperties": {
+       "items": {
+        "$ref": "#/components/schemas/Material"
+       },
+       "type": "array"
+      },
+      "title": "Parts",
+      "type": "object"
+     }
+    },
+    "required": [
+     "main",
+     "parts"
+    ],
+    "title": "Plausible",
+    "type": "object"
+   },
    "Said": {
     "description": "`ipa` is there only when every word of the text has one.",
     "properties": {
@@ -2326,6 +2425,17 @@
       "title": "Basis",
       "type": "string"
      },
+     "density_kg_m3": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Density Kg M3"
+     },
      "friction": {
       "anyOf": [
        {
@@ -2347,6 +2457,17 @@
        }
       ],
       "title": "Mass Kg"
+     },
+     "material_family": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Material Family"
      },
      "measure": {
       "anyOf": [
@@ -2444,6 +2565,17 @@
       "title": "Basis",
       "type": "string"
      },
+     "density_kg_m3": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Density Kg M3"
+     },
      "friction": {
       "anyOf": [
        {
@@ -2465,6 +2597,17 @@
        }
       ],
       "title": "Mass Kg"
+     },
+     "material_family": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Material Family"
      },
      "measure": {
       "anyOf": [
@@ -2550,6 +2693,8 @@
      "shape_hint",
      "restitution",
      "friction",
+     "material_family",
+     "density_kg_m3",
      "typical_materials",
      "affordances",
      "sound_actions",
@@ -3043,6 +3188,45 @@
     "summary": "Patch Concept"
    }
   },
+  "/api/v1/concepts/{id}/materials": {
+   "get": {
+    "operationId": "get_concept_materials_api_v1_concepts__id__materials_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Plausible"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Concept Materials"
+   }
+  },
   "/api/v1/concepts/{id}/merge": {
    "post": {
     "operationId": "post_concept_merge_api_v1_concepts__id__merge_post",
@@ -3431,6 +3615,50 @@
      }
     },
     "summary": "Get List"
+   }
+  },
+  "/api/v1/materials": {
+   "get": {
+    "operationId": "get_materials_api_v1_materials_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "family",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Family",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Material"
+         },
+         "title": "Response Get Materials Api V1 Materials Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Materials"
    }
   },
   "/api/v1/meanings/{id}": {

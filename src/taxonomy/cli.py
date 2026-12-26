@@ -20,6 +20,7 @@ from taxonomy import (
     checkout,
     concepts,
     db,
+    materials,
     outside,
     pronunciation,
     reading,
@@ -212,6 +213,13 @@ def cmd_outside(args: argparse.Namespace) -> int:
     return 0 if found else 1
 
 
+def cmd_seed_materials(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        report = materials.seed(s)
+    print(f"Added {report.added} materials ({report.created} new concepts); already there: {len(report.skipped)}.")
+    return 0
+
+
 def cmd_world(args: argparse.Namespace) -> int:
     with db.session() as s:
         if args.do == "seed-sizes":
@@ -383,6 +391,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     out = acts.add_parser("export", help="write data/pronunciations into a taxonomies checkout")
     out.add_argument("checkout", nargs="?")
     r.set_defaults(fn=said(cmd_pronunciations))
+    mat = sub.add_parser("seed-materials", help="add the basic materials (oak, steel, leather...) that are missing")
+    mat.set_defaults(fn=said(cmd_seed_materials))
     wd = sub.add_parser("world", help="seed or export concept-level physical and behavioural world facts")
     wacts = wd.add_subparsers(dest="do", required=True)
     ws = wacts.add_parser("seed-sizes", help="seed dimensions and masses from a sizes.txt file")

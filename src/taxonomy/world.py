@@ -59,6 +59,7 @@ MAX_VARIANT = 60
 MAX_ROLE = 40
 MAX_SOURCE = 200
 MAX_ITEM = 60
+MAX_FAMILY = 40
 
 
 class PartOut(ApiModel):
@@ -88,6 +89,9 @@ class WorldFactsOut(ApiModel):
     shape_hint: str | None = None
     restitution: float | None = None
     friction: float | None = None
+    # Set on a concept that is itself a material ("oak": family "wood"); `typical_materials` names what a thing is made of.
+    material_family: str | None = None
+    density_kg_m3: float | None = None
     typical_materials: list[str] = Field(default_factory=list[str])
     affordances: list[str] = Field(default_factory=list[str])
     sound_actions: dict[str, str] = Field(default_factory=dict[str, str])
@@ -105,6 +109,9 @@ class WorldFactsIn(ApiModel):
     shape_hint: str | None = None
     restitution: float | None = None
     friction: float | None = None
+    # Set on a concept that is itself a material ("oak": family "wood"); `typical_materials` names what a thing is made of.
+    material_family: str | None = None
+    density_kg_m3: float | None = None
     typical_materials: list[str] = Field(default_factory=list[str])
     affordances: list[str] = Field(default_factory=list[str])
     sound_actions: dict[str, str] = Field(default_factory=dict[str, str])
@@ -194,6 +201,8 @@ def to_out(row: ConceptWorld, parts: Sequence[PartOut] = ()) -> WorldFactsOut:
         shape_hint=row.shape_hint,
         restitution=row.restitution,
         friction=row.friction,
+        material_family=row.material_family,
+        density_kg_m3=row.density_kg_m3,
         typical_materials=list(row.typical_materials),
         affordances=list(row.affordances),
         sound_actions=dict(row.sound_actions),
@@ -266,6 +275,12 @@ def put(db: Session, concept_id: int, body: WorldFactsIn, *, variant: str = "") 
     c = concepts.live(db, concept_id)
     clean_variant = _clean_variant(variant)
     materials, affordances, sound_actions, source = _validate(body, clean_variant)
+    family = clean_name(body.material_family or "") or None
+    if family and len(family) > MAX_FAMILY:
+        raise ValueError(f"A material family is at most {MAX_FAMILY} characters.")
+    _check_finite(body.density_kg_m3, "density_kg_m3")
+    if body.density_kg_m3 is not None and body.density_kg_m3 <= 0:
+        raise ValueError("density_kg_m3 must be greater than 0.")
     row = db.scalar(select(ConceptWorld).where(ConceptWorld.concept_id == c.id, ConceptWorld.variant == clean_variant))
     if row is None:
         row = ConceptWorld(variant=clean_variant)
@@ -276,6 +291,8 @@ def put(db: Session, concept_id: int, body: WorldFactsIn, *, variant: str = "") 
     row.shape_hint = body.shape_hint
     row.restitution = body.restitution
     row.friction = body.friction
+    row.material_family = family
+    row.density_kg_m3 = body.density_kg_m3
     row.typical_materials = materials
     row.affordances = affordances
     row.sound_actions = sound_actions
@@ -307,7 +324,16 @@ def delete(db: Session, concept_id: int, *, variant: str = "") -> None:
     db.commit()
 
 
-_SCALAR_WORLD_FIELDS = ("measure", "size_m", "mass_kg", "shape_hint", "restitution", "friction")
+_SCALAR_WORLD_FIELDS = (
+    "measure",
+    "size_m",
+    "mass_kg",
+    "shape_hint",
+    "restitution",
+    "friction",
+    "material_family",
+    "density_kg_m3",
+)
 
 
 def _fit_suffixed(base: str, suffix: str, limit: int) -> str:
@@ -564,6 +590,8 @@ def export_world(db: Session, checkout_folder: str | Path) -> tuple[int, int]:
         "shape_hint",
         "restitution",
         "friction",
+        "material_family",
+        "density_kg_m3",
         "typical_materials",
         "affordances",
         "sound_actions",
@@ -581,6 +609,8 @@ def export_world(db: Session, checkout_folder: str | Path) -> tuple[int, int]:
                 "shape_hint": r.shape_hint or "",
                 "restitution": _fmt_num(r.restitution),
                 "friction": _fmt_num(r.friction),
+                "material_family": r.material_family or "",
+                "density_kg_m3": _fmt_num(r.density_kg_m3),
                 "typical_materials": "|".join(sorted(r.typical_materials)),
                 "affordances": "|".join(sorted(r.affordances)),
                 "sound_actions": _fmt_sounds(r.sound_actions),

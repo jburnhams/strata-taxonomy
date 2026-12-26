@@ -19,6 +19,8 @@ error answers ({detail, payload}) and the web app's pages. This app's own routes
     GET /api/v1/concepts/version      that version alone, for an app to ask whether its copy is current
     GET /api/v1/concepts/{id}         one concept
     POST, PATCH, DELETE under /api/v1/concepts   an app adds a concept or a name, corrects one or merges two
+    GET              /api/v1/materials?family=      the materials, with their properties
+    GET              /api/v1/concepts/{id}/materials  what a thing can believably be made of, by part
     GET, PUT, DELETE /api/v1/concepts/{id}/world   physical and behavioural world facts for a concept (or variant)
     /mcp, /mcp/blind                  the same and the outside sources as MCP tools for agents (mcp_tools.py)
 
@@ -46,6 +48,7 @@ from taxonomy import (
     __version__,
     concepts,
     db,
+    materials,
     pronunciation,
     settings,
     system,
@@ -214,6 +217,14 @@ def create_app() -> FastAPI:
     @app.post("/api/v1/concepts/{id}/merge")
     def post_concept_merge(id: int, body: concepts.Merge, s: DbSession) -> concepts.ConceptOut:
         return concepts.merge(s, id, body.other, body.tags)
+
+    @app.get("/api/v1/materials")
+    def get_materials(s: DbSession, family: str = "") -> list[materials.Material]:
+        return materials.listed(s, family)
+
+    @app.get("/api/v1/concepts/{id}/materials")
+    def get_concept_materials(id: int, s: DbSession) -> materials.Plausible:
+        return materials.plausible(s, id)
 
     @app.get("/api/v1/concepts/{id}/world")
     def get_concept_world(id: int, s: DbSession) -> list[world.WorldFactsOut]:

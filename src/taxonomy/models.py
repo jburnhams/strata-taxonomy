@@ -249,6 +249,8 @@ class ConceptWorld(Base):
     shape_hint: Mapped[str | None] = mapped_column(String(20), default=None)  # sphere, box, hull or compound
     restitution: Mapped[float | None] = mapped_column(Float, default=None)
     friction: Mapped[float | None] = mapped_column(Float, default=None)
+    material_family: Mapped[str | None] = mapped_column(String(40), default=None, index=True)  # when it is a material
+    density_kg_m3: Mapped[float | None] = mapped_column(Float, default=None)
     typical_materials: Mapped[list[str]] = mapped_column(JSON, default_factory=list[str])
     affordances: Mapped[list[str]] = mapped_column(JSON, default_factory=list[str])
     sound_actions: Mapped[dict[str, str]] = mapped_column(JSON, default_factory=dict[str, str])
