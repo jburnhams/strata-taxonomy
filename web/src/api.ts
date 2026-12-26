@@ -24,6 +24,13 @@ export type Folder = Schema<'Folder'>
 /** `GET /api/system`: strata-python's SystemInfo plus this app's own numbers (src/taxonomy/system.py AppNumbers),
  *  merged into one schema by `add_system`, so nothing here is written by hand. */
 export type SystemStatus = Schema<'StrataTaxonomySystemInfo'>
+export type ConceptOut = Schema<'ConceptOut'>
+export type ConceptBook = Schema<'Book'>
+export type WorldFactsOut = Schema<'WorldFactsOut'>
+export type WorldFactsIn = Schema<'WorldFactsIn'>
+export type Material = Schema<'Material'>
+export type ColourEntry = Schema<'ColourEntry'>
+export type WorldGapsReport = Schema<'WorldGapsReport'>
 
 export const api = createTypedApi<paths>()
 
@@ -34,6 +41,10 @@ export const keys = {
   domains: ['domains'],
   entries: ['entries'],
   entry: (domain: string, file: string, key: string) => ['entries', domain, file, key],
+  concepts: ['concepts'],
+  materials: ['materials'],
+  colours: ['colours'],
+  worldGaps: ['world-gaps'],
 } as const
 
 /** The kinds of entry in the order the search offers them, as a person says them. */

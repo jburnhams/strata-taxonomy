@@ -257,13 +257,14 @@ class ConceptWorld(Base):
     affordances: Mapped[list[str]] = mapped_column(JSON, default_factory=list[str])
     wear_slot: Mapped[str | None] = mapped_column(String(20), default=None)  # head, eyes, neck, body, hands or feet
     actions: Mapped[list[str] | None] = mapped_column(JSON, default=None)  # natural movements; None means unrecorded
+    states: Mapped[list[str] | None] = mapped_column(JSON, default=None)  # possible states (open, closed, locked...)
     sound_actions: Mapped[dict[str, str]] = mapped_column(JSON, default_factory=dict[str, str])
     basis: Mapped[str] = mapped_column(String(20), default="typical", server_default="typical")
     source: Mapped[str] = mapped_column(String(200), default="", server_default="")
 
 
 class ConceptPart(Base):
-    """Structural part relationship between two concepts (`whole` has typical `part` in `role`, optional `count`)."""
+    """Structural part relationship between two concepts (`whole` has typical `part` in `role`, optional `count` and `joint`)."""
 
     __tablename__ = "concept_parts"
     __table_args__ = (UniqueConstraint("whole_id", "part_id", "role"),)
@@ -273,6 +274,7 @@ class ConceptPart(Base):
     part_id: Mapped[int] = mapped_column(ForeignKey("concepts.id", ondelete="CASCADE"), index=True)
     role: Mapped[str] = mapped_column(String(40), default="", server_default="")
     count: Mapped[int | None] = mapped_column(Integer, default=None)
+    joint: Mapped[str | None] = mapped_column(String(20), default=None)  # fixed, slide, hinge, spin or detachable
 
 
 class ConceptName(Base):

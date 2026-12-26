@@ -1,7 +1,18 @@
 // Sample data for the mock server (handlers.ts): the same records answer the unit and integration
 // tests, every Storybook story and the visual suite's screenshots, so a screen looks the same in
 // each. Dates are fixed, so screenshots do not change from day to day.
-import type { DomainSummary, EntryDetail, EntrySummary, Hit, Settings, SystemStatus } from '../api'
+import type {
+  ColourEntry,
+  ConceptBook,
+  DomainSummary,
+  EntryDetail,
+  EntrySummary,
+  Hit,
+  Material,
+  Settings,
+  SystemStatus,
+  WorldGapsReport,
+} from '../api'
 
 export const defaultSettings: Settings = { checkout: '/home/ada/taxonomies', close_distance: '0.35' }
 
@@ -176,3 +187,118 @@ export const systemStatus: SystemStatus = {
 
 /** The same server with its disk past the "nearly full" threshold. */
 export const systemNearlyFull: SystemStatus = { ...systemStatus, home_bytes: 2.4 * GB, folders: home(512 * GB, 20 * GB) }
+
+export const colours: ColourEntry[] = [
+  { name: 'red', hex: '#d32f2f', aliases: [], basic: true },
+  { name: 'yellow', hex: '#fbc02d', aliases: [], basic: true },
+  { name: 'blue', hex: '#1565c0', aliases: [], basic: true },
+  { name: 'grey', hex: '#9e9e9e', aliases: ['gray'], basic: true },
+  { name: 'gold', hex: '#f2bc1a', aliases: [], basic: false },
+]
+
+export const materials: Material[] = [
+  {
+    concept_id: 10,
+    name: 'oak',
+    family: 'wood',
+    density_kg_m3: 700,
+    friction: null,
+    restitution: null,
+    basis: 'estimate',
+    source: 'handbook',
+  },
+  {
+    concept_id: 11,
+    name: 'steel',
+    family: 'metal',
+    density_kg_m3: 7850,
+    friction: null,
+    restitution: null,
+    basis: 'estimate',
+    source: 'handbook',
+  },
+]
+
+export const conceptBook: ConceptBook = {
+  version: 3,
+  called: {},
+  concepts: [
+    {
+      id: 1,
+      name: 'door',
+      heading: 'door',
+      plural: 'doors',
+      kind: 'illustration',
+      category: 'buildings',
+      subject_group: 'objects',
+      meaning: 'oewn-03226149-n',
+      description: 'A swinging barrier.',
+      variants: '',
+      names: [],
+      merged: {},
+      pronunciation: '/dɔː/',
+      kind_of: ['barrier'],
+      world: {
+        variant: '',
+        measure: 'h',
+        size_m: 2.05,
+        mass_kg: 0,
+        shape_hint: 'box',
+        restitution: null,
+        friction: null,
+        material_family: null,
+        density_kg_m3: null,
+        typical_materials: ['wood'],
+        usual_colours: ['brown'],
+        affordances: ['openable', 'immovable'],
+        wear_slot: null,
+        actions: [],
+        states: ['closed', 'locked', 'open', 'unlocked'],
+        sound_actions: { use: 'creak' },
+        parts: [
+          { concept_id: 2, name: 'handle', role: 'grip', count: 1, joint: 'hinge' },
+          { concept_id: 3, name: 'frame', role: 'surround', count: 1, joint: null },
+        ],
+        basis: 'typical',
+        source: 'curated basics',
+      },
+      world_variants: {},
+    },
+    {
+      id: 2,
+      name: 'handle',
+      heading: 'handle',
+      plural: 'handles',
+      kind: 'illustration',
+      category: 'buildings',
+      subject_group: 'objects',
+      meaning: '',
+      description: 'A grip attached to a door.',
+      variants: '',
+      names: [],
+      merged: {},
+      pronunciation: null,
+      kind_of: [],
+      world: null,
+      world_variants: {},
+    },
+  ],
+}
+
+export const worldGaps: WorldGapsReport = {
+  word_list: null,
+  required: ['size_m', 'mass_kg'],
+  checked: 2,
+  complete: 1,
+  with_world: 1,
+  gaps: [{ concept_id: 2, name: 'handle', missing: ['size_m', 'mass_kg'] }],
+}
+
+export const worldGapsComplete: WorldGapsReport = {
+  word_list: null,
+  required: ['size_m', 'mass_kg'],
+  checked: 2,
+  complete: 2,
+  with_world: 2,
+  gaps: [],
+}

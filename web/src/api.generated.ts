@@ -123,6 +123,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/colours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Colours */
+        get: operations["get_colours_api_v1_colours_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/concepts": {
         parameters: {
             query?: never;
@@ -417,6 +434,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/world/gaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get World Gaps */
+        get: operations["get_world_gaps_api_v1_world_gaps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mcp": {
         parameters: {
             query?: never;
@@ -511,6 +545,23 @@ export interface components {
             variants?: string | null;
         };
         /**
+         * ColourEntry
+         * @description A canonical colour word, its display hex value, spelling aliases, and whether it is a basic colour term.
+         */
+        ColourEntry: {
+            /** Aliases */
+            aliases: string[];
+            /**
+             * Basic
+             * @default true
+             */
+            basic: boolean;
+            /** Hex */
+            hex: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * Colouring
          * @description `any_colour`: may be repainted freely. Otherwise only to one of `usual`, which empty means not at all.
          */
@@ -538,6 +589,8 @@ export interface components {
             id: number;
             /** Kind */
             kind: string;
+            /** Kind Of */
+            kind_of: string[];
             /** Meaning */
             meaning: string;
             /** Merged */
@@ -1105,6 +1158,8 @@ export interface components {
         PartIn: {
             /** Count */
             count?: number | null;
+            /** Joint */
+            joint?: string | null;
             /** Part Id */
             part_id: number;
             /**
@@ -1122,6 +1177,8 @@ export interface components {
             concept_id: number;
             /** Count */
             count: number | null;
+            /** Joint */
+            joint: ("fixed" | "slide" | "hinge" | "spin" | "detachable") | null;
             /** Name */
             name: string;
             /**
@@ -1401,6 +1458,8 @@ export interface components {
              * @default
              */
             source: string;
+            /** States */
+            states?: string[];
             /** Typical Materials */
             typical_materials?: string[];
             /** Usual Colours */
@@ -1416,12 +1475,13 @@ export interface components {
             /** Actions */
             actions: string[];
             /** Affordances */
-            affordances: string[];
+            affordances: ("container" | "support_surface" | "openable" | "rollable" | "rideable" | "edible" | "living" | "wearable" | "holdable" | "tool" | "immovable")[];
             /**
              * Basis
              * @default typical
+             * @enum {string}
              */
-            basis: string;
+            basis: "measured" | "typical" | "estimate";
             /** Density Kg M3 */
             density_kg_m3: number | null;
             /** Friction */
@@ -1431,13 +1491,13 @@ export interface components {
             /** Material Family */
             material_family: string | null;
             /** Measure */
-            measure: string | null;
+            measure: ("h" | "l" | "d") | null;
             /** Parts */
             parts: components["schemas"]["PartOut"][];
             /** Restitution */
             restitution: number | null;
             /** Shape Hint */
-            shape_hint: string | null;
+            shape_hint: ("sphere" | "box" | "hull" | "compound") | null;
             /** Size M */
             size_m: number | null;
             /** Sound Actions */
@@ -1449,6 +1509,8 @@ export interface components {
              * @default
              */
             source: string;
+            /** States */
+            states: ("whole" | "broken" | "open" | "closed" | "locked" | "unlocked" | "lit" | "unlit" | "full" | "empty" | "wet" | "dry" | "on" | "off")[];
             /** Typical Materials */
             typical_materials: string[];
             /** Usual Colours */
@@ -1459,7 +1521,37 @@ export interface components {
              */
             variant: string;
             /** Wear Slot */
-            wear_slot: string | null;
+            wear_slot: ("head" | "eyes" | "neck" | "body" | "hands" | "feet") | null;
+        };
+        /**
+         * WorldGap
+         * @description One concept or word-list item missing requested world-model fields.
+         */
+        WorldGap: {
+            /** Concept Id */
+            concept_id: number;
+            /** Missing */
+            missing: string[];
+            /** Name */
+            name: string;
+        };
+        /**
+         * WorldGapsReport
+         * @description Completeness report returned by `GET /api/v1/world/gaps` and `taxonomy world check`.
+         */
+        WorldGapsReport: {
+            /** Checked */
+            checked: number;
+            /** Complete */
+            complete: number;
+            /** Gaps */
+            gaps: components["schemas"]["WorldGap"][];
+            /** Required */
+            required: string[];
+            /** With World */
+            with_world: number;
+            /** Word List */
+            word_list: string | null;
         };
     };
     responses: never;
@@ -1683,6 +1775,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_colours_api_v1_colours_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ColourEntry"][];
                 };
             };
         };
@@ -2354,6 +2466,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Links"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_world_gaps_api_v1_world_gaps_get: {
+        parameters: {
+            query?: {
+                list?: string | null;
+                require?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorldGapsReport"];
                 };
             };
             /** @description Validation Error */

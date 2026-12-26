@@ -24,6 +24,7 @@ export default defineVisualConfig({
       { name: 'domains', path: '/' },
       { name: 'search', path: '/search', states: { all: [], found: { path: '/search?q=nudge&domain=agents' } } },
       { name: 'entry', path: '/entries/agents/glossary/steer' },
+      { name: 'world', path: '/world' },
       { name: 'system', path: '/system' },
       { name: 'settings', path: '/settings', states: { general: [], appearance: { path: '/settings?tab=appearance' } } },
     ],

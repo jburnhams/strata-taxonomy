@@ -245,6 +245,31 @@ def cmd_world(args: argparse.Namespace) -> int:
                 f"{report.parts_added} parts added, {len(report.skipped)} skipped"
             )
             return 0
+        if args.do == "import":
+            report = world.import_world(
+                s,
+                folder(args),
+                create_missing=args.create_missing,
+                overwrite_measured=args.overwrite_measured,
+            )
+            print(
+                f"imported world: {report.physical} physical, {report.parts} parts, "
+                f"{report.created} created, {report.updated} updated, {len(report.skipped)} skipped"
+            )
+            return 0
+        if args.do == "check":
+            report = world.gaps(s, word_list=args.list, require=args.require or ["size_m", "mass_kg"])
+            if args.json:
+                print(report.model_dump_json(indent=1))
+            else:
+                print(
+                    f"checked {report.checked}: {report.complete} complete, "
+                    f"{len(report.gaps)} gaps (required: {', '.join(report.required)})"
+                )
+                for g in report.gaps:
+                    who = f"concept {g.concept_id}" if g.concept_id else "no concept"
+                    print(f"  {g.name} [{who}]: missing {', '.join(g.missing)}")
+            return 1 if args.strict and report.gaps else 0
         physical, parts = world.export_world(s, folder(args))
     print(f"exported {physical} physical records and {parts} part links")
     return 0
@@ -420,6 +445,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     wb.add_argument("--source", default="curated basics", help="provenance label for newly created rows")
     we = wacts.add_parser("export", help="write data/world/physical.csv and parts.csv into a taxonomies checkout")
     we.add_argument("checkout", nargs="?", help="folder of the taxonomies checkout (default: the checkout setting)")
+    wi = wacts.add_parser("import", help="read data/world/physical.csv and parts.csv from a taxonomies checkout")
+    wi.add_argument("checkout", nargs="?", help="folder of the taxonomies checkout (default: the checkout setting)")
+    wi.add_argument("--create-missing", action="store_true", help="create concepts that do not exist yet")
+    wi.add_argument("--overwrite-measured", action="store_true", help="replace measured world records from CSV")
+    wc = wacts.add_parser("check", help="report concepts or word-list items missing world facts")
+    wc.add_argument("--list", help="check items on this word list (e.g. key-concepts or picture-words)")
+    wc.add_argument("--require", action="append", default=[], help="field to require (repeatable)")
+    wc.add_argument("--strict", action="store_true", help="exit 1 when any gap is found")
+    wc.add_argument("--json", action="store_true")
     wd.set_defaults(fn=said(cmd_world))
     shared.add_set(sub, settings.SETTINGS)
     shared.add_serve(sub, run_server, default_port=8378)

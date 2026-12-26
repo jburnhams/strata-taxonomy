@@ -2,6 +2,20 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
+## 2026-12-26 (world states, joints, canonical colours, round-trip import, gaps and World UI)
+
+Completed the taxonomy/world-model foundation so every consumer app shares one source of truth for world facts, canonical colour names, completeness checks and generated API types.
+
+- `src/taxonomy/models.py`, **new** migration `79666499365d_world_states_and_part_joints.py`: added nullable `states` on `concept_world` and `joint` on `concept_parts`.
+- `src/taxonomy/colouring.py`: added canonical colour vocabulary (`COLOURS`, `ColourEntry`, `list_colours`, `colour_map`, `canonical_colour`) and `GET /api/v1/colours`.
+- `src/taxonomy/world.py`: added `Joint`/`WorldState` strict OpenAPI enums on `WorldFactsOut`/`PartOut`, colour and state/joint validation, `import_world()`, `gaps()` (`GET /api/v1/world/gaps`), `states`/`joint` columns in `data/world/*.csv`, and expanded `BASIC_WORLD_FACTS` (superset of `strata-game` concepts plus articulated/container/stateful items).
+- `src/taxonomy/concepts.py`: added resolved WordNet `kind_of` hypernym labels on `ConceptOut` and tracked `states` in `_world_key()`.
+- `src/taxonomy/checkout.py`: full checkout import now imports `data/world/physical.csv` and `parts.csv` when present.
+- `src/taxonomy/cli.py`: added `taxonomy world import` and `taxonomy world check [--list] [--require] [--strict] [--json]`.
+- `src/taxonomy/server/mcp_tools.py`: updated `read_world` to render every `WorldFactsOut` field and `PartOut.joint`; added `list_materials`, `read_colouring`, `list_colours` and `world_gaps`.
+- `web/`: added `/world` screen (`WorldScreen.tsx`), regenerated `openapi.json` and `api.generated.ts`, updated nav, mocks, stories, unit/integration tests and visual config.
+- `tests/unit/`: expanded `test_world.py`, `test_colouring.py`, and `test_mcp_tools.py` with seed self-consistency, round-trip CSV, gap check, `kind_of`, and MCP field-coverage assertions.
+
 ## 2026-12-26 (world model wear slots, actions, holdable and seed-basics)
 
 Asked to finish seeding and extend the concept-level world model so interactive games such as The Silly Theatre can read what can be held, where wearables go, which movements suit each actor, and typical sounds/parts directly from Taxonomy.

@@ -65,3 +65,20 @@ def test_an_imported_thing_is_read_by_its_catalogue_category(db_session: Session
     checkout.import_checkout(db_session, repo)
     ids = [concepts.named(db_session, name)[0].id for name in ("pig", "glass of milk")]
     assert [c.any_colour for c in colouring.colouring(db_session, ids)] == [False, True]
+
+
+def test_canonical_colours_route_and_seed_consistency(client: TestClient) -> None:
+    response = client.get("/api/v1/colours")
+    assert response.status_code == 200
+    rows = response.json()
+    by_name = {r["name"]: r for r in rows}
+    assert by_name["grey"]["hex"] == "#9e9e9e"
+    assert by_name["grey"]["aliases"] == ["gray"]
+    assert by_name["gold"]["basic"] is False
+    assert colouring.colour_map()["gray"] == "#9e9e9e"
+    assert colouring.canonical_colour("gray") == "grey"
+    assert colouring.canonical_colour("own") == colouring.OWN
+    assert colouring.canonical_colour("ultraviolet") is None
+    for name, entries in colouring.SEED.items():
+        for word in entries:
+            assert colouring.canonical_colour(word) is not None, f"colouring.SEED[{name!r}] has unknown colour {word!r}"

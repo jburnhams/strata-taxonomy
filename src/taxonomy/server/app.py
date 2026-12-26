@@ -22,7 +22,9 @@ error answers ({detail, payload}) and the web app's pages. This app's own routes
     GET              /api/v1/materials?family=      the materials, with their properties
     GET              /api/v1/concepts/{id}/materials  what a thing can believably be made of, by part
     GET              /api/v1/colouring?concept=     which colours each thing may be repainted
-    GET, PUT, DELETE /api/v1/concepts/{id}/world   physical and behavioural world facts for a concept (or variant)
+    GET              /api/v1/colours                the canonical colour vocabulary (names, hexes, aliases)
+    GET              /api/v1/world/gaps             completeness check for concept world facts
+    GET, PUT, DELETE /api/v1/concepts/{id}/world    physical and behavioural world facts for a concept (or variant)
     /mcp, /mcp/blind                  the same and the outside sources as MCP tools for agents (mcp_tools.py)
 
 The routes under /api/v1 are for other apps (Etch, threedee, Flashtap): a field there is added, never renamed or removed.
@@ -231,6 +233,18 @@ def create_app() -> FastAPI:
     @app.get("/api/v1/colouring")
     def get_colouring(s: DbSession, concept: Annotated[list[int], Query()]) -> list[colouring.Colouring]:
         return colouring.colouring(s, concept)
+
+    @app.get("/api/v1/colours")
+    def get_colours() -> list[colouring.ColourEntry]:
+        return colouring.list_colours()
+
+    @app.get("/api/v1/world/gaps")
+    def get_world_gaps(
+        s: DbSession,
+        list: Annotated[str | None, Query(max_length=120)] = None,
+        require: Annotated[list[str], Query()] = ["size_m", "mass_kg"],  # noqa: B006
+    ) -> world.WorldGapsReport:
+        return world.gaps(s, word_list=list, require=require)
 
     @app.get("/api/v1/concepts/{id}/world")
     def get_concept_world(id: int, s: DbSession) -> list[world.WorldFactsOut]:
