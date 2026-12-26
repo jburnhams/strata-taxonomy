@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 from strata_python.mcp import McpServer
 
-from taxonomy import __version__, outside, vocabulary, words
+from taxonomy import __version__, concepts, outside, vocabulary, words, world
 
 # What the reuse work wrote on an entry (taxonomies design/reuse.md): its category, its relations and the notes on both.
 HIDDEN = frozenset({"Category", "Relations", "History"})
@@ -69,6 +69,11 @@ class SearchOutside(_Args):
 
 class ReadOutside(_Args):
     id: str = Field(description="An id from search_outside, such as 'mcp:Tool' or 'wd:Q467707'.")
+
+
+class ReadWorld(_Args):
+    name: str | None = Field(None, min_length=1, max_length=120, description="Concept name, e.g. 'table' or 'cow'.")
+    concept_id: int | None = Field(None, ge=1, description="Concept id, when known.")
 
 
 def _line(label: str, address: str, text: str | None) -> str:
@@ -169,6 +174,49 @@ def _add(
         def one() -> str:
             i = outside.read(a.id)
             return f"{i.label} [{i.id}]\n{i.text or 'It gives no definition.'}"
+
+        return text_of(one)
+
+    @server.tool(input=ReadWorld, annotations=READS)
+    def read_world(a: ReadWorld) -> str:
+        """Concept-level physical and behavioural world facts (size, mass, materials, affordances, sound actions, parts)."""
+
+        def one() -> str:
+            if (a.name is None) == (a.concept_id is None):
+                raise ValueError("Give either name or concept_id.")
+            with session() as s:
+                if a.concept_id is not None:
+                    c = concepts.one(s, a.concept_id)
+                else:
+                    if a.name is None:
+                        raise ValueError("Give either name or concept_id.")
+                    found = concepts.named(s, a.name.strip().lower(), strict=False)
+                    if found is None:
+                        raise KeyError(f"There is no concept called {a.name!r}.")
+                    c = concepts.one(s, found[0].id)
+                records = world.list_for(s, c.id)
+            if not records:
+                return f"{c.name} [concept {c.id}]: no world facts recorded."
+            lines = [f"{c.name} [concept {c.id}]"]
+            for r in records:
+                head = f"  [{r.variant}]" if r.variant else "  [default]"
+                details = [
+                    f"{r.measure}={r.size_m:g} m" if r.measure and r.size_m is not None else "",
+                    f"mass={'immovable' if r.mass_kg == 0 else f'{r.mass_kg:g} kg'}" if r.mass_kg is not None else "",
+                    f"shape={r.shape_hint}" if r.shape_hint else "",
+                    f"materials={', '.join(r.typical_materials)}" if r.typical_materials else "",
+                    f"affordances={', '.join(r.affordances)}" if r.affordances else "",
+                    f"sounds={', '.join(f'{k}:{v}' for k, v in sorted(r.sound_actions.items()))}"
+                    if r.sound_actions
+                    else "",
+                    f"basis={r.basis}" + (f" ({r.source})" if r.source else ""),
+                ]
+                lines.append(f"{head} " + "; ".join(d for d in details if d))
+                for p in r.parts:
+                    qty = f"{p.count}× " if p.count else ""
+                    role = f" ({p.role})" if p.role else ""
+                    lines.append(f"    part: {qty}{p.name} [concept {p.concept_id}]{role}")
+            return "\n".join(lines)
 
         return text_of(one)
 

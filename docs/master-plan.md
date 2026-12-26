@@ -238,6 +238,19 @@ Jonathan agreed to all three on 2026-12-24.
 2. **May the glossary format gain a category, typed relations and outside matches?** **Yes, tried on the 44 core terms before anything else changes** (J39).
 3. **Start with technical concepts?** **Yes** (J40).
 
+## The four-app architecture and world model (2026-12-26)
+
+Adopted by the owner to align `strata-taxonomy`, `strata-etch`, `strata-game`, and `flashtap` (replacing the external Revision 3 proposal's separate `strata-lexicon` / `strata-world` repos and OpenUSD-as-master pipeline):
+
+| App | Owns | Does not own |
+|---|---|---|
+| **strata-taxonomy** | Technical vocabularies, everyday concepts, British English lexicon and pronunciations, `sound-actions`, and the **concept-level world model** (typical dimensions, mass, shape/surface hints, typical materials, affordances, structural parts, canonical sound actions, with `basis` and `source` preserving unknowns) | Media files, rendering, physics solvers, learner state, curriculum scoring |
+| **strata-etch** | Approved assets keyed by `strata-taxonomy` concept id: 2D SVGs (`shows`, `regions`), 3D GLBs (`KHR_physics_rigid_bodies`), and WAV sounds. `modelkit` Python programs compiling to GLB are the 3D authoring path; OpenUSD is an import format | Concept definitions, world-fact truth, gameplay or lesson logic |
+| **strata-game** | Interactive 2D and 3D play and physics playgrounds on `ignifx` (Babylon Lite + Havok 3D + Rapier 2D + WebGPU), consuming live Taxonomy world facts and Etch assets | Asset review/storage, canonical word/world definitions, curriculum pathways |
+| **flashtap** | Learning pathways, rounds, and learner evidence reading live from `strata-taxonomy` and `strata-etch` (offline Cloudflare Worker player on hold; `served.py` preserves attempt reproducibility) | Asset storage, heavy runtime simulation engines |
+
+Track A stays lean: `adopt/narrow/invent` + missing parents + [moving-the-master.md](moving-the-master.md). No separate 5-paper LinkML/OWL research-ontology trial is planned, and the Category/Relations fields rejected in J45 stay off every domain beyond the 44 agents terms.
+
 ## Compared with revision 2
 
 | Revision 2 | Here |

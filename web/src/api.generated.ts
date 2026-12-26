@@ -194,6 +194,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/concepts/{id}/world": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Concept World */
+        get: operations["get_concept_world_api_v1_concepts__id__world_get"];
+        /** Put Concept World */
+        put: operations["put_concept_world_api_v1_concepts__id__world_put"];
+        post?: never;
+        /** Delete Concept World */
+        delete: operations["delete_concept_world_api_v1_concepts__id__world_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/find": {
         parameters: {
             query?: never;
@@ -474,6 +493,11 @@ export interface components {
             subject_group: string;
             /** Variants */
             variants: string;
+            world: components["schemas"]["WorldFactsOut"] | null;
+            /** World Variants */
+            world_variants: {
+                [key: string]: components["schemas"]["WorldFactsOut"];
+            };
         };
         /** DomainSummary */
         DomainSummary: {
@@ -987,6 +1011,38 @@ export interface components {
             total: number | null;
         };
         /**
+         * PartIn
+         * @description A part relationship to attach to a concept's default world record.
+         */
+        PartIn: {
+            /** Count */
+            count?: number | null;
+            /** Part Id */
+            part_id: number;
+            /**
+             * Role
+             * @default
+             */
+            role: string;
+        };
+        /**
+         * PartOut
+         * @description One typical structural part of a concept.
+         */
+        PartOut: {
+            /** Concept Id */
+            concept_id: number;
+            /** Count */
+            count: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @default
+             */
+            role: string;
+        };
+        /**
          * Place
          * @description A country, continent or nation. `name` is what it is called first; `common` are the everyday words for it.
          */
@@ -1203,6 +1259,87 @@ export interface components {
             path: string;
             /** Version */
             version: string;
+        };
+        /**
+         * WorldFactsIn
+         * @description Full replacement of one `(concept_id, variant)` world record. Leave `parts` as None to preserve existing parts.
+         */
+        WorldFactsIn: {
+            /** Affordances */
+            affordances?: string[];
+            /**
+             * Basis
+             * @default typical
+             */
+            basis: string;
+            /** Friction */
+            friction?: number | null;
+            /** Mass Kg */
+            mass_kg?: number | null;
+            /** Measure */
+            measure?: string | null;
+            /** Parts */
+            parts?: components["schemas"]["PartIn"][] | null;
+            /** Restitution */
+            restitution?: number | null;
+            /** Shape Hint */
+            shape_hint?: string | null;
+            /** Size M */
+            size_m?: number | null;
+            /** Sound Actions */
+            sound_actions?: {
+                [key: string]: string;
+            };
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+            /** Typical Materials */
+            typical_materials?: string[];
+        };
+        /**
+         * WorldFactsOut
+         * @description World facts for one concept (and optional variant).
+         */
+        WorldFactsOut: {
+            /** Affordances */
+            affordances: string[];
+            /**
+             * Basis
+             * @default typical
+             */
+            basis: string;
+            /** Friction */
+            friction: number | null;
+            /** Mass Kg */
+            mass_kg: number | null;
+            /** Measure */
+            measure: string | null;
+            /** Parts */
+            parts: components["schemas"]["PartOut"][];
+            /** Restitution */
+            restitution: number | null;
+            /** Shape Hint */
+            shape_hint: string | null;
+            /** Size M */
+            size_m: number | null;
+            /** Sound Actions */
+            sound_actions: {
+                [key: string]: string;
+            };
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+            /** Typical Materials */
+            typical_materials: string[];
+            /**
+             * Variant
+             * @default
+             */
+            variant: string;
         };
     };
     responses: never;
@@ -1629,6 +1766,105 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConceptOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_concept_world_api_v1_concepts__id__world_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorldFactsOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_concept_world_api_v1_concepts__id__world_put: {
+        parameters: {
+            query?: {
+                variant?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorldFactsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorldFactsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_concept_world_api_v1_concepts__id__world_delete: {
+        parameters: {
+            query?: {
+                variant?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

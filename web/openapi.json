@@ -266,6 +266,23 @@
      "variants": {
       "title": "Variants",
       "type": "string"
+     },
+     "world": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/WorldFactsOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "world_variants": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/WorldFactsOut"
+      },
+      "title": "World Variants",
+      "type": "object"
      }
     },
     "required": [
@@ -281,7 +298,9 @@
      "variants",
      "names",
      "merged",
-     "pronunciation"
+     "pronunciation",
+     "world",
+     "world_variants"
     ],
     "title": "ConceptOut",
     "type": "object"
@@ -1643,6 +1662,74 @@
     "title": "Page[Word]",
     "type": "object"
    },
+   "PartIn": {
+    "description": "A part relationship to attach to a concept's default world record.",
+    "properties": {
+     "count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Count"
+     },
+     "part_id": {
+      "title": "Part Id",
+      "type": "integer"
+     },
+     "role": {
+      "default": "",
+      "maxLength": 40,
+      "title": "Role",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part_id"
+    ],
+    "title": "PartIn",
+    "type": "object"
+   },
+   "PartOut": {
+    "description": "One typical structural part of a concept.",
+    "properties": {
+     "concept_id": {
+      "title": "Concept Id",
+      "type": "integer"
+     },
+     "count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Count"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "role": {
+      "default": "",
+      "title": "Role",
+      "type": "string"
+     }
+    },
+    "required": [
+     "concept_id",
+     "name",
+     "role",
+     "count"
+    ],
+    "title": "PartOut",
+    "type": "object"
+   },
    "Place": {
     "description": "A country, continent or nation. `name` is what it is called first; `common` are the everyday words for it.",
     "properties": {
@@ -2222,6 +2309,255 @@
      "meanings"
     ],
     "title": "WordList",
+    "type": "object"
+   },
+   "WorldFactsIn": {
+    "description": "Full replacement of one `(concept_id, variant)` world record. Leave `parts` as None to preserve existing parts.",
+    "properties": {
+     "affordances": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Affordances",
+      "type": "array"
+     },
+     "basis": {
+      "default": "typical",
+      "title": "Basis",
+      "type": "string"
+     },
+     "friction": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Friction"
+     },
+     "mass_kg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mass Kg"
+     },
+     "measure": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Measure"
+     },
+     "parts": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/PartIn"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parts"
+     },
+     "restitution": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Restitution"
+     },
+     "shape_hint": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shape Hint"
+     },
+     "size_m": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size M"
+     },
+     "sound_actions": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Sound Actions",
+      "type": "object"
+     },
+     "source": {
+      "default": "",
+      "title": "Source",
+      "type": "string"
+     },
+     "typical_materials": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Typical Materials",
+      "type": "array"
+     }
+    },
+    "title": "WorldFactsIn",
+    "type": "object"
+   },
+   "WorldFactsOut": {
+    "description": "World facts for one concept (and optional variant).",
+    "properties": {
+     "affordances": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Affordances",
+      "type": "array"
+     },
+     "basis": {
+      "default": "typical",
+      "title": "Basis",
+      "type": "string"
+     },
+     "friction": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Friction"
+     },
+     "mass_kg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mass Kg"
+     },
+     "measure": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Measure"
+     },
+     "parts": {
+      "items": {
+       "$ref": "#/components/schemas/PartOut"
+      },
+      "title": "Parts",
+      "type": "array"
+     },
+     "restitution": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Restitution"
+     },
+     "shape_hint": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shape Hint"
+     },
+     "size_m": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size M"
+     },
+     "sound_actions": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Sound Actions",
+      "type": "object"
+     },
+     "source": {
+      "default": "",
+      "title": "Source",
+      "type": "string"
+     },
+     "typical_materials": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Typical Materials",
+      "type": "array"
+     },
+     "variant": {
+      "default": "",
+      "title": "Variant",
+      "type": "string"
+     }
+    },
+    "required": [
+     "variant",
+     "measure",
+     "size_m",
+     "mass_kg",
+     "shape_hint",
+     "restitution",
+     "friction",
+     "typical_materials",
+     "affordances",
+     "sound_actions",
+     "parts",
+     "basis",
+     "source"
+    ],
+    "title": "WorldFactsOut",
     "type": "object"
    }
   }
@@ -2851,6 +3187,148 @@
      }
     },
     "summary": "Post Concept Name"
+   }
+  },
+  "/api/v1/concepts/{id}/world": {
+   "delete": {
+    "operationId": "delete_concept_world_api_v1_concepts__id__world_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "variant",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 60,
+       "title": "Variant",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Concept World"
+   },
+   "get": {
+    "operationId": "get_concept_world_api_v1_concepts__id__world_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/WorldFactsOut"
+         },
+         "title": "Response Get Concept World Api V1 Concepts  Id  World Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Concept World"
+   },
+   "put": {
+    "operationId": "put_concept_world_api_v1_concepts__id__world_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "variant",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 60,
+       "title": "Variant",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WorldFactsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorldFactsOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Concept World"
    }
   },
   "/api/v1/find": {

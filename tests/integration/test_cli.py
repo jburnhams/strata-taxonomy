@@ -45,3 +45,14 @@ def test_the_command_line_runs_as_a_real_process(cli_subprocess: Cli, repo: Path
     assert "taxonomy 0.1.0" in cli_subprocess("doctor").stdout
     assert "imported 11 entries" in cli_subprocess("import", str(repo)).stdout
     assert "steer (for “nudge”)" in cli_subprocess("lookup", "nudge").stdout
+
+
+def test_world_seed_and_export_cli(cli: Cli, repo: Path, tmp_path: Path):
+    cli("import", str(repo))
+    sizes = tmp_path / "sizes.txt"
+    sizes.write_text("h 0.75 18 = table\n", encoding="utf-8")
+    r = cli("world", "seed-sizes", str(sizes), "--create-missing")
+    assert "1 created" in r.stdout
+    out = cli("world", "export", str(repo))
+    assert "1 physical records" in out.stdout
+    assert (repo / "data" / "world" / "physical.csv").is_file()

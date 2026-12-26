@@ -62,3 +62,21 @@ def test_an_agent_asks_the_same_server_over_mcp(server: str, cli: Cli, repo: Pat
     for path in ("/mcp", "/mcp/blind"):
         answer = McpHttpClient(server + path).call_tool("search_terms", {"words": "nudge"})
         assert answer["content"][0]["text"].startswith("- steer [agents/glossary/steer]")
+
+
+def test_world_facts_round_trip_over_http(server: str):
+    status, ensured = call(server, "POST", "/api/v1/concepts", {"name": "table", "category": "furniture"})
+    assert status == 200
+    cid = ensured["concept"]["id"]
+    status, saved = call(
+        server,
+        "PUT",
+        f"/api/v1/concepts/{cid}/world",
+        {"measure": "h", "size_m": 0.75, "mass_kg": 18.0, "affordances": ["support_surface"]},
+    )
+    assert (status, saved["size_m"]) == (200, 0.75)
+    assert call(server, "GET", f"/api/v1/concepts/{cid}/world")[1][0]["mass_kg"] == 18.0
+    assert call(server, "GET", "/api/v1/concepts")[1]["concepts"][-1]["world"]["size_m"] == 0.75
+    req = urllib.request.Request(f"{server}/api/v1/concepts/{cid}/world", method="DELETE")  # noqa: S310 - loopback
+    with urllib.request.urlopen(req, timeout=10) as r:  # noqa: S310 - loopback
+        assert r.status == 204

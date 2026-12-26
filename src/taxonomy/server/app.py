@@ -19,6 +19,7 @@ error answers ({detail, payload}) and the web app's pages. This app's own routes
     GET /api/v1/concepts/version      that version alone, for an app to ask whether its copy is current
     GET /api/v1/concepts/{id}         one concept
     POST, PATCH, DELETE under /api/v1/concepts   an app adds a concept or a name, corrects one or merges two
+    GET, PUT, DELETE /api/v1/concepts/{id}/world   physical and behavioural world facts for a concept (or variant)
     /mcp, /mcp/blind                  the same and the outside sources as MCP tools for agents (mcp_tools.py)
 
 The routes under /api/v1 are for other apps (Etch, threedee, Flashtap): a field there is added, never renamed or removed.
@@ -35,7 +36,7 @@ import os
 from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, Response
 from sqlalchemy.orm import Session
 from strata_python import web
 from strata_python.contracts import Page
@@ -52,6 +53,7 @@ from taxonomy import (
     vocabulary,
     wordlists,
     words,
+    world,
 )
 from taxonomy.server.mcp_tools import add_mcp
 
@@ -212,6 +214,28 @@ def create_app() -> FastAPI:
     @app.post("/api/v1/concepts/{id}/merge")
     def post_concept_merge(id: int, body: concepts.Merge, s: DbSession) -> concepts.ConceptOut:
         return concepts.merge(s, id, body.other, body.tags)
+
+    @app.get("/api/v1/concepts/{id}/world")
+    def get_concept_world(id: int, s: DbSession) -> list[world.WorldFactsOut]:
+        return world.list_for(s, id)
+
+    @app.put("/api/v1/concepts/{id}/world")
+    def put_concept_world(
+        id: int,
+        body: world.WorldFactsIn,
+        s: DbSession,
+        variant: Annotated[str, Query(max_length=world.MAX_VARIANT)] = "",
+    ) -> world.WorldFactsOut:
+        return world.put(s, id, body, variant=variant)
+
+    @app.delete("/api/v1/concepts/{id}/world", status_code=204)
+    def delete_concept_world(
+        id: int,
+        s: DbSession,
+        variant: Annotated[str, Query(max_length=world.MAX_VARIANT)] = "",
+    ) -> Response:
+        world.delete(s, id, variant=variant)
+        return Response(status_code=204)
 
     add_mcp(app, lambda: Session(records.engine()))
     web.add_web(app, STATIC, LANDING)  # last: its catch-all serves the web app at every other path
