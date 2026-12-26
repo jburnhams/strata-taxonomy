@@ -12,7 +12,19 @@ and on the shared Postgres; see strata-python's README, "Database"."""
 
 import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, MetaData, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    MetaData,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, MappedAsDataclass, mapped_column, relationship
 from strata_python.db import NAMING_CONVENTION
 from strata_python.db.vectors import Vector
@@ -215,6 +227,46 @@ class Concept(Base):
     names: Mapped[list["ConceptName"]] = relationship(
         cascade="all, delete-orphan", order_by="ConceptName.id", default_factory=list
     )
+    world_records: Mapped[list["ConceptWorld"]] = relationship(
+        cascade="all, delete-orphan", order_by="ConceptWorld.variant", default_factory=list
+    )
+
+
+class ConceptWorld(Base):
+    """Concept-level physical and behavioural world facts (typical dimensions, mass, materials, affordances and
+    canonical sound actions). `variant=""` is the default record for the concept; a non-empty variant (such as `"pug"`)
+    overrides it for that variant. `mass_kg=0.0` marks an immovable/static concept; `None` means unknown."""
+
+    __tablename__ = "concept_world"
+    __table_args__ = (UniqueConstraint("concept_id", "variant"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, init=False)
+    concept_id: Mapped[int] = mapped_column(ForeignKey("concepts.id", ondelete="CASCADE"), index=True, init=False)
+    variant: Mapped[str] = mapped_column(String(60), default="", server_default="")
+    measure: Mapped[str | None] = mapped_column(String(4), default=None)  # h, l or d
+    size_m: Mapped[float | None] = mapped_column(Float, default=None)
+    mass_kg: Mapped[float | None] = mapped_column(Float, default=None)
+    shape_hint: Mapped[str | None] = mapped_column(String(20), default=None)  # sphere, box, hull or compound
+    restitution: Mapped[float | None] = mapped_column(Float, default=None)
+    friction: Mapped[float | None] = mapped_column(Float, default=None)
+    typical_materials: Mapped[list[str]] = mapped_column(JSON, default_factory=list[str])
+    affordances: Mapped[list[str]] = mapped_column(JSON, default_factory=list[str])
+    sound_actions: Mapped[dict[str, str]] = mapped_column(JSON, default_factory=dict[str, str])
+    basis: Mapped[str] = mapped_column(String(20), default="typical", server_default="typical")
+    source: Mapped[str] = mapped_column(String(200), default="", server_default="")
+
+
+class ConceptPart(Base):
+    """Structural part relationship between two concepts (`whole` has typical `part` in `role`, optional `count`)."""
+
+    __tablename__ = "concept_parts"
+    __table_args__ = (UniqueConstraint("whole_id", "part_id", "role"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, init=False)
+    whole_id: Mapped[int] = mapped_column(ForeignKey("concepts.id", ondelete="CASCADE"), index=True)
+    part_id: Mapped[int] = mapped_column(ForeignKey("concepts.id", ondelete="CASCADE"), index=True)
+    role: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    count: Mapped[int | None] = mapped_column(Integer, default=None)
 
 
 class ConceptName(Base):

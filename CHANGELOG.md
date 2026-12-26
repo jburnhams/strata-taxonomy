@@ -2,6 +2,22 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
+## 2026-12-26 (concept-level world model)
+
+**Concept-level world model and four-app architecture (branch `feat/world-model`).**
+Asked for so `strata-taxonomy` owns concept-level world facts (dimensions, mass, shape/surface hints, typical materials, affordances, structural parts and canonical sound actions) for `strata-etch`, `strata-game` and live `flashtap`.
+
+- **new** `src/taxonomy/world.py`: controlled vocabularies (`MEASURES`, `SHAPES`, `AFFORDANCES`, `SOUND_EVENTS`, `BASES`), validation, `list_for`, `put`, `delete`, `migrate_on_merge`, `parse_sizes_text`, `seed_sizes` and `export_world`.
+- `src/taxonomy/models.py`: added `ConceptWorld` (`concept_world`) and `ConceptPart` (`concept_parts`), plus `Concept.world_records`.
+- **new** `src/taxonomy/migrations/20261226_62047352f9b1_concept_world_facts_and_parts.py`: migration for `concept_world` and `concept_parts`.
+- `src/taxonomy/concepts.py`: added additive `world` and `world_variants` fields to `ConceptOut`, batched world/part loading in `book()` and `one()`, world-snapshot tracking in `_snapshot()`, and merge migration in `_fold()`.
+- `src/taxonomy/server/app.py`: added `GET`/`PUT`/`DELETE /api/v1/concepts/{id}/world`.
+- `src/taxonomy/server/mcp_tools.py`: added read-only `read_world` MCP tool.
+- `src/taxonomy/cli.py`: added `taxonomy world seed-sizes` and `taxonomy world export`.
+- `web/openapi.json`, `web/src/api.generated.ts`: regenerated for the new routes and models.
+- `docs/master-plan.md`, `docs/overview.md`, `docs/implementation-plan.md`, `AGENTS.md`, `README.md`: documented the four-app architecture and world-model layer.
+- **new** `tests/unit/test_world.py`; updated `tests/integration/test_server_api.py` and `tests/integration/test_cli.py`.
+
 ## 2026-12-25 (pin Google AudioSet Ontology)
 
 **Google AudioSet Ontology added as a pinned outside source (branch `feat/audioset-outside`).**

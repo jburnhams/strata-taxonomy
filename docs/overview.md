@@ -18,7 +18,7 @@ Why the files stay: agents working in the cloud, the validators of other reposit
 
 ## Concepts
 
-An app with assets (Etch's pictures, threedee's models) keeps only a concept's id beside each one. The names, variants, meaning and description are here (`concepts.py`). A concept's variants are asset tags, not concepts of their own. The catalogue's rows come in with each import; the rest (flags, maps, models' things) apps add over `/api/v1/concepts`. That part is not in any published file yet, so the database's backup is what keeps it.
+An app with assets (Etch's pictures, 3D models and sounds) keeps only a concept's id beside each one. The names, variants, meaning and description are here (`concepts.py`), along with concept-level world facts (`world.py`: typical dimensions, mass, shape/surface hints, typical materials, affordances, structural parts and canonical sound actions, keeping `basis` and `source` and leaving unknowns `None`). A concept's variants are asset tags, not concepts of their own. The catalogue's rows come in with each import; the rest (flags, maps, models' things) apps add over `/api/v1/concepts`. That part is not in any published file yet, so the database's backup is what keeps it (`taxonomy world export` writes `data/world/physical.csv` and `parts.csv`).
 
 ## Import and export
 
@@ -40,5 +40,5 @@ Today in the repository's files. They will be written here, with the files as a 
 
 ## Left open on purpose
 
-- **What an entry is.** Decided on 2026-12-24: outside sources supply definitions and identifiers first, and links use published relations, tried on 44 agents terms before anything else ([master-plan.md](master-plan.md)). Still open: whether a word, its meanings and the things in the world are separate records, and whether a domain is more than a tag. The tables above are meant to be added to, not replaced, by the answer.
+- **What an entry is.** Decided on 2026-12-24: outside sources supply definitions and identifiers first, and links use published relations, tried on 44 agents terms before anything else ([master-plan.md](master-plan.md)). On 2026-12-26 the owner set the four-app split with `strata-taxonomy` owning the concept-level world model (`world.py`), `strata-etch` owning approved 2D/3D/sound assets, `strata-game` owning interactive `ignifx` (Babylon Lite + Havok + Rapier 2D) playgrounds, and `flashtap` reading live from `strata-taxonomy` and `strata-etch` (offline Worker player on hold). Still open: whether a word, its meanings and the things in the world are separate records, and whether a domain is more than a tag. The tables above are meant to be added to, not replaced, by the answer.
 - **The look.** The palette is the template's.

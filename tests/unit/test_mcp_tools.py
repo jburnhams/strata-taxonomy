@@ -16,8 +16,8 @@ Tools = Callable[..., tuple[str, bool]]
 def caller(url: str) -> Tools:
     client = McpHttpClient(url)
 
-    def call(name: str, **args: object) -> tuple[str, bool]:
-        answer = client.call_tool(name, args)
+    def call(tool: str, **args: object) -> tuple[str, bool]:
+        answer = client.call_tool(tool, args)
         return str(answer["content"][0]["text"]), bool(answer.get("isError"))
 
     return call
@@ -46,7 +46,14 @@ def base(
 
 def test_the_tools_read_only_and_answer_our_terms(base: str):
     tools = McpHttpClient(f"{base}/mcp").list_tools()
-    assert [t.name for t in tools] == ["search_terms", "read_term", "find_words", "search_outside", "read_outside"]
+    assert [t.name for t in tools] == [
+        "search_terms",
+        "read_term",
+        "find_words",
+        "search_outside",
+        "read_outside",
+        "read_world",
+    ]
     assert all((t.annotations or {}).get("readOnlyHint") for t in tools)
 
     call = caller(f"{base}/mcp")
@@ -93,3 +100,41 @@ def test_the_outside_sources(base: str, monkeypatch: pytest.MonkeyPatch):
     item = outside.Item(id="wd:Q7", label="agent", text="x" * 301)
     monkeypatch.setattr(outside, "wikidata_search", lambda words, limit: [item])
     assert call("search_outside", words="agent", source="wd")[0] == f"- agent [wd:Q7]: {'x' * 300}…"
+
+
+def test_read_world_tool(base: str):
+    from taxonomy import concepts, db, world
+
+    call = caller(f"{base}/mcp")
+    assert call("read_world")[1]
+    assert call("read_world", name="table", concept_id=1)[1]
+    assert call("read_world", name="unicorn")[1]
+    with db.session() as s:
+        table = concepts.ensure(s, concepts.NewConcept(name="table", category="furniture")).concept
+        leg = concepts.ensure(s, concepts.NewConcept(name="leg", category="furniture")).concept
+        assert "no world facts recorded" in call("read_world", concept_id=table.id)[0]
+        world.put(
+            s,
+            table.id,
+            world.WorldFactsIn(
+                measure="h",
+                size_m=0.75,
+                mass_kg=18.0,
+                shape_hint="compound",
+                restitution=0.0,
+                friction=0.6,
+                typical_materials=["wood"],
+                affordances=["support_surface"],
+                sound_actions={"impact": "knock"},
+                parts=[world.PartIn(part_id=leg.id, role="support", count=4)],
+                source="lab",
+            ),
+        )
+    text, is_err = call("read_world", name="table")
+    assert not is_err
+    assert "table [concept" in text
+    assert "h=0.75 m" in text
+    assert "mass=18 kg" in text
+    assert "restitution=0" in text
+    assert "friction=0.6" in text
+    assert "4\u00d7 leg" in text

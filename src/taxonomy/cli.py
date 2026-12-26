@@ -28,6 +28,7 @@ from taxonomy import (
     vocabulary,
     wordlists,
     words,
+    world,
 )
 
 if TYPE_CHECKING:
@@ -211,6 +212,21 @@ def cmd_outside(args: argparse.Namespace) -> int:
     return 0 if found else 1
 
 
+def cmd_world(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        if args.do == "seed-sizes":
+            text = Path(args.file).read_text(encoding="utf-8")
+            report = world.seed_sizes(s, text, source=args.source, create_missing=args.create_missing)
+            print(
+                f"seeded sizes: {report.matched} matched, {report.created} created, "
+                f"{report.updated} updated, {len(report.skipped)} skipped"
+            )
+            return 0
+        physical, parts = world.export_world(s, folder(args))
+    print(f"exported {physical} physical records and {parts} part links")
+    return 0
+
+
 def cmd_pronunciations(args: argparse.Namespace) -> int:
     if args.do == "fetch":
         pronunciation.fetch()
@@ -367,6 +383,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     out = acts.add_parser("export", help="write data/pronunciations into a taxonomies checkout")
     out.add_argument("checkout", nargs="?")
     r.set_defaults(fn=said(cmd_pronunciations))
+    wd = sub.add_parser("world", help="seed or export concept-level physical and behavioural world facts")
+    wacts = wd.add_subparsers(dest="do", required=True)
+    ws = wacts.add_parser("seed-sizes", help="seed dimensions and masses from a sizes.txt file")
+    ws.add_argument("file", help="path to sizes.txt")
+    ws.add_argument("--source", default="sizes.txt", help="provenance label stored on seeded rows")
+    ws.add_argument("--create-missing", action="store_true", help="create concepts that do not exist yet")
+    we = wacts.add_parser("export", help="write data/world/physical.csv and parts.csv into a taxonomies checkout")
+    we.add_argument("checkout", nargs="?", help="folder of the taxonomies checkout (default: the checkout setting)")
+    wd.set_defaults(fn=said(cmd_world))
     shared.add_set(sub, settings.SETTINGS)
     shared.add_serve(sub, run_server, default_port=8378)
     shared.add_openapi(sub, create_app)

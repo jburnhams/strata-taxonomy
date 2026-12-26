@@ -20,7 +20,8 @@ from strata_python.clients.taxonomy import name_table
 from strata_python.contracts import ApiModel
 
 from taxonomy import pronunciation
-from taxonomy.models import Concept, ConceptName, Domain, Entry, File, Revision, Use
+from taxonomy import world as world_facts
+from taxonomy.models import Concept, ConceptName, ConceptWorld, Domain, Entry, File, Revision, Use
 
 CATALOGUE = "domains/pictures/concepts.csv"
 # A `keyword` is a search word ("car" for an aerial tramway): it finds a concept in a search and never answers for it.
@@ -52,6 +53,8 @@ class ConceptOut(ApiModel):
     names: list[Name]
     merged: dict[int, str]
     pronunciation: str | None  # British IPA of the name
+    world: world_facts.WorldFactsOut | None = None
+    world_variants: dict[str, world_facts.WorldFactsOut] = Field(default_factory=dict[str, world_facts.WorldFactsOut])
 
 
 class Book(ApiModel):
@@ -133,6 +136,37 @@ def _moved(db: Session) -> None:
     db.execute(update(Revision).where(Revision.id == 1).values(number=Revision.number + 1))
 
 
+def lock(db: Session) -> None:
+    _lock(db)
+
+
+def moved(db: Session) -> None:
+    _moved(db)
+
+
+def get(db: Session, concept_id: int) -> Concept:
+    return _get(db, concept_id)
+
+
+def live(db: Session, concept_id: int) -> Concept:
+    """An unmerged concept for mutation; rejects merged ids so a delayed write cannot hit the wrong record."""
+    raw = db.get(Concept, concept_id)
+    if raw is None:
+        raise KeyError(f"There is no concept {concept_id}.")
+    if raw.merged_into is not None:
+        target = _get(db, concept_id)
+        tags = f" (variant {raw.merged_tags!r})" if raw.merged_tags else ""
+        raise ValueError(
+            f"Concept {concept_id} was merged into concept {target.id} ({target.name!r}){tags}; "
+            f"update concept {target.id} directly."
+        )
+    return raw
+
+
+def named(db: Session, name: str, *, strict: bool = False) -> tuple[Concept, str] | None:
+    return _named(db, name, strict)
+
+
 def _text(value: str, limit: int = NAME_LIMIT) -> str:
     clean = clean_name(value)
     if "\x00" in clean or len(clean) > limit:
@@ -163,11 +197,23 @@ def _add_name(concept: Concept, name: Name, filed: bool = False) -> bool:
 
 
 def _all(db: Session) -> list[Concept]:
-    q = select(Concept).options(selectinload(Concept.names)).order_by(Concept.id)
+    q = select(Concept).options(selectinload(Concept.names), selectinload(Concept.world_records)).order_by(Concept.id)
     return list(db.scalars(q.execution_options(populate_existing=True)))
 
 
-def _out(c: Concept, merged: dict[int, str], said: Callable[[str, str], str | None]) -> ConceptOut:
+def _out(
+    c: Concept,
+    merged: dict[int, str],
+    said: Callable[[str, str], str | None],
+    parts: Sequence[world_facts.PartOut] = (),
+) -> ConceptOut:
+    default_world: world_facts.WorldFactsOut | None = None
+    variants: dict[str, world_facts.WorldFactsOut] = {}
+    for row in c.world_records:
+        if row.variant == "":
+            default_world = world_facts.to_out(row, parts)
+        else:
+            variants[row.variant] = world_facts.to_out(row)
     return ConceptOut(
         id=c.id,
         name=c.name,
@@ -182,6 +228,8 @@ def _out(c: Concept, merged: dict[int, str], said: Callable[[str, str], str | No
         names=[Name(text=n.text, tags=n.tags, source=n.source) for n in c.names],
         merged=merged,
         pronunciation=said(c.name, c.meaning),
+        world=default_world,
+        world_variants=variants,
     )
 
 
@@ -189,6 +237,7 @@ def book(db: Session) -> Book:
     while True:  # read again if a change landed between the rows and their version
         at = version(db)
         rows = _all(db)
+        parts = world_facts.load_parts(db, (c.id for c in rows if c.merged_into is None))
         if version(db) == at:
             break
     merged: dict[int, dict[int, str]] = {}
@@ -196,7 +245,7 @@ def book(db: Session) -> Book:
         if c.merged_into is not None:
             merged.setdefault(c.merged_into, {})[c.id] = c.merged_tags
     said = pronunciation.sayer()
-    out = [_out(c, merged.get(c.id, {}), said) for c in rows if c.merged_into is None]
+    out = [_out(c, merged.get(c.id, {}), said, parts.get(c.id, ())) for c in rows if c.merged_into is None]
     return Book(version=at, concepts=out, called=name_table(out))
 
 
@@ -213,7 +262,8 @@ def _get(db: Session, concept_id: int) -> Concept:
 def one(db: Session, concept_id: int) -> ConceptOut:
     c = _get(db, concept_id)
     q = select(Concept.id, Concept.merged_tags).where(Concept.merged_into == c.id)
-    return _out(c, {r.id: r.merged_tags for r in db.execute(q)}, pronunciation.sayer())
+    parts = world_facts.load_parts(db, [c.id]).get(c.id, ())
+    return _out(c, {r.id: r.merged_tags for r in db.execute(q)}, pronunciation.sayer(), parts)
 
 
 def _named(db: Session, name: str, strict: bool) -> tuple[Concept, str] | None:
@@ -328,6 +378,7 @@ def _fold(db: Session, c: Concept, other: Concept, given: str) -> None:
     other.names = []
     for older in db.scalars(select(Concept).where(Concept.merged_into == other.id)):
         older.merged_into, older.merged_tags = c.id, with_tags(older.merged_tags)
+    world_facts.migrate_on_merge(db, c, other, given)
     other.merged_into, other.merged_tags = c.id, given
 
 
@@ -507,6 +558,23 @@ def sync(db: Session) -> int:
     return len(owners)
 
 
+def _world_key(r: ConceptWorld) -> tuple[object, ...]:
+    return (
+        r.variant,
+        r.measure,
+        r.size_m,
+        r.mass_kg,
+        r.shape_hint,
+        r.restitution,
+        r.friction,
+        tuple(r.typical_materials),
+        tuple(r.affordances),
+        tuple(sorted(r.sound_actions.items())),
+        r.basis,
+        r.source,
+    )
+
+
 def _snapshot(rows: Iterable[Concept]) -> set[tuple[object, ...]]:
     """All the concepts say, to tell whether a sync changed any of it."""
     return {
@@ -517,6 +585,7 @@ def _snapshot(rows: Iterable[Concept]) -> set[tuple[object, ...]]:
             c.merged_tags,
             *(getattr(c, f) for f in TEXT_FIELDS),
             tuple(sorted((n.text, n.tags, n.source) for n in c.names)),
+            tuple(sorted(_world_key(r) for r in c.world_records)),
         )
         for c in rows
     }
