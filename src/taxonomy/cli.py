@@ -238,6 +238,13 @@ def cmd_world(args: argparse.Namespace) -> int:
                 f"{report.updated} updated, {len(report.skipped)} skipped"
             )
             return 0
+        if args.do == "seed-basics":
+            report = world.seed_basics(s, source=args.source)
+            print(
+                f"seeded basics: {report.matched} matched, {report.updated} updated, "
+                f"{report.parts_added} parts added, {len(report.skipped)} skipped"
+            )
+            return 0
         physical, parts = world.export_world(s, folder(args))
     print(f"exported {physical} physical records and {parts} part links")
     return 0
@@ -409,6 +416,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     ws.add_argument("file", help="path to sizes.txt")
     ws.add_argument("--source", default="sizes.txt", help="provenance label stored on seeded rows")
     ws.add_argument("--create-missing", action="store_true", help="create concepts that do not exist yet")
+    wb = wacts.add_parser("seed-basics", help="seed curated affordances, wear slots, actions, sounds and parts")
+    wb.add_argument("--source", default="curated basics", help="provenance label for newly created rows")
     we = wacts.add_parser("export", help="write data/world/physical.csv and parts.csv into a taxonomies checkout")
     we.add_argument("checkout", nargs="?", help="folder of the taxonomies checkout (default: the checkout setting)")
     wd.set_defaults(fn=said(cmd_world))

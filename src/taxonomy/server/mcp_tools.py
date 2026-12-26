@@ -208,6 +208,8 @@ def _add(
                     f"friction={r.friction:g}" if r.friction is not None else "",
                     f"materials={', '.join(r.typical_materials)}" if r.typical_materials else "",
                     f"affordances={', '.join(r.affordances)}" if r.affordances else "",
+                    f"wear_slot={r.wear_slot}" if r.wear_slot else "",
+                    f"actions={', '.join(r.actions)}" if r.actions else "",
                     f"sounds={', '.join(f'{k}:{v}' for k, v in sorted(r.sound_actions.items()))}"
                     if r.sound_actions
                     else "",

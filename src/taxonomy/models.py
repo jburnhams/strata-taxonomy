@@ -255,6 +255,8 @@ class ConceptWorld(Base):
     # Null is none recorded: Postgres cannot compare a JSON server default, so the column is nullable instead.
     usual_colours: Mapped[list[str] | None] = mapped_column(JSON, default=None)
     affordances: Mapped[list[str]] = mapped_column(JSON, default_factory=list[str])
+    wear_slot: Mapped[str | None] = mapped_column(String(20), default=None)  # head, eyes, neck, body, hands or feet
+    actions: Mapped[list[str] | None] = mapped_column(JSON, default=None)  # natural movements; None means unrecorded
     sound_actions: Mapped[dict[str, str]] = mapped_column(JSON, default_factory=dict[str, str])
     basis: Mapped[str] = mapped_column(String(20), default="typical", server_default="typical")
     source: Mapped[str] = mapped_column(String(200), default="", server_default="")

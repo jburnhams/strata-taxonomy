@@ -35,7 +35,9 @@ def test_put_list_delete_and_book_inclusion(held: Session):
             restitution=0.1,
             friction=0.6,
             typical_materials=["Wood", "wood", " metal "],
-            affordances=["support surface", "immovable"],
+            affordances=["support surface", "holdable", "immovable"],
+            wear_slot="hands",
+            actions=["Walk", "jump", "jump"],
             sound_actions={"impact": "knock"},
             parts=[world.PartIn(part_id=leg.id, role="support", count=4)],
             basis="measured",
@@ -44,7 +46,9 @@ def test_put_list_delete_and_book_inclusion(held: Session):
     )
     assert saved.variant == ""
     assert saved.typical_materials == ["metal", "wood"]
-    assert saved.affordances == ["immovable", "support_surface"]
+    assert saved.affordances == ["holdable", "immovable", "support_surface"]
+    assert saved.wear_slot == "hands"
+    assert saved.actions == ["jump", "walk"]
     assert saved.sound_actions == {"impact": "knock"}
     assert [(p.concept_id, p.name, p.role, p.count) for p in saved.parts] == [(leg.id, "leg", "support", 4)]
     assert concepts.version(held) > before
@@ -100,6 +104,8 @@ def test_put_list_delete_and_book_inclusion(held: Session):
         (world.WorldFactsIn(source="x" * 201), "", "source"),
         (world.WorldFactsIn(typical_materials=["x" * 61]), "", "Material"),
         (world.WorldFactsIn(affordances=["fly"]), "", "affordance"),
+        (world.WorldFactsIn(wear_slot="nose"), "", "wear_slot"),
+        (world.WorldFactsIn(actions=["x" * 61]), "", "Action"),
         (world.WorldFactsIn(sound_actions={"bark": "woof"}), "", "sound event"),
         (world.WorldFactsIn(sound_actions={"vocal": ""}), "", "sound action"),
         (world.WorldFactsIn(parts=[]), "small", "default concept record"),
@@ -211,6 +217,8 @@ def test_merge_scopes_tagged_default_and_preserves_conflicts(held: Session):
             mass_kg=25.0,
             typical_materials=["iron"],
             affordances=["rollable"],
+            wear_slot="body",
+            actions=["roll"],
             sound_actions={"impact": "thud"},
             source="catalogue",
             parts=[world.PartIn(part_id=wheel.id, role="rim", count=4)],
@@ -222,6 +230,8 @@ def test_merge_scopes_tagged_default_and_preserves_conflicts(held: Session):
     assert after_fill.world.mass_kg == 25.0
     assert after_fill.world.typical_materials == ["iron", "wood"]
     assert after_fill.world.affordances == ["rollable"]
+    assert after_fill.world.wear_slot == "body"
+    assert after_fill.world.actions == ["roll"]
     assert after_fill.world.sound_actions == {"move": "creak", "impact": "thud"}
     assert after_fill.world.source == "catalogue"
     assert [(p.name, p.role, p.count) for p in after_fill.world.parts] == [("wheel", "rim", 4)]
@@ -368,5 +378,45 @@ def test_http_routes_and_cli(
     sizes_file.write_text("h 0.9 5 = chair\n", encoding="utf-8")
     assert cli.main(["world", "seed-sizes", str(sizes_file), "--source", "test"]) == 0
     assert "seeded sizes: 1 matched" in capsys.readouterr().out
+    assert cli.main(["world", "seed-basics", "--source", "test-basics"]) == 0
+    assert "seeded basics: 1 matched" in capsys.readouterr().out
     assert cli.main(["world", "export", str(repo)]) == 0
     assert "exported 1 physical records and 0 part links" in capsys.readouterr().out
+
+
+def test_seed_basics_merges_and_preserves_measured_and_idempotent(held: Session):
+    bear = concepts.ensure(held, concepts.NewConcept(name="bear", category="animals")).concept
+    head = concepts.ensure(held, concepts.NewConcept(name="head", category="body")).concept
+    hat = concepts.ensure(held, concepts.NewConcept(name="top hat", category="clothing")).concept
+    robot = concepts.ensure(held, concepts.NewConcept(name="robot", category="toys")).concept
+    frog = concepts.ensure(held, concepts.NewConcept(name="frog", category="animals")).concept
+
+    world.put(held, bear.id, world.WorldFactsIn(measure="h", size_m=1.5, mass_kg=130.0, source="etch sizes.txt"))
+    world.put(held, frog.id, world.WorldFactsIn(measure="h", size_m=0.08, mass_kg=0.05, basis="measured", source="lab"))
+
+    first = world.seed_basics(held, source="curated basics")
+    assert first.matched >= 4
+    assert "frog" in first.skipped  # measured record left untouched
+    assert first.parts_added >= 1
+
+    bear_w = concepts.one(held, bear.id).world
+    assert bear_w is not None
+    assert (bear_w.size_m, bear_w.mass_kg) == (1.5, 130.0)
+    assert "living" in bear_w.affordances
+    assert "eat" in bear_w.actions
+    assert bear_w.sound_actions["vocal"] == "growl"
+    assert [(p.concept_id, p.name, p.role) for p in bear_w.parts] == [(head.id, "head", "body")]
+
+    hat_w = concepts.one(held, hat.id).world
+    assert hat_w is not None
+    assert hat_w.wear_slot == "head"
+    assert "wearable" in hat_w.affordances
+    assert "holdable" in hat_w.affordances
+
+    robot_w = concepts.one(held, robot.id).world
+    assert robot_w is not None
+    assert "eat" not in robot_w.actions
+
+    # Second run is a clean no-op.
+    second = world.seed_basics(held, source="curated basics")
+    assert (second.updated, second.parts_added) == (0, 0)
