@@ -2,6 +2,13 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
+## 2026-12-26 (imported things keep their colour)
+
+The live proposals offered to paint animals and plants any colour.
+
+- `src/taxonomy/colouring.py`: a concept with no category is read by its catalogue row's `flashtap_category`, which an import never copied onto the concept. Corrects the colouring entry: nature from the catalogue did not keep its colour.
+- `tests/unit/test_colouring.py`.
+
 ## 2026-12-26 (concept-level world model)
 
 **What colours a thing may be.** So apps know what they may repaint without keeping such facts themselves.
