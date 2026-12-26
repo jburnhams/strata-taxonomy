@@ -208,7 +208,7 @@ def to_out(row: ConceptWorld, parts: Sequence[PartOut] = ()) -> WorldFactsOut:
         material_family=row.material_family,
         density_kg_m3=row.density_kg_m3,
         typical_materials=list(row.typical_materials),
-        usual_colours=list(row.usual_colours),
+        usual_colours=list(row.usual_colours or []),
         affordances=list(row.affordances),
         sound_actions=dict(row.sound_actions),
         parts=list(parts) if row.variant == "" else [],
@@ -392,7 +392,7 @@ def _merge_world_blanks(surviving: ConceptWorld, incoming: ConceptWorld) -> None
     if incoming.typical_materials:
         surviving.typical_materials = sorted({*surviving.typical_materials, *incoming.typical_materials})
     if incoming.usual_colours and not surviving.usual_colours:
-        surviving.usual_colours = list(incoming.usual_colours)
+        surviving.usual_colours = list(incoming.usual_colours or [])
     if incoming.affordances:
         surviving.affordances = sorted({*surviving.affordances, *incoming.affordances})
     if incoming.sound_actions:
@@ -624,7 +624,7 @@ def export_world(db: Session, checkout_folder: str | Path) -> tuple[int, int]:
                 "material_family": r.material_family or "",
                 "density_kg_m3": _fmt_num(r.density_kg_m3),
                 "typical_materials": "|".join(sorted(r.typical_materials)),
-                "usual_colours": "|".join(r.usual_colours),
+                "usual_colours": "|".join(r.usual_colours or []),
                 "affordances": "|".join(sorted(r.affordances)),
                 "sound_actions": _fmt_sounds(r.sound_actions),
                 "basis": r.basis,
