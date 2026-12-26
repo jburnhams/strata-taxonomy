@@ -8,7 +8,7 @@ actual joints) stay in strata-etch; live scene-instance state stays in runtime a
 import math
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import Literal
+from typing import Literal, TypedDict
 
 from pydantic import Field
 from sqlalchemy import delete as sql_delete
@@ -32,9 +32,11 @@ Affordance = Literal[
     "edible",
     "living",
     "wearable",
+    "holdable",
     "tool",
     "immovable",
 ]
+WearSlot = Literal["head", "eyes", "neck", "body", "hands", "feet"]
 SoundEvent = Literal["vocal", "impact", "move", "use", "ambient"]
 Basis = Literal["measured", "typical", "estimate"]
 
@@ -49,9 +51,11 @@ AFFORDANCES: tuple[str, ...] = (
     "edible",
     "living",
     "wearable",
+    "holdable",
     "tool",
     "immovable",
 )
+WEAR_SLOTS: tuple[str, ...] = ("head", "eyes", "neck", "body", "hands", "feet")
 SOUND_EVENTS: tuple[str, ...] = ("vocal", "impact", "move", "use", "ambient")
 BASES: tuple[str, ...] = ("measured", "typical", "estimate")
 
@@ -97,6 +101,8 @@ class WorldFactsOut(ApiModel):
     # What colours it comes in; empty is not recorded (`colouring.py`).
     usual_colours: list[str] = Field(default_factory=list[str])
     affordances: list[str] = Field(default_factory=list[str])
+    wear_slot: str | None = None
+    actions: list[str] = Field(default_factory=list[str])
     sound_actions: dict[str, str] = Field(default_factory=dict[str, str])
     parts: list[PartOut] = Field(default_factory=list[PartOut])
     basis: str = "typical"
@@ -119,6 +125,8 @@ class WorldFactsIn(ApiModel):
     # What colours it comes in; empty is not recorded (`colouring.py`).
     usual_colours: list[str] = Field(default_factory=list[str])
     affordances: list[str] = Field(default_factory=list[str])
+    wear_slot: str | None = None
+    actions: list[str] = Field(default_factory=list[str])
     sound_actions: dict[str, str] = Field(default_factory=dict[str, str])
     parts: list[PartIn] | None = None
     basis: str = "typical"
@@ -134,6 +142,15 @@ class SeedSizesReport(ApiModel):
     skipped: list[str]
 
 
+class SeedBasicsReport(ApiModel):
+    """Summary of non-destructively seeding curated affordances, wear slots, actions, sounds and parts."""
+
+    matched: int
+    updated: int
+    parts_added: int
+    skipped: list[str]
+
+
 def _clean_variant(variant: str) -> str:
     clean = clean_name(variant)
     if "\x00" in clean or len(clean) > MAX_VARIANT:
@@ -146,7 +163,9 @@ def _check_finite(value: float | None, name: str) -> None:
         raise ValueError(f"{name} must be a finite number.")
 
 
-def _validate(body: WorldFactsIn, variant: str) -> tuple[list[str], list[str], dict[str, str], str]:
+def _validate(
+    body: WorldFactsIn, variant: str
+) -> tuple[list[str], list[str], str | None, list[str], dict[str, str], str]:
     if body.measure is not None and body.measure not in MEASURES:
         raise ValueError(f"measure must be one of {', '.join(MEASURES)}, not {body.measure!r}.")
     _check_finite(body.size_m, "size_m")
@@ -182,6 +201,16 @@ def _validate(body: WorldFactsIn, variant: str) -> tuple[list[str], list[str], d
         affordances.append(item)
     affordances = sorted(set(affordances))
 
+    wear_slot_raw = clean_name(body.wear_slot or "")
+    if wear_slot_raw and wear_slot_raw not in WEAR_SLOTS:
+        raise ValueError(f"wear_slot must be one of {', '.join(WEAR_SLOTS)}, not {body.wear_slot!r}.")
+    wear_slot = wear_slot_raw or None
+
+    actions = sorted({a for raw in body.actions if (a := clean_name(raw).replace(" ", "_"))})
+    for a in actions:
+        if len(a) > MAX_ITEM:
+            raise ValueError(f"Action {a[:40]!r} is at most {MAX_ITEM} characters.")
+
     sound_actions: dict[str, str] = {}
     for event, action in body.sound_actions.items():
         ev = clean_name(event)
@@ -194,7 +223,7 @@ def _validate(body: WorldFactsIn, variant: str) -> tuple[list[str], list[str], d
 
     if variant and body.parts is not None:
         raise ValueError("Parts belong on the default concept record (variant=''), not on a variant override.")
-    return materials, affordances, sound_actions, source
+    return materials, affordances, wear_slot, actions, sound_actions, source
 
 
 def to_out(row: ConceptWorld, parts: Sequence[PartOut] = ()) -> WorldFactsOut:
@@ -211,6 +240,8 @@ def to_out(row: ConceptWorld, parts: Sequence[PartOut] = ()) -> WorldFactsOut:
         typical_materials=list(row.typical_materials),
         usual_colours=list(row.usual_colours or []),
         affordances=list(row.affordances),
+        wear_slot=row.wear_slot,
+        actions=list(row.actions or []),
         sound_actions=dict(row.sound_actions),
         parts=list(parts) if row.variant == "" else [],
         basis=row.basis,
@@ -280,7 +311,7 @@ def put(db: Session, concept_id: int, body: WorldFactsIn, *, variant: str = "") 
     concepts.lock(db)
     c = concepts.live(db, concept_id)
     clean_variant = _clean_variant(variant)
-    materials, affordances, sound_actions, source = _validate(body, clean_variant)
+    materials, affordances, wear_slot, actions, sound_actions, source = _validate(body, clean_variant)
     colours = list(dict.fromkeys(t for c in body.usual_colours if (t := clean_name(c))))
     if any(len(c) > MAX_COLOUR for c in colours):
         raise ValueError(f"A colour is at most {MAX_COLOUR} characters.")
@@ -305,6 +336,8 @@ def put(db: Session, concept_id: int, body: WorldFactsIn, *, variant: str = "") 
     row.typical_materials = materials
     row.usual_colours = colours
     row.affordances = affordances
+    row.wear_slot = wear_slot
+    row.actions = actions
     row.sound_actions = sound_actions
     row.basis = body.basis
     row.source = source
@@ -343,6 +376,7 @@ _SCALAR_WORLD_FIELDS = (
     "friction",
     "material_family",
     "density_kg_m3",
+    "wear_slot",
 )
 
 
@@ -396,6 +430,9 @@ def _merge_world_blanks(surviving: ConceptWorld, incoming: ConceptWorld) -> None
         surviving.usual_colours = list(incoming.usual_colours or [])
     if incoming.affordances:
         surviving.affordances = sorted({*surviving.affordances, *incoming.affordances})
+    if incoming.actions:
+        merged_actions: list[str] = sorted({*(surviving.actions or []), *incoming.actions})
+        surviving.actions = merged_actions
     if incoming.sound_actions:
         merged_sounds = dict(surviving.sound_actions)
         for event, action in incoming.sound_actions.items():
@@ -576,6 +613,359 @@ def seed_sizes(
     return SeedSizesReport(matched=matched, created=created, updated=updated, skipped=skipped)
 
 
+_PartSpec = tuple[str, str, int | None]  # (part concept name, role, count)
+
+
+class _BasicSpec(TypedDict, total=False):
+    typical_materials: tuple[str, ...]
+    affordances: tuple[str, ...]
+    wear_slot: str
+    actions: tuple[str, ...]
+    sound_actions: dict[str, str]
+    parts: tuple[_PartSpec, ...]
+
+
+# Curated everyday affordances, wear slots, natural actions, canonical sound actions and structural parts
+# for common animals, characters and props. Kept strictly non-destructive in `seed_basics()`.
+BASIC_WORLD_FACTS: Mapping[str, _BasicSpec] = {
+    "bear": {
+        "affordances": ("living",),
+        "actions": ("walk", "jump", "dance", "sleep", "sit", "eat", "drop", "wear", "ride"),
+        "sound_actions": {"vocal": "growl", "move": "walk"},
+        "parts": (
+            ("head", "body", 1),
+            ("eye", "sense", 2),
+            ("mouth", "face", 1),
+            ("paw", "limb", 4),
+            ("foot", "support", 2),
+        ),
+    },
+    "frog": {
+        "affordances": ("living", "holdable"),
+        "actions": ("walk", "jump", "swim", "dance", "sleep", "sit", "eat", "drop", "wear"),
+        "sound_actions": {"vocal": "croak", "move": "jump"},
+        "parts": (("head", "body", 1), ("eye", "sense", 2), ("mouth", "face", 1), ("foot", "support", 2)),
+    },
+    "duck": {
+        "affordances": ("living", "holdable"),
+        "actions": ("walk", "jump", "swim", "fly", "dance", "sleep", "sit", "eat", "drop", "wear"),
+        "sound_actions": {"vocal": "quack", "move": "flap"},
+        "parts": (
+            ("head", "body", 1),
+            ("eye", "sense", 2),
+            ("beak", "face", 1),
+            ("wing", "limb", 2),
+            ("foot", "support", 2),
+        ),
+    },
+    "cat": {
+        "affordances": ("living", "holdable"),
+        "actions": ("walk", "jump", "dance", "sleep", "sit", "eat", "drop", "wear"),
+        "sound_actions": {"vocal": "meow", "move": "walk"},
+        "parts": (
+            ("head", "body", 1),
+            ("eye", "sense", 2),
+            ("mouth", "face", 1),
+            ("paw", "limb", 4),
+            ("tail", "balance", 1),
+        ),
+    },
+    "dog": {
+        "affordances": ("living",),
+        "actions": ("walk", "jump", "swim", "dance", "sleep", "sit", "eat", "drop", "wear"),
+        "sound_actions": {"vocal": "bark", "move": "walk"},
+        "parts": (
+            ("head", "body", 1),
+            ("eye", "sense", 2),
+            ("mouth", "face", 1),
+            ("paw", "limb", 4),
+            ("tail", "balance", 1),
+        ),
+    },
+    "elephant": {
+        "affordances": ("living", "rideable"),
+        "actions": ("walk", "dance", "sleep", "sit", "eat", "drop", "wear"),
+        "sound_actions": {"vocal": "call", "move": "thud"},
+        "parts": (
+            ("head", "body", 1),
+            ("eye", "sense", 2),
+            ("trunk", "limb", 1),
+            ("leg", "support", 4),
+            ("ear", "sense", 2),
+        ),
+    },
+    "rabbit": {
+        "affordances": ("living", "holdable"),
+        "actions": ("walk", "jump", "dance", "sleep", "sit", "eat", "drop", "wear"),
+        "sound_actions": {"vocal": "squeak", "move": "jump"},
+        "parts": (("head", "body", 1), ("eye", "sense", 2), ("ear", "sense", 2), ("paw", "limb", 4)),
+    },
+    "owl": {
+        "affordances": ("living",),
+        "actions": ("fly", "sleep", "sit", "eat", "sing"),
+        "sound_actions": {"vocal": "hoot", "move": "flap"},
+        "parts": (("head", "body", 1), ("eye", "sense", 2), ("beak", "face", 1), ("wing", "limb", 2)),
+    },
+    "pig": {
+        "affordances": ("living",),
+        "actions": ("walk", "jump", "dance", "sleep", "sit", "eat"),
+        "sound_actions": {"vocal": "oink", "move": "walk"},
+        "parts": (("head", "body", 1), ("eye", "sense", 2), ("leg", "support", 4), ("tail", "balance", 1)),
+    },
+    "sheep": {
+        "affordances": ("living",),
+        "actions": ("walk", "jump", "sleep", "sit", "eat"),
+        "sound_actions": {"vocal": "bleat", "move": "walk"},
+        "parts": (("head", "body", 1), ("eye", "sense", 2), ("leg", "support", 4)),
+    },
+    "cow": {
+        "affordances": ("living",),
+        "actions": ("walk", "sleep", "sit", "eat"),
+        "sound_actions": {"vocal": "moo", "move": "walk"},
+        "parts": (("head", "body", 1), ("eye", "sense", 2), ("leg", "support", 4), ("tail", "balance", 1)),
+    },
+    "lion": {
+        "affordances": ("living",),
+        "actions": ("walk", "jump", "sleep", "sit", "eat"),
+        "sound_actions": {"vocal": "roar", "move": "walk"},
+        "parts": (("head", "body", 1), ("eye", "sense", 2), ("paw", "limb", 4), ("tail", "balance", 1)),
+    },
+    "mouse": {
+        "affordances": ("living", "holdable"),
+        "actions": ("walk", "jump", "sleep", "sit", "eat"),
+        "sound_actions": {"vocal": "squeak", "move": "walk"},
+        "parts": (("head", "body", 1), ("eye", "sense", 2), ("ear", "sense", 2), ("tail", "balance", 1)),
+    },
+    # Notably omits "eat": a robot has no mouth/digestive system, which games can show literally.
+    "robot": {
+        "typical_materials": ("metal",),
+        "affordances": (),
+        "actions": ("walk", "jump", "dance", "sleep", "sit", "sing", "drop", "wear", "ride"),
+        "sound_actions": {"vocal": "beep", "move": "whir", "impact": "thud"},
+        "parts": (("head", "body", 1), ("eye", "sense", 2), ("hand", "limb", 2), ("foot", "support", 2)),
+    },
+    "pirate": {
+        "affordances": ("living",),
+        "actions": ("walk", "jump", "dance", "sleep", "sit", "sing", "eat", "drop", "wear", "ride"),
+        "sound_actions": {"vocal": "laugh", "move": "walk"},
+        "parts": (
+            ("head", "body", 1),
+            ("eye", "sense", 2),
+            ("mouth", "face", 1),
+            ("hand", "limb", 2),
+            ("foot", "support", 2),
+        ),
+    },
+    "queen": {
+        "affordances": ("living",),
+        "actions": ("walk", "jump", "dance", "sleep", "sit", "sing", "eat", "drop", "wear", "ride"),
+        "sound_actions": {"vocal": "sing", "move": "walk"},
+        "parts": (
+            ("head", "body", 1),
+            ("eye", "sense", 2),
+            ("mouth", "face", 1),
+            ("hand", "limb", 2),
+            ("foot", "support", 2),
+        ),
+    },
+    "king": {
+        "affordances": ("living",),
+        "actions": ("walk", "jump", "dance", "sleep", "sit", "sing", "eat", "drop", "wear", "ride"),
+        "sound_actions": {"vocal": "laugh", "move": "walk"},
+        "parts": (
+            ("head", "body", 1),
+            ("eye", "sense", 2),
+            ("mouth", "face", 1),
+            ("hand", "limb", 2),
+            ("foot", "support", 2),
+        ),
+    },
+    "top hat": {
+        "typical_materials": ("fabric",),
+        "affordances": ("wearable", "holdable"),
+        "wear_slot": "head",
+        "actions": (),
+        "sound_actions": {"impact": "thud"},
+    },
+    "crown": {
+        "typical_materials": ("metal",),
+        "affordances": ("wearable", "holdable"),
+        "wear_slot": "head",
+        "actions": (),
+        "sound_actions": {"impact": "clink"},
+    },
+    "glasses": {
+        "typical_materials": ("glass", "plastic"),
+        "affordances": ("wearable", "holdable"),
+        "wear_slot": "eyes",
+        "actions": (),
+        "sound_actions": {"impact": "clink"},
+    },
+    "scarf": {
+        "typical_materials": ("wool",),
+        "affordances": ("wearable", "holdable"),
+        "wear_slot": "neck",
+        "actions": (),
+        "sound_actions": {"move": "rustle"},
+    },
+    "umbrella": {
+        "typical_materials": ("fabric", "metal"),
+        "affordances": ("holdable", "openable", "tool"),
+        "wear_slot": "hands",
+        "actions": (),
+        "sound_actions": {"use": "open", "impact": "thud"},
+    },
+    "shortcake": {
+        "typical_materials": (),
+        "affordances": ("edible", "holdable"),
+        "actions": (),
+        "sound_actions": {"impact": "squish", "use": "chew"},
+    },
+    "apple": {
+        "typical_materials": (),
+        "affordances": ("edible", "holdable", "rollable"),
+        "actions": (),
+        "sound_actions": {"impact": "pop", "use": "crunch"},
+    },
+    "banana": {
+        "typical_materials": (),
+        "affordances": ("edible", "holdable"),
+        "actions": (),
+        "sound_actions": {"impact": "squish", "use": "chew"},
+    },
+    "balloon": {
+        "typical_materials": ("rubber",),
+        "affordances": ("holdable", "rollable"),
+        "actions": (),
+        "sound_actions": {"impact": "pop"},
+    },
+    "chair": {
+        "typical_materials": ("wood",),
+        "affordances": ("support_surface",),
+        "actions": (),
+        "sound_actions": {"impact": "break"},
+        "parts": (("leg", "support", 4),),
+    },
+    "table": {
+        "typical_materials": ("wood",),
+        "affordances": ("support_surface", "immovable"),
+        "actions": (),
+        "sound_actions": {"impact": "knock"},
+        "parts": (("leg", "support", 4),),
+    },
+    "bicycle": {
+        "typical_materials": ("metal", "rubber"),
+        "affordances": ("rideable", "rollable"),
+        "actions": (),
+        "sound_actions": {"use": "bell"},
+    },
+    "drum": {
+        "typical_materials": ("wood", "leather"),
+        "affordances": ("holdable", "tool"),
+        "actions": (),
+        "sound_actions": {"use": "drum", "impact": "drum"},
+    },
+    "open book": {
+        "typical_materials": ("cardboard",),
+        "affordances": ("holdable", "openable", "support_surface"),
+        "actions": (),
+        "sound_actions": {"move": "rustle", "impact": "thud"},
+    },
+    "ball": {
+        "typical_materials": ("rubber",),
+        "affordances": ("holdable", "rollable"),
+        "actions": (),
+        "sound_actions": {"impact": "bounce"},
+    },
+}
+
+
+def _merge_parts(db: Session, whole_id: int, part_specs: Sequence[_PartSpec]) -> int:
+    from taxonomy import concepts
+
+    existing = {(r.part_id, r.role) for r in db.scalars(select(ConceptPart).where(ConceptPart.whole_id == whole_id))}
+    added = 0
+    for part_name, role, count in part_specs:
+        found = concepts.named(db, part_name, strict=False)
+        if found is None or found[0].id == whole_id:
+            continue
+        key = (found[0].id, clean_name(role))
+        if key in existing:
+            continue
+        db.add(ConceptPart(whole_id=whole_id, part_id=key[0], role=key[1], count=count))
+        existing.add(key)
+        added += 1
+    return added
+
+
+def seed_basics(db: Session, *, source: str = "curated basics") -> SeedBasicsReport:
+    """Non-destructively seed curated affordances, wear slots, actions, materials, sounds and parts onto existing
+    concepts. Preserves `measured` records and never overwrites recorded dimensions, masses or existing sound cues."""
+    from taxonomy import concepts
+
+    concepts.lock(db)
+    matched = updated = parts_added = 0
+    skipped: list[str] = []
+    changed = False
+    clean_source = source.strip()[:MAX_SOURCE]
+
+    for name, spec in BASIC_WORLD_FACTS.items():
+        found = concepts.named(db, name, strict=False)
+        if found is None:
+            skipped.append(name)
+            continue
+        concept = found[0]
+        matched += 1
+        row = db.scalar(select(ConceptWorld).where(ConceptWorld.concept_id == concept.id, ConceptWorld.variant == ""))
+        if row is not None and row.basis == "measured":
+            skipped.append(name)
+            continue
+        is_new = row is None
+        if row is None:
+            row = ConceptWorld(variant="")
+            concept.world_records.append(row)
+        new_materials = sorted({*row.typical_materials, *spec.get("typical_materials", ())})
+        new_aff = sorted({*row.affordances, *spec.get("affordances", ())})
+        new_actions: list[str] = sorted({*(row.actions or []), *spec.get("actions", ())})
+        new_sounds = dict(row.sound_actions)
+        for event, action in spec.get("sound_actions", {}).items():
+            new_sounds.setdefault(event, action)
+        raw_wear = spec.get("wear_slot")
+        new_wear = row.wear_slot if row.wear_slot is not None else raw_wear
+        new_source = row.source or clean_source
+
+        before = (
+            list(row.typical_materials),
+            list(row.affordances),
+            row.wear_slot,
+            list(row.actions or []),
+            dict(row.sound_actions),
+            row.source,
+        )
+        after = (new_materials, new_aff, new_wear, new_actions, new_sounds, new_source)
+        row_changed = is_new or before != after
+        if row_changed:
+            row.typical_materials = new_materials
+            row.affordances = new_aff
+            row.wear_slot = new_wear
+            row.actions = new_actions
+            row.sound_actions = new_sounds
+            row.source = new_source
+            if not is_new:
+                updated += 1
+            changed = True
+        db.flush()
+        added_here = _merge_parts(db, concept.id, spec.get("parts", ()))
+        if added_here:
+            parts_added += added_here
+            changed = True
+
+    if changed:
+        concepts.moved(db)
+    db.commit()
+    return SeedBasicsReport(matched=matched, updated=updated, parts_added=parts_added, skipped=skipped)
+
+
 def _fmt_num(value: float | None) -> str:
     return "" if value is None else f"{value:g}"
 
@@ -607,6 +997,8 @@ def export_world(db: Session, checkout_folder: str | Path) -> tuple[int, int]:
         "typical_materials",
         "usual_colours",
         "affordances",
+        "wear_slot",
+        "actions",
         "sound_actions",
         "basis",
         "source",
@@ -627,6 +1019,8 @@ def export_world(db: Session, checkout_folder: str | Path) -> tuple[int, int]:
                 "typical_materials": "|".join(sorted(r.typical_materials)),
                 "usual_colours": "|".join(r.usual_colours or []),
                 "affordances": "|".join(sorted(r.affordances)),
+                "wear_slot": r.wear_slot or "",
+                "actions": "|".join(sorted(r.actions or [])),
                 "sound_actions": _fmt_sounds(r.sound_actions),
                 "basis": r.basis,
                 "source": r.source,

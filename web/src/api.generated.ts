@@ -1365,6 +1365,8 @@ export interface components {
          * @description Full replacement of one `(concept_id, variant)` world record. Leave `parts` as None to preserve existing parts.
          */
         WorldFactsIn: {
+            /** Actions */
+            actions?: string[];
             /** Affordances */
             affordances?: string[];
             /**
@@ -1403,12 +1405,16 @@ export interface components {
             typical_materials?: string[];
             /** Usual Colours */
             usual_colours?: string[];
+            /** Wear Slot */
+            wear_slot?: string | null;
         };
         /**
          * WorldFactsOut
          * @description World facts for one concept (and optional variant).
          */
         WorldFactsOut: {
+            /** Actions */
+            actions: string[];
             /** Affordances */
             affordances: string[];
             /**
@@ -1452,6 +1458,8 @@ export interface components {
              * @default
              */
             variant: string;
+            /** Wear Slot */
+            wear_slot: string | null;
         };
     };
     responses: never;

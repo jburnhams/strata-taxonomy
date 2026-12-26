@@ -2440,6 +2440,13 @@
    "WorldFactsIn": {
     "description": "Full replacement of one `(concept_id, variant)` world record. Leave `parts` as None to preserve existing parts.",
     "properties": {
+     "actions": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Actions",
+      "type": "array"
+     },
      "affordances": {
       "items": {
        "type": "string"
@@ -2579,6 +2586,17 @@
       },
       "title": "Usual Colours",
       "type": "array"
+     },
+     "wear_slot": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Wear Slot"
      }
     },
     "title": "WorldFactsIn",
@@ -2587,6 +2605,13 @@
    "WorldFactsOut": {
     "description": "World facts for one concept (and optional variant).",
     "properties": {
+     "actions": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Actions",
+      "type": "array"
+     },
      "affordances": {
       "items": {
        "type": "string"
@@ -2724,6 +2749,17 @@
       "default": "",
       "title": "Variant",
       "type": "string"
+     },
+     "wear_slot": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Wear Slot"
      }
     },
     "required": [
@@ -2739,6 +2775,8 @@
      "typical_materials",
      "usual_colours",
      "affordances",
+     "wear_slot",
+     "actions",
      "sound_actions",
      "parts",
      "basis",

@@ -2,6 +2,18 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
+## 2026-12-26 (world model wear slots, actions, holdable and seed-basics)
+
+Asked to finish seeding and extend the concept-level world model so interactive games such as The Silly Theatre can read what can be held, where wearables go, which movements suit each actor, and typical sounds/parts directly from Taxonomy.
+
+- `src/taxonomy/models.py`, **new** migration `world_wear_slot_and_actions`: added nullable `wear_slot` and `actions` columns to `concept_world`.
+- `src/taxonomy/world.py`: added `"holdable"` affordance, `WEAR_SLOTS`/`WearSlot`, `wear_slot` and `actions` fields with validation, merge migration, `physical.csv` export columns, `BASIC_WORLD_FACTS`, and non-destructive `seed_basics()`.
+- `src/taxonomy/concepts.py`: included `wear_slot` and `actions` in `_world_key()`.
+- `src/taxonomy/cli.py`: added `taxonomy world seed-basics`.
+- `src/taxonomy/server/mcp_tools.py`: exposed `wear_slot` and `actions` in `read_world`.
+- `web/openapi.json`, `web/src/api.generated.ts`: regenerated for the new world fields.
+- `tests/unit/test_world.py`, `README.md`, `AGENTS.md`, `docs/overview.md`: updated tests and documentation.
+
 ## 2026-12-26 (imported things keep their colour)
 
 The live proposals offered to paint animals and plants any colour.
