@@ -1,9 +1,11 @@
 """Which colours a thing may be repainted."""
 
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from taxonomy import colouring, concepts, world
+from taxonomy import checkout, colouring, concepts, world
 from taxonomy.models import Concept
 
 
@@ -50,3 +52,16 @@ def test_a_merged_id_answers_for_the_thing_it_became(db_session: Session) -> Non
     concepts.merge(db_session, frog, pail)
     (found,) = colouring.colouring(db_session, [pail])
     assert (found.concept_id, found.any_colour) == (pail, False)
+
+
+def test_an_imported_thing_is_read_by_its_catalogue_category(db_session: Session, repo: Path) -> None:
+    """An import leaves the concept's category blank, so the row has to say that a pig keeps its colour."""
+    pictures = repo / concepts.CATALOGUE
+    rows = pictures.read_text(encoding="utf-8").splitlines()
+    rows = [rows[0] + ",flashtap_category"] + [
+        r + (",animals-nature" if r.startswith("12,") else ",") for r in rows[1:]
+    ]
+    pictures.write_text("".join(f"{r}\r\n" for r in rows), encoding="utf-8", newline="")
+    checkout.import_checkout(db_session, repo)
+    ids = [concepts.named(db_session, name)[0].id for name in ("pig", "glass of milk")]
+    assert [c.any_colour for c in colouring.colouring(db_session, ids)] == [False, True]

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from strata_python.contracts import ApiModel
 
 from taxonomy import concepts, world
-from taxonomy.models import Concept, ConceptWorld
+from taxonomy.models import Concept, ConceptWorld, Entry, Field, File
 
 OWN = "own"
 # Catalogue categories whose things come coloured.
@@ -62,21 +62,35 @@ class SeedReport(ApiModel):
     skipped: list[str]
 
 
-def _of(concept: Concept, recorded: Sequence[str]) -> Colouring:
+def _catalogued(db: Session) -> dict[str, str]:
+    """The catalogue's category of each of its rows. An import does not copy it onto the concept (`concepts.sync`), so
+    it is read from the row, or most of nature would count as made."""
+    q = (
+        select(Entry.key, Field.value)
+        .join(Field, Field.entry_id == Entry.id)
+        .join(File, File.id == Entry.file_id)
+        .where(File.path == concepts.CATALOGUE, Field.name == "flashtap_category")
+    )
+    return {key: value.strip() for key, value in db.execute(q).tuples()}
+
+
+def _of(concept: Concept, recorded: Sequence[str], category: str) -> Colouring:
     if recorded:
         return Colouring(concept_id=concept.id, any_colour=False, usual=[c for c in recorded if c != OWN])
-    return Colouring(concept_id=concept.id, any_colour=concept.category not in KEEPS, usual=[])
+    return Colouring(concept_id=concept.id, any_colour=category not in KEEPS, usual=[])
 
 
 def colouring(db: Session, concept_ids: Sequence[int]) -> list[Colouring]:
     """One answer for each id, in order (a merged id answers for the concept it became)."""
     out: list[Colouring] = []
+    catalogued = _catalogued(db)
     for wanted in concept_ids:
         concept = concepts.get(db, wanted)
         recorded = db.scalar(
             select(ConceptWorld.usual_colours).where(ConceptWorld.concept_id == concept.id, ConceptWorld.variant == "")
         )
-        out.append(_of(concept, recorded or []).model_copy(update={"concept_id": wanted}))
+        category = concept.category or catalogued.get(concept.catalogue or "", "")
+        out.append(_of(concept, recorded or [], category).model_copy(update={"concept_id": wanted}))
     return out
 
 
