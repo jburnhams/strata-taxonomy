@@ -8,7 +8,7 @@ actual joints) stay in strata-etch; live scene-instance state stays in runtime a
 import math
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Literal, TypedDict, cast
 
 from pydantic import Field
 from sqlalchemy import delete as sql_delete
@@ -19,7 +19,7 @@ from strata_python.contracts import ApiModel
 from strata_python.files import write_bytes_atomic
 
 from taxonomy import grammar
-from taxonomy.models import Concept, ConceptPart, ConceptWorld
+from taxonomy.models import Concept, ConceptName, ConceptPart, ConceptWorld
 
 Measure = Literal["h", "l", "d"]
 ShapeHint = Literal["sphere", "box", "hull", "compound"]
@@ -37,6 +37,23 @@ Affordance = Literal[
     "immovable",
 ]
 WearSlot = Literal["head", "eyes", "neck", "body", "hands", "feet"]
+Joint = Literal["fixed", "slide", "hinge", "spin", "detachable"]
+WorldState = Literal[
+    "whole",
+    "broken",
+    "open",
+    "closed",
+    "locked",
+    "unlocked",
+    "lit",
+    "unlit",
+    "full",
+    "empty",
+    "wet",
+    "dry",
+    "on",
+    "off",
+]
 SoundEvent = Literal["vocal", "impact", "move", "use", "ambient"]
 Basis = Literal["measured", "typical", "estimate"]
 
@@ -56,8 +73,40 @@ AFFORDANCES: tuple[str, ...] = (
     "immovable",
 )
 WEAR_SLOTS: tuple[str, ...] = ("head", "eyes", "neck", "body", "hands", "feet")
+JOINTS: tuple[str, ...] = ("fixed", "slide", "hinge", "spin", "detachable")
+WORLD_STATES: tuple[str, ...] = (
+    "whole",
+    "broken",
+    "open",
+    "closed",
+    "locked",
+    "unlocked",
+    "lit",
+    "unlit",
+    "full",
+    "empty",
+    "wet",
+    "dry",
+    "on",
+    "off",
+)
 SOUND_EVENTS: tuple[str, ...] = ("vocal", "impact", "move", "use", "ambient")
 BASES: tuple[str, ...] = ("measured", "typical", "estimate")
+GAP_FIELDS: tuple[str, ...] = (
+    "size_m",
+    "mass_kg",
+    "measure",
+    "typical_materials",
+    "affordances",
+    "usual_colours",
+    "sound_actions",
+    "meaning",
+    "parts",
+    "states",
+    "actions",
+    "wear_slot",
+)
+NON_PHYSICAL_GROUPS: frozenset[str] = frozenset({"actions", "describing", "weather"})
 
 MAX_VARIANT = 60
 MAX_ROLE = 40
@@ -74,6 +123,7 @@ class PartOut(ApiModel):
     name: str
     role: str = ""
     count: int | None = None
+    joint: Joint | None = None
 
 
 class PartIn(ApiModel):
@@ -82,16 +132,17 @@ class PartIn(ApiModel):
     part_id: int
     role: str = Field("", max_length=MAX_ROLE)
     count: int | None = None
+    joint: str | None = None
 
 
 class WorldFactsOut(ApiModel):
     """World facts for one concept (and optional variant)."""
 
     variant: str = ""
-    measure: str | None = None
+    measure: Measure | None = None
     size_m: float | None = None
     mass_kg: float | None = None
-    shape_hint: str | None = None
+    shape_hint: ShapeHint | None = None
     restitution: float | None = None
     friction: float | None = None
     # Set on a concept that is itself a material ("oak": family "wood"); `typical_materials` names what a thing is made of.
@@ -100,12 +151,13 @@ class WorldFactsOut(ApiModel):
     typical_materials: list[str] = Field(default_factory=list[str])
     # What colours it comes in; empty is not recorded (`colouring.py`).
     usual_colours: list[str] = Field(default_factory=list[str])
-    affordances: list[str] = Field(default_factory=list[str])
-    wear_slot: str | None = None
+    affordances: list[Affordance] = Field(default_factory=list[Affordance])
+    wear_slot: WearSlot | None = None
     actions: list[str] = Field(default_factory=list[str])
+    states: list[WorldState] = Field(default_factory=list[WorldState])
     sound_actions: dict[str, str] = Field(default_factory=dict[str, str])
     parts: list[PartOut] = Field(default_factory=list[PartOut])
-    basis: str = "typical"
+    basis: Basis = "typical"
     source: str = ""
 
 
@@ -127,6 +179,7 @@ class WorldFactsIn(ApiModel):
     affordances: list[str] = Field(default_factory=list[str])
     wear_slot: str | None = None
     actions: list[str] = Field(default_factory=list[str])
+    states: list[str] = Field(default_factory=list[str])
     sound_actions: dict[str, str] = Field(default_factory=dict[str, str])
     parts: list[PartIn] | None = None
     basis: str = "typical"
@@ -151,6 +204,35 @@ class SeedBasicsReport(ApiModel):
     skipped: list[str]
 
 
+class ImportWorldReport(ApiModel):
+    """Summary of importing `data/world/physical.csv` and `data/world/parts.csv` from a taxonomies checkout."""
+
+    physical: int
+    parts: int
+    created: int
+    updated: int
+    skipped: list[str]
+
+
+class WorldGap(ApiModel):
+    """One concept or word-list item missing requested world-model fields."""
+
+    concept_id: int
+    name: str
+    missing: list[str]
+
+
+class WorldGapsReport(ApiModel):
+    """Completeness report returned by `GET /api/v1/world/gaps` and `taxonomy world check`."""
+
+    word_list: str | None = None
+    required: list[str]
+    checked: int
+    complete: int
+    with_world: int
+    gaps: list[WorldGap]
+
+
 def _clean_variant(variant: str) -> str:
     clean = clean_name(variant)
     if "\x00" in clean or len(clean) > MAX_VARIANT:
@@ -165,7 +247,9 @@ def _check_finite(value: float | None, name: str) -> None:
 
 def _validate(
     body: WorldFactsIn, variant: str
-) -> tuple[list[str], list[str], str | None, list[str], dict[str, str], str]:
+) -> tuple[list[str], list[str], list[str], str | None, list[str], list[str], dict[str, str], str]:
+    from taxonomy import colouring
+
     if body.measure is not None and body.measure not in MEASURES:
         raise ValueError(f"measure must be one of {', '.join(MEASURES)}, not {body.measure!r}.")
     _check_finite(body.size_m, "size_m")
@@ -193,6 +277,20 @@ def _validate(
         if len(m) > MAX_ITEM:
             raise ValueError(f"Material {m[:40]!r} is at most {MAX_ITEM} characters.")
 
+    colours: list[str] = []
+    for raw in body.usual_colours:
+        cleaned = clean_name(raw)
+        if not cleaned:
+            continue
+        if len(cleaned) > MAX_COLOUR:
+            raise ValueError(f"A colour is at most {MAX_COLOUR} characters.")
+        canon = colouring.canonical_colour(cleaned)
+        if canon is None:
+            valid = ", ".join([*(c.name for c in colouring.COLOURS), colouring.OWN])
+            raise ValueError(f"usual_colours entry {raw!r} is not one of {valid}.")
+        colours.append(canon)
+    colours = list(dict.fromkeys(colours))
+
     affordances: list[str] = []
     for raw in body.affordances:
         item = clean_name(raw).replace(" ", "_")
@@ -211,6 +309,14 @@ def _validate(
         if len(a) > MAX_ITEM:
             raise ValueError(f"Action {a[:40]!r} is at most {MAX_ITEM} characters.")
 
+    states: list[str] = []
+    for raw in body.states:
+        item = clean_name(raw).replace(" ", "_")
+        if item not in WORLD_STATES:
+            raise ValueError(f"state {raw!r} is not one of {', '.join(WORLD_STATES)}.")
+        states.append(item)
+    states = sorted(set(states))
+
     sound_actions: dict[str, str] = {}
     for event, action in body.sound_actions.items():
         ev = clean_name(event)
@@ -223,28 +329,29 @@ def _validate(
 
     if variant and body.parts is not None:
         raise ValueError("Parts belong on the default concept record (variant=''), not on a variant override.")
-    return materials, affordances, wear_slot, actions, sound_actions, source
+    return materials, colours, affordances, wear_slot, actions, states, sound_actions, source
 
 
 def to_out(row: ConceptWorld, parts: Sequence[PartOut] = ()) -> WorldFactsOut:
     return WorldFactsOut(
         variant=row.variant,
-        measure=row.measure,
+        measure=cast("Measure | None", row.measure),
         size_m=row.size_m,
         mass_kg=row.mass_kg,
-        shape_hint=row.shape_hint,
+        shape_hint=cast("ShapeHint | None", row.shape_hint),
         restitution=row.restitution,
         friction=row.friction,
         material_family=row.material_family,
         density_kg_m3=row.density_kg_m3,
         typical_materials=list(row.typical_materials),
         usual_colours=list(row.usual_colours or []),
-        affordances=list(row.affordances),
-        wear_slot=row.wear_slot,
+        affordances=[cast("Affordance", a) for a in row.affordances],
+        wear_slot=cast("WearSlot | None", row.wear_slot),
         actions=list(row.actions or []),
+        states=[cast("WorldState", st) for st in (row.states or [])],
         sound_actions=dict(row.sound_actions),
         parts=list(parts) if row.variant == "" else [],
-        basis=row.basis,
+        basis=cast("Basis", row.basis),
         source=row.source,
     )
 
@@ -271,7 +378,13 @@ def load_parts(db: Session, whole_ids: Iterable[int]) -> dict[int, list[PartOut]
     out: dict[int, list[PartOut]] = {}
     for r in rows:
         out.setdefault(r.whole_id, []).append(
-            PartOut(concept_id=r.part_id, name=names.get(r.part_id, ""), role=r.role, count=r.count)
+            PartOut(
+                concept_id=r.part_id,
+                name=names.get(r.part_id, ""),
+                role=r.role,
+                count=r.count,
+                joint=cast("Joint | None", r.joint),
+            )
         )
     return out
 
@@ -285,10 +398,21 @@ def list_for(db: Session, concept_id: int) -> list[WorldFactsOut]:
     return [to_out(r, parts if r.variant == "" else ()) for r in rows]
 
 
+def _clean_joint(joint: str | None) -> str | None:
+    if joint is None:
+        return None
+    clean = clean_name(joint)
+    if not clean:
+        return None
+    if clean not in JOINTS:
+        raise ValueError(f"joint must be one of {', '.join(JOINTS)}, not {joint!r}.")
+    return clean
+
+
 def _replace_parts(db: Session, whole_id: int, items: Sequence[PartIn]) -> None:
     from taxonomy import concepts
 
-    resolved: dict[tuple[int, str], int | None] = {}
+    resolved: dict[tuple[int, str], tuple[int | None, str | None]] = {}
     for item in items:
         part = concepts.get(db, item.part_id)
         if part.id == whole_id:
@@ -298,10 +422,10 @@ def _replace_parts(db: Session, whole_id: int, items: Sequence[PartIn]) -> None:
         role = clean_name(item.role)
         if len(role) > MAX_ROLE:
             raise ValueError(f"Part role is at most {MAX_ROLE} characters.")
-        resolved[(part.id, role)] = item.count
+        resolved[(part.id, role)] = (item.count, _clean_joint(item.joint))
     db.execute(sql_delete(ConceptPart).where(ConceptPart.whole_id == whole_id))
-    for (part_id, role), count in sorted(resolved.items()):
-        db.add(ConceptPart(whole_id=whole_id, part_id=part_id, role=role, count=count))
+    for (part_id, role), (count, joint) in sorted(resolved.items()):
+        db.add(ConceptPart(whole_id=whole_id, part_id=part_id, role=role, count=count, joint=joint))
 
 
 def put(db: Session, concept_id: int, body: WorldFactsIn, *, variant: str = "") -> WorldFactsOut:
@@ -311,10 +435,7 @@ def put(db: Session, concept_id: int, body: WorldFactsIn, *, variant: str = "") 
     concepts.lock(db)
     c = concepts.live(db, concept_id)
     clean_variant = _clean_variant(variant)
-    materials, affordances, wear_slot, actions, sound_actions, source = _validate(body, clean_variant)
-    colours = list(dict.fromkeys(t for c in body.usual_colours if (t := clean_name(c))))
-    if any(len(c) > MAX_COLOUR for c in colours):
-        raise ValueError(f"A colour is at most {MAX_COLOUR} characters.")
+    materials, colours, affordances, wear_slot, actions, states, sound_actions, source = _validate(body, clean_variant)
     family = clean_name(body.material_family or "") or None
     if family and len(family) > MAX_FAMILY:
         raise ValueError(f"A material family is at most {MAX_FAMILY} characters.")
@@ -338,6 +459,7 @@ def put(db: Session, concept_id: int, body: WorldFactsIn, *, variant: str = "") 
     row.affordances = affordances
     row.wear_slot = wear_slot
     row.actions = actions
+    row.states = states
     row.sound_actions = sound_actions
     row.basis = body.basis
     row.source = source
@@ -433,6 +555,9 @@ def _merge_world_blanks(surviving: ConceptWorld, incoming: ConceptWorld) -> None
     if incoming.actions:
         merged_actions: list[str] = sorted({*(surviving.actions or []), *incoming.actions})
         surviving.actions = merged_actions
+    if incoming.states:
+        merged_states: list[str] = sorted({*(surviving.states or []), *incoming.states})
+        surviving.states = merged_states
     if incoming.sound_actions:
         merged_sounds = dict(surviving.sound_actions)
         for event, action in incoming.sound_actions.items():
@@ -486,8 +611,11 @@ def migrate_on_merge(db: Session, target: Concept, other: Concept, given_tags: s
         surviving = held_by_key[key]
         if surviving.count is None and rel.count is not None:
             surviving.count = rel.count
-            db.delete(rel)
-        elif rel.count is None or rel.count == surviving.count:
+        if surviving.joint is None and rel.joint is not None:
+            surviving.joint = rel.joint
+        count_ok = rel.count is None or rel.count == surviving.count
+        joint_ok = rel.joint is None or rel.joint == surviving.joint
+        if count_ok and joint_ok:
             db.delete(rel)
         else:
             taken_roles = {r for w, p, r in held_by_key if w == new_whole and p == new_part}
@@ -613,269 +741,563 @@ def seed_sizes(
     return SeedSizesReport(matched=matched, created=created, updated=updated, skipped=skipped)
 
 
-_PartSpec = tuple[str, str, int | None]  # (part concept name, role, count)
+_PartSpec = tuple[str, str, int | None, str | None]  # (part concept name, role, count, joint)
 
 
 class _BasicSpec(TypedDict, total=False):
+    measure: str
+    size_m: float
+    mass_kg: float
+    shape_hint: str
+    restitution: float
+    friction: float
     typical_materials: tuple[str, ...]
+    usual_colours: tuple[str, ...]
     affordances: tuple[str, ...]
     wear_slot: str
     actions: tuple[str, ...]
+    states: tuple[str, ...]
     sound_actions: dict[str, str]
     parts: tuple[_PartSpec, ...]
 
 
-# Curated everyday affordances, wear slots, natural actions, canonical sound actions and structural parts
-# for common animals, characters and props. Kept strictly non-destructive in `seed_basics()`.
+# Curated everyday physical defaults, affordances, wear slots, natural actions, states, canonical sound actions and
+# structural parts (with joint hints). Superset of concepts previously hardcoded in consumer apps. Non-destructive in
+# `seed_basics()`: recorded `measured` rows and existing scalar/list values always win.
 BASIC_WORLD_FACTS: Mapping[str, _BasicSpec] = {
     "bear": {
+        "measure": "h",
+        "size_m": 1.5,
+        "mass_kg": 130.0,
+        "typical_materials": ("fur",),
         "affordances": ("living",),
         "actions": ("walk", "jump", "dance", "sleep", "sit", "eat", "drop", "wear", "ride"),
         "sound_actions": {"vocal": "growl", "move": "walk"},
         "parts": (
-            ("head", "body", 1),
-            ("eye", "sense", 2),
-            ("mouth", "face", 1),
-            ("paw", "limb", 4),
-            ("foot", "support", 2),
+            ("head", "body", 1, None),
+            ("eye", "sense", 2, None),
+            ("mouth", "face", 1, None),
+            ("paw", "limb", 4, None),
+            ("foot", "support", 2, None),
         ),
     },
     "frog": {
+        "measure": "h",
+        "size_m": 0.08,
+        "mass_kg": 0.05,
+        "restitution": 0.45,
         "affordances": ("living", "holdable"),
         "actions": ("walk", "jump", "swim", "dance", "sleep", "sit", "eat", "drop", "wear"),
         "sound_actions": {"vocal": "croak", "move": "jump"},
-        "parts": (("head", "body", 1), ("eye", "sense", 2), ("mouth", "face", 1), ("foot", "support", 2)),
+        "parts": (
+            ("head", "body", 1, None),
+            ("eye", "sense", 2, None),
+            ("mouth", "face", 1, None),
+            ("foot", "support", 2, None),
+        ),
     },
     "duck": {
+        "measure": "h",
+        "size_m": 0.45,
+        "mass_kg": 2.5,
         "affordances": ("living", "holdable"),
         "actions": ("walk", "jump", "swim", "fly", "dance", "sleep", "sit", "eat", "drop", "wear"),
         "sound_actions": {"vocal": "quack", "move": "flap"},
         "parts": (
-            ("head", "body", 1),
-            ("eye", "sense", 2),
-            ("beak", "face", 1),
-            ("wing", "limb", 2),
-            ("foot", "support", 2),
+            ("head", "body", 1, None),
+            ("eye", "sense", 2, None),
+            ("beak", "face", 1, None),
+            ("wing", "limb", 2, None),
+            ("foot", "support", 2, None),
         ),
     },
     "cat": {
+        "measure": "h",
+        "size_m": 0.35,
+        "mass_kg": 4.5,
+        "typical_materials": ("fur",),
         "affordances": ("living", "holdable"),
         "actions": ("walk", "jump", "dance", "sleep", "sit", "eat", "drop", "wear"),
         "sound_actions": {"vocal": "meow", "move": "walk"},
         "parts": (
-            ("head", "body", 1),
-            ("eye", "sense", 2),
-            ("mouth", "face", 1),
-            ("paw", "limb", 4),
-            ("tail", "balance", 1),
+            ("head", "body", 1, None),
+            ("eye", "sense", 2, None),
+            ("mouth", "face", 1, None),
+            ("paw", "limb", 4, None),
+            ("tail", "balance", 1, None),
         ),
     },
     "dog": {
+        "measure": "h",
+        "size_m": 0.6,
+        "mass_kg": 25.0,
+        "typical_materials": ("fur",),
         "affordances": ("living",),
         "actions": ("walk", "jump", "swim", "dance", "sleep", "sit", "eat", "drop", "wear"),
         "sound_actions": {"vocal": "bark", "move": "walk"},
         "parts": (
-            ("head", "body", 1),
-            ("eye", "sense", 2),
-            ("mouth", "face", 1),
-            ("paw", "limb", 4),
-            ("tail", "balance", 1),
+            ("head", "body", 1, None),
+            ("eye", "sense", 2, None),
+            ("mouth", "face", 1, None),
+            ("paw", "limb", 4, None),
+            ("tail", "balance", 1, None),
         ),
     },
     "elephant": {
+        "measure": "h",
+        "size_m": 3.0,
+        "mass_kg": 5000.0,
         "affordances": ("living", "rideable"),
         "actions": ("walk", "dance", "sleep", "sit", "eat", "drop", "wear"),
         "sound_actions": {"vocal": "call", "move": "thud"},
         "parts": (
-            ("head", "body", 1),
-            ("eye", "sense", 2),
-            ("trunk", "limb", 1),
-            ("leg", "support", 4),
-            ("ear", "sense", 2),
+            ("head", "body", 1, None),
+            ("eye", "sense", 2, None),
+            ("trunk", "limb", 1, None),
+            ("leg", "support", 4, None),
+            ("ear", "sense", 2, None),
         ),
     },
     "rabbit": {
         "affordances": ("living", "holdable"),
         "actions": ("walk", "jump", "dance", "sleep", "sit", "eat", "drop", "wear"),
         "sound_actions": {"vocal": "squeak", "move": "jump"},
-        "parts": (("head", "body", 1), ("eye", "sense", 2), ("ear", "sense", 2), ("paw", "limb", 4)),
+        "parts": (
+            ("head", "body", 1, None),
+            ("eye", "sense", 2, None),
+            ("ear", "sense", 2, None),
+            ("paw", "limb", 4, None),
+        ),
     },
     "owl": {
         "affordances": ("living",),
         "actions": ("fly", "sleep", "sit", "eat", "sing"),
         "sound_actions": {"vocal": "hoot", "move": "flap"},
-        "parts": (("head", "body", 1), ("eye", "sense", 2), ("beak", "face", 1), ("wing", "limb", 2)),
+        "parts": (
+            ("head", "body", 1, None),
+            ("eye", "sense", 2, None),
+            ("beak", "face", 1, None),
+            ("wing", "limb", 2, None),
+        ),
     },
     "pig": {
+        "measure": "h",
+        "size_m": 0.75,
+        "mass_kg": 100.0,
         "affordances": ("living",),
         "actions": ("walk", "jump", "dance", "sleep", "sit", "eat"),
         "sound_actions": {"vocal": "oink", "move": "walk"},
-        "parts": (("head", "body", 1), ("eye", "sense", 2), ("leg", "support", 4), ("tail", "balance", 1)),
+        "parts": (
+            ("head", "body", 1, None),
+            ("eye", "sense", 2, None),
+            ("leg", "support", 4, None),
+            ("tail", "balance", 1, None),
+        ),
     },
     "sheep": {
+        "measure": "h",
+        "size_m": 1.0,
+        "mass_kg": 70.0,
+        "typical_materials": ("wool",),
         "affordances": ("living",),
         "actions": ("walk", "jump", "sleep", "sit", "eat"),
         "sound_actions": {"vocal": "bleat", "move": "walk"},
-        "parts": (("head", "body", 1), ("eye", "sense", 2), ("leg", "support", 4)),
+        "parts": (("head", "body", 1, None), ("eye", "sense", 2, None), ("leg", "support", 4, None)),
     },
     "cow": {
+        "measure": "h",
+        "size_m": 1.5,
+        "mass_kg": 600.0,
         "affordances": ("living",),
         "actions": ("walk", "sleep", "sit", "eat"),
         "sound_actions": {"vocal": "moo", "move": "walk"},
-        "parts": (("head", "body", 1), ("eye", "sense", 2), ("leg", "support", 4), ("tail", "balance", 1)),
+        "parts": (
+            ("head", "body", 1, None),
+            ("eye", "sense", 2, None),
+            ("leg", "support", 4, None),
+            ("tail", "balance", 1, None),
+        ),
     },
     "lion": {
+        "measure": "h",
+        "size_m": 1.2,
+        "mass_kg": 190.0,
         "affordances": ("living",),
         "actions": ("walk", "jump", "sleep", "sit", "eat"),
         "sound_actions": {"vocal": "roar", "move": "walk"},
-        "parts": (("head", "body", 1), ("eye", "sense", 2), ("paw", "limb", 4), ("tail", "balance", 1)),
+        "parts": (
+            ("head", "body", 1, None),
+            ("eye", "sense", 2, None),
+            ("paw", "limb", 4, None),
+            ("tail", "balance", 1, None),
+        ),
     },
     "mouse": {
+        "measure": "l",
+        "size_m": 0.09,
+        "mass_kg": 0.02,
+        "typical_materials": ("fur",),
         "affordances": ("living", "holdable"),
         "actions": ("walk", "jump", "sleep", "sit", "eat"),
         "sound_actions": {"vocal": "squeak", "move": "walk"},
-        "parts": (("head", "body", 1), ("eye", "sense", 2), ("ear", "sense", 2), ("tail", "balance", 1)),
+        "parts": (
+            ("head", "body", 1, None),
+            ("eye", "sense", 2, None),
+            ("ear", "sense", 2, None),
+            ("tail", "balance", 1, None),
+        ),
     },
     # Notably omits "eat": a robot has no mouth/digestive system, which games can show literally.
     "robot": {
+        "measure": "h",
+        "size_m": 1.2,
+        "mass_kg": 18.0,
         "typical_materials": ("metal",),
         "affordances": (),
         "actions": ("walk", "jump", "dance", "sleep", "sit", "sing", "drop", "wear", "ride"),
         "sound_actions": {"vocal": "beep", "move": "whir", "impact": "thud"},
-        "parts": (("head", "body", 1), ("eye", "sense", 2), ("hand", "limb", 2), ("foot", "support", 2)),
+        "parts": (
+            ("head", "body", 1, None),
+            ("eye", "sense", 2, None),
+            ("hand", "limb", 2, None),
+            ("foot", "support", 2, None),
+        ),
     },
     "pirate": {
+        "measure": "h",
+        "size_m": 1.75,
+        "mass_kg": 75.0,
         "affordances": ("living",),
         "actions": ("walk", "jump", "dance", "sleep", "sit", "sing", "eat", "drop", "wear", "ride"),
         "sound_actions": {"vocal": "laugh", "move": "walk"},
         "parts": (
-            ("head", "body", 1),
-            ("eye", "sense", 2),
-            ("mouth", "face", 1),
-            ("hand", "limb", 2),
-            ("foot", "support", 2),
+            ("head", "body", 1, None),
+            ("eye", "sense", 2, None),
+            ("mouth", "face", 1, None),
+            ("hand", "limb", 2, None),
+            ("foot", "support", 2, None),
         ),
     },
     "queen": {
+        "measure": "h",
+        "size_m": 1.65,
+        "mass_kg": 60.0,
         "affordances": ("living",),
         "actions": ("walk", "jump", "dance", "sleep", "sit", "sing", "eat", "drop", "wear", "ride"),
         "sound_actions": {"vocal": "sing", "move": "walk"},
         "parts": (
-            ("head", "body", 1),
-            ("eye", "sense", 2),
-            ("mouth", "face", 1),
-            ("hand", "limb", 2),
-            ("foot", "support", 2),
+            ("head", "body", 1, None),
+            ("eye", "sense", 2, None),
+            ("mouth", "face", 1, None),
+            ("hand", "limb", 2, None),
+            ("foot", "support", 2, None),
         ),
     },
     "king": {
+        "measure": "h",
+        "size_m": 1.75,
+        "mass_kg": 75.0,
         "affordances": ("living",),
         "actions": ("walk", "jump", "dance", "sleep", "sit", "sing", "eat", "drop", "wear", "ride"),
         "sound_actions": {"vocal": "laugh", "move": "walk"},
         "parts": (
-            ("head", "body", 1),
-            ("eye", "sense", 2),
-            ("mouth", "face", 1),
-            ("hand", "limb", 2),
-            ("foot", "support", 2),
+            ("head", "body", 1, None),
+            ("eye", "sense", 2, None),
+            ("mouth", "face", 1, None),
+            ("hand", "limb", 2, None),
+            ("foot", "support", 2, None),
         ),
     },
     "top hat": {
+        "measure": "h",
+        "size_m": 0.18,
+        "mass_kg": 0.15,
         "typical_materials": ("fabric",),
         "affordances": ("wearable", "holdable"),
         "wear_slot": "head",
-        "actions": (),
         "sound_actions": {"impact": "thud"},
     },
     "crown": {
+        "measure": "h",
+        "size_m": 0.18,
+        "mass_kg": 0.5,
         "typical_materials": ("metal",),
+        "usual_colours": ("gold", "silver"),
         "affordances": ("wearable", "holdable"),
         "wear_slot": "head",
-        "actions": (),
         "sound_actions": {"impact": "clink"},
     },
     "glasses": {
+        "measure": "l",
+        "size_m": 0.14,
+        "mass_kg": 0.03,
         "typical_materials": ("glass", "plastic"),
         "affordances": ("wearable", "holdable"),
         "wear_slot": "eyes",
-        "actions": (),
         "sound_actions": {"impact": "clink"},
     },
     "scarf": {
         "typical_materials": ("wool",),
         "affordances": ("wearable", "holdable"),
         "wear_slot": "neck",
-        "actions": (),
         "sound_actions": {"move": "rustle"},
     },
     "umbrella": {
+        "measure": "h",
+        "size_m": 0.9,
+        "mass_kg": 0.4,
         "typical_materials": ("fabric", "metal"),
         "affordances": ("holdable", "openable", "tool"),
         "wear_slot": "hands",
-        "actions": (),
+        "states": ("open", "closed"),
         "sound_actions": {"use": "open", "impact": "thud"},
     },
     "shortcake": {
-        "typical_materials": (),
+        "measure": "h",
+        "size_m": 0.15,
+        "mass_kg": 0.15,
         "affordances": ("edible", "holdable"),
-        "actions": (),
         "sound_actions": {"impact": "squish", "use": "chew"},
     },
     "apple": {
-        "typical_materials": (),
+        "measure": "d",
+        "size_m": 0.08,
+        "mass_kg": 0.18,
+        "shape_hint": "sphere",
+        "restitution": 0.35,
         "affordances": ("edible", "holdable", "rollable"),
-        "actions": (),
         "sound_actions": {"impact": "pop", "use": "crunch"},
     },
     "banana": {
-        "typical_materials": (),
+        "measure": "l",
+        "size_m": 0.18,
+        "mass_kg": 0.12,
         "affordances": ("edible", "holdable"),
-        "actions": (),
         "sound_actions": {"impact": "squish", "use": "chew"},
     },
+    "watermelon": {
+        "measure": "d",
+        "size_m": 0.3,
+        "mass_kg": 6.0,
+        "shape_hint": "sphere",
+        "restitution": 0.25,
+        "affordances": ("edible", "rollable"),
+        "sound_actions": {"impact": "bounce"},
+    },
     "balloon": {
+        "measure": "d",
+        "size_m": 0.3,
+        "mass_kg": 0.01,
+        "shape_hint": "sphere",
+        "restitution": 0.9,
         "typical_materials": ("rubber",),
         "affordances": ("holdable", "rollable"),
-        "actions": (),
         "sound_actions": {"impact": "pop"},
     },
+    "feather": {
+        "measure": "l",
+        "size_m": 0.25,
+        "mass_kg": 0.005,
+        "restitution": 0.05,
+        "friction": 0.8,
+        "sound_actions": {"move": "wiggle"},
+    },
     "chair": {
+        "measure": "h",
+        "size_m": 0.9,
+        "mass_kg": 6.0,
+        "shape_hint": "box",
         "typical_materials": ("wood",),
         "affordances": ("support_surface",),
-        "actions": (),
+        "states": ("whole", "broken"),
         "sound_actions": {"impact": "break"},
-        "parts": (("leg", "support", 4),),
+        "parts": (("leg", "support", 4, "fixed"),),
     },
     "table": {
+        "measure": "h",
+        "size_m": 0.75,
+        "mass_kg": 0.0,
+        "shape_hint": "box",
+        "friction": 0.7,
         "typical_materials": ("wood",),
         "affordances": ("support_surface", "immovable"),
-        "actions": (),
+        "states": ("whole", "broken"),
         "sound_actions": {"impact": "knock"},
-        "parts": (("leg", "support", 4),),
+        "parts": (("leg", "support", 4, "fixed"),),
     },
-    "bicycle": {
-        "typical_materials": ("metal", "rubber"),
-        "affordances": ("rideable", "rollable"),
-        "actions": (),
-        "sound_actions": {"use": "bell"},
+    "box": {
+        "measure": "l",
+        "size_m": 0.5,
+        "mass_kg": 1.5,
+        "shape_hint": "box",
+        "typical_materials": ("cardboard",),
+        "affordances": ("container", "openable", "holdable"),
+        "states": ("open", "closed"),
+        "sound_actions": {"impact": "pop"},
+        "parts": (("lid", "cover", 1, "detachable"),),
     },
-    "drum": {
-        "typical_materials": ("wood", "leather"),
+    "pencil": {
+        "measure": "l",
+        "size_m": 0.18,
+        "mass_kg": 0.02,
+        "shape_hint": "box",
+        "typical_materials": ("wood", "graphite"),
         "affordances": ("holdable", "tool"),
-        "actions": (),
-        "sound_actions": {"use": "drum", "impact": "drum"},
+        "sound_actions": {"impact": "pop"},
+    },
+    "book": {
+        "measure": "l",
+        "size_m": 0.25,
+        "mass_kg": 0.5,
+        "shape_hint": "box",
+        "friction": 0.75,
+        "typical_materials": ("paper",),
+        "affordances": ("holdable", "openable", "support_surface"),
+        "states": ("open", "closed"),
+        "sound_actions": {"move": "rustle", "impact": "thud"},
     },
     "open book": {
         "typical_materials": ("cardboard",),
         "affordances": ("holdable", "openable", "support_surface"),
-        "actions": (),
+        "states": ("open", "closed"),
         "sound_actions": {"move": "rustle", "impact": "thud"},
     },
+    "car": {
+        "measure": "l",
+        "size_m": 4.2,
+        "mass_kg": 1400.0,
+        "shape_hint": "box",
+        "restitution": 0.15,
+        "typical_materials": ("metal", "glass"),
+        "affordances": ("rideable", "rollable", "container", "openable"),
+        "states": ("open", "closed", "locked", "unlocked"),
+        "sound_actions": {"use": "beep"},
+        "parts": (("wheel", "drive", 4, "spin"), ("door", "entry", 4, "hinge")),
+    },
+    "bicycle": {
+        "measure": "l",
+        "size_m": 1.05,
+        "mass_kg": 15.0,
+        "shape_hint": "box",
+        "typical_materials": ("metal", "rubber"),
+        "affordances": ("rideable", "rollable"),
+        "sound_actions": {"use": "bell"},
+        "parts": (("wheel", "drive", 2, "spin"),),
+    },
+    "drum": {
+        "measure": "h",
+        "size_m": 0.45,
+        "mass_kg": 6.0,
+        "typical_materials": ("wood", "leather"),
+        "affordances": ("holdable", "tool"),
+        "sound_actions": {"use": "drum", "impact": "drum"},
+    },
     "ball": {
+        "measure": "d",
+        "size_m": 0.22,
+        "mass_kg": 0.45,
+        "shape_hint": "sphere",
+        "restitution": 0.82,
+        "friction": 0.35,
         "typical_materials": ("rubber",),
         "affordances": ("holdable", "rollable"),
-        "actions": (),
         "sound_actions": {"impact": "bounce"},
+    },
+    "door": {
+        "measure": "h",
+        "size_m": 2.05,
+        "mass_kg": 0.0,
+        "shape_hint": "box",
+        "typical_materials": ("wood",),
+        "affordances": ("openable", "immovable"),
+        "states": ("open", "closed", "locked", "unlocked"),
+        "sound_actions": {"use": "creak", "impact": "knock"},
+        "parts": (("handle", "grip", 1, "hinge"),),
+    },
+    "desk": {
+        "measure": "h",
+        "size_m": 0.75,
+        "mass_kg": 0.0,
+        "shape_hint": "box",
+        "typical_materials": ("wood",),
+        "affordances": ("support_surface", "immovable"),
+        "sound_actions": {"impact": "knock"},
+        "parts": (("drawer", "storage", 1, "slide"),),
+    },
+    "drawer": {
+        "measure": "l",
+        "size_m": 0.45,
+        "mass_kg": 3.0,
+        "shape_hint": "box",
+        "typical_materials": ("wood",),
+        "affordances": ("container", "openable"),
+        "states": ("open", "closed", "locked", "unlocked"),
+        "sound_actions": {"move": "slide", "impact": "thud"},
+    },
+    "chest": {
+        "measure": "l",
+        "size_m": 0.9,
+        "mass_kg": 20.0,
+        "shape_hint": "box",
+        "typical_materials": ("wood",),
+        "affordances": ("container", "openable"),
+        "states": ("open", "closed", "locked", "unlocked"),
+        "parts": (("lid", "cover", 1, "hinge"),),
+    },
+    "jar": {
+        "measure": "h",
+        "size_m": 0.16,
+        "mass_kg": 0.4,
+        "typical_materials": ("glass",),
+        "affordances": ("container", "openable", "holdable"),
+        "states": ("open", "closed", "full", "empty"),
+        "parts": (("lid", "cover", 1, "spin"),),
+    },
+    "bucket": {
+        "measure": "h",
+        "size_m": 0.3,
+        "mass_kg": 0.8,
+        "typical_materials": ("plastic",),
+        "affordances": ("container", "holdable"),
+        "states": ("full", "empty"),
+    },
+    "bag": {
+        "measure": "h",
+        "size_m": 0.4,
+        "mass_kg": 0.5,
+        "typical_materials": ("fabric",),
+        "affordances": ("container", "openable", "holdable"),
+        "states": ("open", "closed", "full", "empty"),
+    },
+    "cup": {
+        "measure": "h",
+        "size_m": 0.1,
+        "mass_kg": 0.25,
+        "typical_materials": ("ceramic",),
+        "affordances": ("container", "holdable"),
+        "states": ("full", "empty", "whole", "broken"),
+    },
+    "bed": {
+        "measure": "l",
+        "size_m": 2.0,
+        "mass_kg": 0.0,
+        "shape_hint": "box",
+        "typical_materials": ("wood",),
+        "affordances": ("support_surface", "immovable"),
+    },
+    "lamp": {
+        "measure": "h",
+        "size_m": 0.5,
+        "mass_kg": 2.0,
+        "typical_materials": ("metal",),
+        "states": ("lit", "unlit", "on", "off"),
+    },
+    "candle": {
+        "measure": "h",
+        "size_m": 0.2,
+        "mass_kg": 0.15,
+        "affordances": ("holdable",),
+        "states": ("lit", "unlit"),
     },
 }
 
@@ -883,24 +1305,29 @@ BASIC_WORLD_FACTS: Mapping[str, _BasicSpec] = {
 def _merge_parts(db: Session, whole_id: int, part_specs: Sequence[_PartSpec]) -> int:
     from taxonomy import concepts
 
-    existing = {(r.part_id, r.role) for r in db.scalars(select(ConceptPart).where(ConceptPart.whole_id == whole_id))}
+    existing = {(r.part_id, r.role): r for r in db.scalars(select(ConceptPart).where(ConceptPart.whole_id == whole_id))}
     added = 0
-    for part_name, role, count in part_specs:
+    for part_name, role, count, joint in part_specs:
         found = concepts.named(db, part_name, strict=False)
         if found is None or found[0].id == whole_id:
             continue
         key = (found[0].id, clean_name(role))
         if key in existing:
+            cur = existing[key]
+            if cur.joint is None and joint is not None:
+                cur.joint = joint
+                added += 1
             continue
-        db.add(ConceptPart(whole_id=whole_id, part_id=key[0], role=key[1], count=count))
-        existing.add(key)
+        row = ConceptPart(whole_id=whole_id, part_id=key[0], role=key[1], count=count, joint=joint)
+        db.add(row)
+        existing[key] = row
         added += 1
     return added
 
 
 def seed_basics(db: Session, *, source: str = "curated basics") -> SeedBasicsReport:
-    """Non-destructively seed curated affordances, wear slots, actions, materials, sounds and parts onto existing
-    concepts. Preserves `measured` records and never overwrites recorded dimensions, masses or existing sound cues."""
+    """Non-destructively seed curated physical defaults, affordances, wear slots, actions, states, materials, colours,
+    sounds and parts onto existing concepts. Preserves `measured` records and never overwrites existing values."""
     from taxonomy import concepts
 
     concepts.lock(db)
@@ -924,9 +1351,17 @@ def seed_basics(db: Session, *, source: str = "curated basics") -> SeedBasicsRep
         if row is None:
             row = ConceptWorld(variant="")
             concept.world_records.append(row)
+        new_measure = row.measure if row.measure is not None else spec.get("measure")
+        new_size_m = row.size_m if row.size_m is not None else spec.get("size_m")
+        new_mass_kg = row.mass_kg if row.mass_kg is not None else spec.get("mass_kg")
+        new_shape = row.shape_hint if row.shape_hint is not None else spec.get("shape_hint")
+        new_rest = row.restitution if row.restitution is not None else spec.get("restitution")
+        new_fric = row.friction if row.friction is not None else spec.get("friction")
         new_materials = sorted({*row.typical_materials, *spec.get("typical_materials", ())})
+        new_colours = list(row.usual_colours) if row.usual_colours else list(spec.get("usual_colours", ()))
         new_aff = sorted({*row.affordances, *spec.get("affordances", ())})
         new_actions: list[str] = sorted({*(row.actions or []), *spec.get("actions", ())})
+        new_states: list[str] = sorted({*(row.states or []), *spec.get("states", ())})
         new_sounds = dict(row.sound_actions)
         for event, action in spec.get("sound_actions", {}).items():
             new_sounds.setdefault(event, action)
@@ -935,20 +1370,51 @@ def seed_basics(db: Session, *, source: str = "curated basics") -> SeedBasicsRep
         new_source = row.source or clean_source
 
         before = (
+            row.measure,
+            row.size_m,
+            row.mass_kg,
+            row.shape_hint,
+            row.restitution,
+            row.friction,
             list(row.typical_materials),
+            list(row.usual_colours or []),
             list(row.affordances),
             row.wear_slot,
             list(row.actions or []),
+            list(row.states or []),
             dict(row.sound_actions),
             row.source,
         )
-        after = (new_materials, new_aff, new_wear, new_actions, new_sounds, new_source)
+        after = (
+            new_measure,
+            new_size_m,
+            new_mass_kg,
+            new_shape,
+            new_rest,
+            new_fric,
+            new_materials,
+            new_colours,
+            new_aff,
+            new_wear,
+            new_actions,
+            new_states,
+            new_sounds,
+            new_source,
+        )
         row_changed = is_new or before != after
         if row_changed:
+            row.measure = new_measure
+            row.size_m = new_size_m
+            row.mass_kg = new_mass_kg
+            row.shape_hint = new_shape
+            row.restitution = new_rest
+            row.friction = new_fric
             row.typical_materials = new_materials
+            row.usual_colours = new_colours
             row.affordances = new_aff
             row.wear_slot = new_wear
             row.actions = new_actions
+            row.states = new_states
             row.sound_actions = new_sounds
             row.source = new_source
             if not is_new:
@@ -974,6 +1440,49 @@ def _fmt_sounds(actions: Mapping[str, str]) -> str:
     return "|".join(f"{k}={actions[k]}" for k in sorted(actions))
 
 
+def _parse_float(raw: str) -> float | None:
+    text = raw.strip()
+    return float(text) if text else None
+
+
+def _parse_pipe(raw: str) -> list[str]:
+    return [part for p in raw.split("|") if (part := p.strip())]
+
+
+def _parse_sounds(raw: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for pair in _parse_pipe(raw):
+        event, sep, action = pair.partition("=")
+        if not sep:
+            raise ValueError(f"sound_actions entry {pair!r} must be event=action.")
+        out[event.strip()] = action.strip()
+    return out
+
+
+_PHYSICAL_COLS = [
+    "concept",
+    "variant",
+    "measure",
+    "size_m",
+    "mass_kg",
+    "shape_hint",
+    "restitution",
+    "friction",
+    "material_family",
+    "density_kg_m3",
+    "typical_materials",
+    "usual_colours",
+    "affordances",
+    "wear_slot",
+    "actions",
+    "states",
+    "sound_actions",
+    "basis",
+    "source",
+]
+_PARTS_COLS = ["whole", "part", "role", "count", "joint"]
+
+
 def export_world(db: Session, checkout_folder: str | Path) -> tuple[int, int]:
     """Write deterministic `data/world/physical.csv` and `data/world/parts.csv` into a taxonomies checkout folder."""
     root = Path(checkout_folder)
@@ -983,26 +1492,6 @@ def export_world(db: Session, checkout_folder: str | Path) -> tuple[int, int]:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     concept_names = {int(cid): str(cname) for cid, cname in db.execute(select(Concept.id, Concept.name))}
-    physical_cols = [
-        "concept",
-        "variant",
-        "measure",
-        "size_m",
-        "mass_kg",
-        "shape_hint",
-        "restitution",
-        "friction",
-        "material_family",
-        "density_kg_m3",
-        "typical_materials",
-        "usual_colours",
-        "affordances",
-        "wear_slot",
-        "actions",
-        "sound_actions",
-        "basis",
-        "source",
-    ]
     physical_rows = sorted(
         (
             {
@@ -1021,6 +1510,7 @@ def export_world(db: Session, checkout_folder: str | Path) -> tuple[int, int]:
                 "affordances": "|".join(sorted(r.affordances)),
                 "wear_slot": r.wear_slot or "",
                 "actions": "|".join(sorted(r.actions or [])),
+                "states": "|".join(sorted(r.states or [])),
                 "sound_actions": _fmt_sounds(r.sound_actions),
                 "basis": r.basis,
                 "source": r.source,
@@ -1030,7 +1520,6 @@ def export_world(db: Session, checkout_folder: str | Path) -> tuple[int, int]:
         ),
         key=lambda r: (r["concept"], r["variant"]),
     )
-    parts_cols = ["whole", "part", "role", "count"]
     parts_rows = sorted(
         (
             {
@@ -1038,6 +1527,7 @@ def export_world(db: Session, checkout_folder: str | Path) -> tuple[int, int]:
                 "part": concept_names[p.part_id],
                 "role": p.role,
                 "count": "" if p.count is None else str(p.count),
+                "joint": p.joint or "",
             }
             for p in db.scalars(select(ConceptPart))
             if p.whole_id in concept_names and p.part_id in concept_names
@@ -1046,10 +1536,270 @@ def export_world(db: Session, checkout_folder: str | Path) -> tuple[int, int]:
     )
     write_bytes_atomic(
         out_dir / "physical.csv",
-        grammar.render_csv(grammar.Table(columns=physical_cols, newline="\n", rows=physical_rows)).encode("utf8"),
+        grammar.render_csv(grammar.Table(columns=_PHYSICAL_COLS, newline="\n", rows=physical_rows)).encode("utf8"),
     )
     write_bytes_atomic(
         out_dir / "parts.csv",
-        grammar.render_csv(grammar.Table(columns=parts_cols, newline="\n", rows=parts_rows)).encode("utf8"),
+        grammar.render_csv(grammar.Table(columns=_PARTS_COLS, newline="\n", rows=parts_rows)).encode("utf8"),
     )
     return len(physical_rows), len(parts_rows)
+
+
+def _resolve_or_create_concept(db: Session, name: str, *, create_missing: bool) -> tuple[Concept | None, bool]:
+    from taxonomy import concepts
+
+    clean = clean_name(name)
+    found = concepts.named(db, clean, strict=True)
+    if found is None:
+        found = concepts.named(db, clean, strict=False)
+    if found is not None:
+        return found[0], False
+    if not create_missing:
+        return None, False
+    created = Concept(name=clean)
+    db.add(created)
+    db.flush()
+    return created, True
+
+
+def import_world(
+    db: Session,
+    checkout_folder: str | Path,
+    *,
+    create_missing: bool = False,
+    overwrite_measured: bool = False,
+    commit: bool = True,
+) -> ImportWorldReport:
+    """Import `data/world/physical.csv` and `data/world/parts.csv` from a taxonomies checkout."""
+    from taxonomy import concepts
+
+    root = Path(checkout_folder)
+    physical_path = root / "data" / "world" / "physical.csv"
+    parts_path = root / "data" / "world" / "parts.csv"
+    if not physical_path.is_file() and not parts_path.is_file():
+        raise ValueError(f"{root} has no data/world/physical.csv or parts.csv.")
+
+    concepts.lock(db)
+    physical_count = parts_count = created = updated = 0
+    skipped: list[str] = []
+    changed = False
+
+    if physical_path.is_file():
+        table = grammar.parse_csv(physical_path.read_bytes().decode("utf8"))
+        for r in table.rows:
+            name = r.get("concept", "")
+            variant = _clean_variant(r.get("variant", ""))
+            concept, was_created = _resolve_or_create_concept(db, name, create_missing=create_missing)
+            if concept is None:
+                skipped.append(f"{name}|{variant}" if variant else name)
+                continue
+            if was_created:
+                created += 1
+                changed = True
+            existing = db.scalar(
+                select(ConceptWorld).where(ConceptWorld.concept_id == concept.id, ConceptWorld.variant == variant)
+            )
+            if existing is not None and existing.basis == "measured" and not overwrite_measured:
+                skipped.append(f"{name}|{variant}" if variant else name)
+                continue
+            body = WorldFactsIn(
+                measure=r.get("measure") or None,
+                size_m=_parse_float(r.get("size_m", "")),
+                mass_kg=_parse_float(r.get("mass_kg", "")),
+                shape_hint=r.get("shape_hint") or None,
+                restitution=_parse_float(r.get("restitution", "")),
+                friction=_parse_float(r.get("friction", "")),
+                material_family=r.get("material_family") or None,
+                density_kg_m3=_parse_float(r.get("density_kg_m3", "")),
+                typical_materials=_parse_pipe(r.get("typical_materials", "")),
+                usual_colours=_parse_pipe(r.get("usual_colours", "")),
+                affordances=_parse_pipe(r.get("affordances", "")),
+                wear_slot=r.get("wear_slot") or None,
+                actions=_parse_pipe(r.get("actions", "")),
+                states=_parse_pipe(r.get("states", "")),
+                sound_actions=_parse_sounds(r.get("sound_actions", "")),
+                basis=r.get("basis") or "typical",
+                source=r.get("source", ""),
+            )
+            materials, colours, affordances, wear_slot, actions, states, sound_actions, source = _validate(
+                body, variant
+            )
+            family = clean_name(body.material_family or "") or None
+            if family and len(family) > MAX_FAMILY:
+                raise ValueError(f"A material family is at most {MAX_FAMILY} characters.")
+            _check_finite(body.density_kg_m3, "density_kg_m3")
+            if body.density_kg_m3 is not None and body.density_kg_m3 <= 0:
+                raise ValueError("density_kg_m3 must be greater than 0.")
+            is_new = existing is None
+            if existing is None:
+                existing = ConceptWorld(variant=variant)
+                concept.world_records.append(existing)
+            existing.measure = body.measure
+            existing.size_m = body.size_m
+            existing.mass_kg = body.mass_kg
+            existing.shape_hint = body.shape_hint
+            existing.restitution = body.restitution
+            existing.friction = body.friction
+            existing.material_family = family
+            existing.density_kg_m3 = body.density_kg_m3
+            existing.typical_materials = materials
+            existing.usual_colours = colours
+            existing.affordances = affordances
+            existing.wear_slot = wear_slot
+            existing.actions = actions
+            existing.states = states
+            existing.sound_actions = sound_actions
+            existing.basis = body.basis
+            existing.source = source
+            physical_count += 1
+            if not is_new:
+                updated += 1
+            changed = True
+
+    if parts_path.is_file():
+        db.flush()
+        table = grammar.parse_csv(parts_path.read_bytes().decode("utf8"))
+        grouped: dict[int, list[PartIn]] = {}
+        for r in table.rows:
+            whole, w_created = _resolve_or_create_concept(db, r.get("whole", ""), create_missing=create_missing)
+            part, p_created = _resolve_or_create_concept(db, r.get("part", ""), create_missing=create_missing)
+            if whole is None or part is None:
+                skipped.append(f"{r.get('whole', '')}->{r.get('part', '')}")
+                continue
+            if w_created:
+                created += 1
+                changed = True
+            if p_created:
+                created += 1
+                changed = True
+            raw_count = r.get("count", "").strip()
+            count = int(raw_count) if raw_count else None
+            joint = _clean_joint(r.get("joint") or None)
+            grouped.setdefault(whole.id, []).append(
+                PartIn(part_id=part.id, role=r.get("role", ""), count=count, joint=joint)
+            )
+            parts_count += 1
+        for whole_id, items in grouped.items():
+            _replace_parts(db, whole_id, items)
+            changed = True
+
+    if changed:
+        concepts.moved(db)
+    if commit:
+        db.commit()
+    return ImportWorldReport(
+        physical=physical_count, parts=parts_count, created=created, updated=updated, skipped=skipped
+    )
+
+
+def _missing_fields(
+    c: Concept,
+    row: ConceptWorld | None,
+    parts: Sequence[PartOut],
+    require: Sequence[str],
+) -> list[str]:
+    missing: list[str] = []
+    for field in require:
+        if field == "meaning":
+            if not c.meaning:
+                missing.append(field)
+        elif field == "parts":
+            if not parts:
+                missing.append(field)
+        elif row is None:
+            missing.append(field)
+        else:
+            val = getattr(row, field)
+            if val is None or val == [] or val == {}:
+                missing.append(field)
+    return missing
+
+
+def gaps(
+    db: Session,
+    *,
+    word_list: str | None = None,
+    require: Sequence[str] = ("size_m", "mass_kg"),
+) -> WorldGapsReport:
+    """Report concepts (or physical items on a word list) missing any of the requested world-model fields."""
+    from taxonomy import wordlists
+
+    req = list(dict.fromkeys(clean_name(f).replace(" ", "_") for f in require if clean_name(f)))
+    if not req:
+        raise ValueError("Specify at least one field to require.")
+    unknown = [f for f in req if f not in GAP_FIELDS]
+    if unknown:
+        raise ValueError(f"Unknown world field(s): {', '.join(unknown)}. Expected one of: {', '.join(GAP_FIELDS)}.")
+
+    all_concepts = list(
+        db.scalars(select(Concept).where(Concept.merged_into.is_(None)).order_by(Concept.name, Concept.id))
+    )
+    worlds = {r.concept_id: r for r in db.scalars(select(ConceptWorld).where(ConceptWorld.variant == ""))}
+    parts_map = load_parts(db, (c.id for c in all_concepts)) if "parts" in req else {}
+
+    found_gaps: list[WorldGap] = []
+    checked = 0
+    with_world = 0
+
+    if word_list:
+        wl = wordlists.read(db, word_list)
+        needs_physical = bool(set(req) & {"size_m", "mass_kg", "measure"})
+        by_meaning: dict[str, Concept] = {}
+        for c in all_concepts:
+            if c.meaning:
+                by_meaning.setdefault(c.meaning, c)
+        by_name: dict[str, Concept] = {}
+        for c in all_concepts:
+            for nm in (c.heading, c.name, c.plural):
+                key = clean_name(nm)
+                if key:
+                    by_name.setdefault(key, c)
+        by_id = {c.id: c for c in all_concepts}
+        for cid, text in db.execute(
+            select(ConceptName.concept_id, ConceptName.text).where(
+                ConceptName.source.not_in(("keyword", "merged-word"))
+            )
+        ):
+            target = by_id.get(cid)
+            if target is not None:
+                by_name.setdefault(clean_name(text), target)
+
+        seen_ids: set[int] = set()
+        for item in wl.items:
+            if needs_physical and item.fields.get("group", "") in NON_PHYSICAL_GROUPS:
+                continue
+            concept = (by_meaning.get(item.meaning) if item.meaning else None) or by_name.get(clean_name(item.label))
+            if concept is None:
+                checked += 1
+                found_gaps.append(WorldGap(concept_id=0, name=item.label, missing=["concept"]))
+                continue
+            if concept.id in seen_ids:
+                continue
+            seen_ids.add(concept.id)
+            checked += 1
+            row = worlds.get(concept.id)
+            if row is not None:
+                with_world += 1
+            missing = _missing_fields(concept, row, parts_map.get(concept.id, ()), req)
+            if missing:
+                found_gaps.append(WorldGap(concept_id=concept.id, name=concept.name, missing=missing))
+    else:
+        for concept in all_concepts:
+            row = worlds.get(concept.id)
+            if row is not None and row.material_family is not None:
+                continue
+            checked += 1
+            if row is not None:
+                with_world += 1
+            missing = _missing_fields(concept, row, parts_map.get(concept.id, ()), req)
+            if missing:
+                found_gaps.append(WorldGap(concept_id=concept.id, name=concept.name, missing=missing))
+
+    return WorldGapsReport(
+        word_list=word_list,
+        required=req,
+        checked=checked,
+        complete=checked - len(found_gaps),
+        with_world=with_world,
+        gaps=found_gaps,
+    )

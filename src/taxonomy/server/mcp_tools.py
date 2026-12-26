@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 from strata_python.mcp import McpServer
 
-from taxonomy import __version__, concepts, outside, vocabulary, words, world
+from taxonomy import __version__, colouring, concepts, materials, outside, vocabulary, words, world
 
 # What the reuse work wrote on an entry (taxonomies design/reuse.md): its category, its relations and the notes on both.
 HIDDEN = frozenset({"Category", "Relations", "History"})
@@ -74,6 +74,26 @@ class ReadOutside(_Args):
 class ReadWorld(_Args):
     name: str | None = Field(None, min_length=1, max_length=120, description="Concept name, e.g. 'table' or 'cow'.")
     concept_id: int | None = Field(None, ge=1, description="Concept id, when known.")
+
+
+class ListMaterials(_Args):
+    family: str = Field("", max_length=40, description="Optional material family filter, e.g. 'wood' or 'metal'.")
+
+
+class ReadColouring(_Args):
+    concept_ids: list[int] = Field(min_length=1, description="Concept ids to check colouring rules for.")
+
+
+class ListColours(_Args):
+    pass
+
+
+class WorldGaps(_Args):
+    word_list: str | None = Field(None, max_length=120, description="Optional word list name, e.g. 'key-concepts'.")
+    require: list[str] = Field(
+        default_factory=lambda: ["size_m", "mass_kg"],
+        description="World fields to require, e.g. size_m, mass_kg, typical_materials, sound_actions.",
+    )
 
 
 def _line(label: str, address: str, text: str | None) -> str:
@@ -206,10 +226,14 @@ def _add(
                     f"shape={r.shape_hint}" if r.shape_hint else "",
                     f"restitution={r.restitution:g}" if r.restitution is not None else "",
                     f"friction={r.friction:g}" if r.friction is not None else "",
+                    f"material_family={r.material_family}" if r.material_family else "",
+                    f"density={r.density_kg_m3:g} kg/m3" if r.density_kg_m3 is not None else "",
                     f"materials={', '.join(r.typical_materials)}" if r.typical_materials else "",
+                    f"usual_colours={', '.join(r.usual_colours)}" if r.usual_colours else "",
                     f"affordances={', '.join(r.affordances)}" if r.affordances else "",
                     f"wear_slot={r.wear_slot}" if r.wear_slot else "",
                     f"actions={', '.join(r.actions)}" if r.actions else "",
+                    f"states={', '.join(r.states)}" if r.states else "",
                     f"sounds={', '.join(f'{k}:{v}' for k, v in sorted(r.sound_actions.items()))}"
                     if r.sound_actions
                     else "",
@@ -219,10 +243,72 @@ def _add(
                 for p in r.parts:
                     qty = f"{p.count}× " if p.count else ""
                     role = f" ({p.role})" if p.role else ""
-                    lines.append(f"    part: {qty}{p.name} [concept {p.concept_id}]{role}")
+                    joint = f" [joint={p.joint}]" if p.joint else ""
+                    lines.append(f"    part: {qty}{p.name} [concept {p.concept_id}]{role}{joint}")
             return "\n".join(lines)
 
         return text_of(one)
+
+    @server.tool(input=ListMaterials, annotations=READS)
+    def list_materials(a: ListMaterials) -> str:
+        """List materials in the world model with family, density, friction, restitution and provenance."""
+        with session() as s:
+            items = materials.listed(s, a.family)
+        if not items:
+            return "No materials found."
+        return "\n".join(
+            f"- {m.name} [concept {m.concept_id}] ({m.family})"
+            + (f", density={m.density_kg_m3:g} kg/m3" if m.density_kg_m3 is not None else "")
+            + (f", friction={m.friction:g}" if m.friction is not None else "")
+            + (f", restitution={m.restitution:g}" if m.restitution is not None else "")
+            for m in items
+        )
+
+    @server.tool(input=ReadColouring, annotations=READS)
+    def read_colouring(a: ReadColouring) -> str:
+        """Check whether each concept may be repainted freely or only to its usual colours."""
+
+        def run() -> str:
+            with session() as s:
+                items = colouring.colouring(s, a.concept_ids)
+            return "\n".join(
+                f"- concept {c.concept_id}: "
+                + ("any colour" if c.any_colour else f"usual={', '.join(c.usual) if c.usual else 'keep drawn colour'}")
+                for c in items
+            )
+
+        return text_of(run)
+
+    @server.tool(input=ListColours, annotations=READS)
+    def list_colours(_: ListColours) -> str:
+        """List the canonical colour vocabulary (names, hex codes, spelling aliases)."""
+        return "\n".join(
+            f"- {c.name}: {c.hex}"
+            + (f" (aliases: {', '.join(c.aliases)})" if c.aliases else "")
+            + ("" if c.basic else " [metallic]")
+            for c in colouring.list_colours()
+        )
+
+    @server.tool(input=WorldGaps, annotations=READS)
+    def world_gaps(a: WorldGaps) -> str:
+        """Check which concepts or word-list items are missing requested world-model fields."""
+
+        def run() -> str:
+            with session() as s:
+                report = world.gaps(s, word_list=a.word_list, require=a.require)
+            head = (
+                f"Checked {report.checked}: {report.complete} complete, "
+                f"{len(report.gaps)} gaps (required: {', '.join(report.required)})."
+            )
+            lines = [head]
+            for g in report.gaps[:50]:
+                who = f"concept {g.concept_id}" if g.concept_id else "no concept"
+                lines.append(f"- {g.name} [{who}]: missing {', '.join(g.missing)}")
+            if len(report.gaps) > 50:
+                lines.append(f"... and {len(report.gaps) - 50} more.")
+            return "\n".join(lines)
+
+        return text_of(run)
 
     server.mount(app, path=path)
 

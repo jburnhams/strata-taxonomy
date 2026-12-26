@@ -7,6 +7,8 @@ import { hitPage } from '../../src/mocks/handlers'
 import { describeDomains, describeExport } from '../../src/screens/DomainsScreen'
 import { byKind, restOf } from '../../src/screens/EntryScreen'
 import { describeDisk, homeDisk, ofSize } from '../../src/screens/SystemScreen'
+import { filterConcepts, formatWorldMass, formatWorldSize } from '../../src/screens/WorldScreen'
+import { conceptBook } from '../../src/mocks/fixtures'
 
 describe('an entry in a list', () => {
   it('has an address and a place', () => {
@@ -89,5 +91,29 @@ describe('index.html', () => {
   it('inlines the colour-scheme script ThemeProvider expects, so a dark page does not flash light', () => {
     const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
     expect(html).toContain(`<script>${colorSchemeScript()}</script>`)
+  })
+})
+
+describe('the World screen helpers', () => {
+  const doorWorld = conceptBook.concepts[0].world!
+
+  it('formats sizes and masses cleanly', () => {
+    expect(formatWorldSize(doorWorld)).toBe('2.05 m tall')
+    expect(formatWorldSize({ ...doorWorld, measure: 'd', size_m: 0.22 })).toBe('22 cm across')
+    expect(formatWorldSize({ ...doorWorld, measure: 'l', size_m: 0.5 })).toBe('50 cm long')
+    expect(formatWorldSize({ ...doorWorld, size_m: null })).toBe('Unknown')
+
+    expect(formatWorldMass(doorWorld)).toBe('Immovable')
+    expect(formatWorldMass({ ...doorWorld, mass_kg: null })).toBe('Unknown')
+    expect(formatWorldMass({ ...doorWorld, mass_kg: 0.25 })).toBe('250 g')
+    expect(formatWorldMass({ ...doorWorld, mass_kg: 4.5 })).toBe('4.5 kg')
+  })
+
+  it('filters concepts by query, kind_of, and world-facts presence', () => {
+    expect(filterConcepts(conceptBook.concepts, '', 'all')).toHaveLength(2)
+    expect(filterConcepts(conceptBook.concepts, '', 'with-facts').map(c => c.name)).toEqual(['door'])
+    expect(filterConcepts(conceptBook.concepts, '', 'missing-facts').map(c => c.name)).toEqual(['handle'])
+    expect(filterConcepts(conceptBook.concepts, 'barrier', 'all').map(c => c.name)).toEqual(['door'])
+    expect(filterConcepts(conceptBook.concepts, 'han', 'all').map(c => c.name)).toEqual(['handle'])
   })
 })

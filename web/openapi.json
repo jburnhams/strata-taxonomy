@@ -199,6 +199,39 @@
     "title": "Change",
     "type": "object"
    },
+   "ColourEntry": {
+    "description": "A canonical colour word, its display hex value, spelling aliases, and whether it is a basic colour term.",
+    "properties": {
+     "aliases": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Aliases",
+      "type": "array"
+     },
+     "basic": {
+      "default": true,
+      "title": "Basic",
+      "type": "boolean"
+     },
+     "hex": {
+      "title": "Hex",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "hex",
+     "aliases",
+     "basic"
+    ],
+    "title": "ColourEntry",
+    "type": "object"
+   },
    "Colouring": {
     "description": "`any_colour`: may be repainted freely. Otherwise only to one of `usual`, which empty means not at all.",
     "properties": {
@@ -248,6 +281,13 @@
      "kind": {
       "title": "Kind",
       "type": "string"
+     },
+     "kind_of": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Kind Of",
+      "type": "array"
      },
      "meaning": {
       "title": "Meaning",
@@ -326,6 +366,7 @@
      "names",
      "merged",
      "pronunciation",
+     "kind_of",
      "world",
      "world_variants"
     ],
@@ -1774,6 +1815,17 @@
       ],
       "title": "Count"
      },
+     "joint": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Joint"
+     },
      "part_id": {
       "title": "Part Id",
       "type": "integer"
@@ -1809,6 +1861,24 @@
       ],
       "title": "Count"
      },
+     "joint": {
+      "anyOf": [
+       {
+        "enum": [
+         "fixed",
+         "slide",
+         "hinge",
+         "spin",
+         "detachable"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Joint"
+     },
      "name": {
       "title": "Name",
       "type": "string"
@@ -1823,7 +1893,8 @@
      "concept_id",
      "name",
      "role",
-     "count"
+     "count",
+     "joint"
     ],
     "title": "PartOut",
     "type": "object"
@@ -2573,6 +2644,13 @@
       "title": "Source",
       "type": "string"
      },
+     "states": {
+      "items": {
+       "type": "string"
+      },
+      "title": "States",
+      "type": "array"
+     },
      "typical_materials": {
       "items": {
        "type": "string"
@@ -2614,6 +2692,19 @@
      },
      "affordances": {
       "items": {
+       "enum": [
+        "container",
+        "support_surface",
+        "openable",
+        "rollable",
+        "rideable",
+        "edible",
+        "living",
+        "wearable",
+        "holdable",
+        "tool",
+        "immovable"
+       ],
        "type": "string"
       },
       "title": "Affordances",
@@ -2621,6 +2712,11 @@
      },
      "basis": {
       "default": "typical",
+      "enum": [
+       "measured",
+       "typical",
+       "estimate"
+      ],
       "title": "Basis",
       "type": "string"
      },
@@ -2671,6 +2767,11 @@
      "measure": {
       "anyOf": [
        {
+        "enum": [
+         "h",
+         "l",
+         "d"
+        ],
         "type": "string"
        },
        {
@@ -2700,6 +2801,12 @@
      "shape_hint": {
       "anyOf": [
        {
+        "enum": [
+         "sphere",
+         "box",
+         "hull",
+         "compound"
+        ],
         "type": "string"
        },
        {
@@ -2731,6 +2838,29 @@
       "title": "Source",
       "type": "string"
      },
+     "states": {
+      "items": {
+       "enum": [
+        "whole",
+        "broken",
+        "open",
+        "closed",
+        "locked",
+        "unlocked",
+        "lit",
+        "unlit",
+        "full",
+        "empty",
+        "wet",
+        "dry",
+        "on",
+        "off"
+       ],
+       "type": "string"
+      },
+      "title": "States",
+      "type": "array"
+     },
      "typical_materials": {
       "items": {
        "type": "string"
@@ -2753,6 +2883,14 @@
      "wear_slot": {
       "anyOf": [
        {
+        "enum": [
+         "head",
+         "eyes",
+         "neck",
+         "body",
+         "hands",
+         "feet"
+        ],
         "type": "string"
        },
        {
@@ -2777,12 +2915,92 @@
      "affordances",
      "wear_slot",
      "actions",
+     "states",
      "sound_actions",
      "parts",
      "basis",
      "source"
     ],
     "title": "WorldFactsOut",
+    "type": "object"
+   },
+   "WorldGap": {
+    "description": "One concept or word-list item missing requested world-model fields.",
+    "properties": {
+     "concept_id": {
+      "title": "Concept Id",
+      "type": "integer"
+     },
+     "missing": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Missing",
+      "type": "array"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "concept_id",
+     "name",
+     "missing"
+    ],
+    "title": "WorldGap",
+    "type": "object"
+   },
+   "WorldGapsReport": {
+    "description": "Completeness report returned by `GET /api/v1/world/gaps` and `taxonomy world check`.",
+    "properties": {
+     "checked": {
+      "title": "Checked",
+      "type": "integer"
+     },
+     "complete": {
+      "title": "Complete",
+      "type": "integer"
+     },
+     "gaps": {
+      "items": {
+       "$ref": "#/components/schemas/WorldGap"
+      },
+      "title": "Gaps",
+      "type": "array"
+     },
+     "required": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Required",
+      "type": "array"
+     },
+     "with_world": {
+      "title": "With World",
+      "type": "integer"
+     },
+     "word_list": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Word List"
+     }
+    },
+    "required": [
+     "word_list",
+     "required",
+     "checked",
+     "complete",
+     "with_world",
+     "gaps"
+    ],
+    "title": "WorldGapsReport",
     "type": "object"
    }
   }
@@ -3154,6 +3372,28 @@
      }
     },
     "summary": "Get Colouring"
+   }
+  },
+  "/api/v1/colours": {
+   "get": {
+    "operationId": "get_colours_api_v1_colours_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ColourEntry"
+         },
+         "title": "Response Get Colours Api V1 Colours Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Colours"
    }
   },
   "/api/v1/concepts": {
@@ -4251,6 +4491,69 @@
      }
     },
     "summary": "Get Word Links"
+   }
+  },
+  "/api/v1/world/gaps": {
+   "get": {
+    "operationId": "get_world_gaps_api_v1_world_gaps_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "list",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 120,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "List"
+      }
+     },
+     {
+      "in": "query",
+      "name": "require",
+      "required": false,
+      "schema": {
+       "default": [
+        "size_m",
+        "mass_kg"
+       ],
+       "items": {
+        "type": "string"
+       },
+       "title": "Require",
+       "type": "array"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorldGapsReport"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get World Gaps"
    }
   },
   "/mcp": {

@@ -14,6 +14,7 @@ import { NotFoundScreen } from './screens/NotFoundScreen'
 import { SearchScreen } from './screens/SearchScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { SystemScreen } from './screens/SystemScreen'
+import { WorldScreen } from './screens/WorldScreen'
 
 export const routes: RouteObject[] = [
   {
@@ -24,6 +25,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <DomainsScreen /> },
       { path: 'search', element: <SearchScreen /> },
       { path: 'entries/:domain/:file/:key', element: <EntryScreen /> },
+      { path: 'world', element: <WorldScreen /> },
       { path: 'system', element: <SystemScreen /> },
       { path: 'settings', element: <SettingsScreen /> },
       { path: '*', element: <NotFoundScreen /> },
