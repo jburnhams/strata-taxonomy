@@ -2,6 +2,13 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
+## 2026-12-27 (streetscape materials and street furniture world model)
+
+- `src/taxonomy/materials.py`: added 8 streetscape materials (34 → 42): `asphalt`, `gravel`, `flagstone`, `cast iron`, `bronze`, `enamel`, `bark`, `soil`.
+- `src/taxonomy/world.py`: added `STREET_FURNITURE_WORLD_FACTS` (31 town streetscape concepts with sizes, masses, materials, colours, affordances, states, and hinged/fixed part links) and non-destructive `seed_streetscape()`.
+- `src/taxonomy/cli.py`: added `taxonomy seed-streetscape [--no-create] [--source]`.
+- `tests/unit/test_world.py`: added idempotency, measured-record preservation, `materials.plausible`, joint, `--no-create`, and missing-part tests for `seed_streetscape`.
+
 ## 2026-12-27 (architectural materials and building world model)
 
 Added architectural materials, part concepts, and 34 building concepts so procedural building and town generators read sizes, material densities, plausible per-part materials, colours, and joints straight from Taxonomy.
