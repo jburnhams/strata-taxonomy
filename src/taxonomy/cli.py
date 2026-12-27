@@ -239,7 +239,7 @@ def cmd_world(args: argparse.Namespace) -> int:
             )
             return 0
         if args.do == "seed-basics":
-            report = world.seed_basics(s, source=args.source)
+            report = world.seed_basics(s, source=args.source, create_missing=args.create_missing)
             print(
                 f"seeded basics: {report.matched} matched, {report.updated} updated, "
                 f"{report.parts_added} parts added, {len(report.skipped)} skipped"
@@ -443,6 +443,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ws.add_argument("--create-missing", action="store_true", help="create concepts that do not exist yet")
     wb = wacts.add_parser("seed-basics", help="seed curated affordances, wear slots, actions, sounds and parts")
     wb.add_argument("--source", default="curated basics", help="provenance label for newly created rows")
+    wb.add_argument("--create-missing", action="store_true", help="create concepts that do not exist yet")
     we = wacts.add_parser("export", help="write data/world/physical.csv and parts.csv into a taxonomies checkout")
     we.add_argument("checkout", nargs="?", help="folder of the taxonomies checkout (default: the checkout setting)")
     wi = wacts.add_parser("import", help="read data/world/physical.csv and parts.csv from a taxonomies checkout")

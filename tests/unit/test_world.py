@@ -633,3 +633,46 @@ def test_world_export_import_round_trip_and_gaps(
     checkout.import_checkout(held, repo)
     assert concepts.version(held) > before_ver
     assert concepts.one(held, door.id).kind_of == ["entranceway"]
+
+
+def test_import_checkout_creates_material_and_world_only_concepts_and_round_trips(
+    db_session: Session, repo: Path, tmp_path: Path
+):
+    write_meanings(repo)
+    world_dir = repo / "data" / "world"
+    world_dir.mkdir(parents=True, exist_ok=True)
+    physical_csv = (
+        "concept,variant,measure,size_m,mass_kg,shape_hint,restitution,friction,material_family,density_kg_m3,"
+        "typical_materials,usual_colours,affordances,wear_slot,actions,states,sound_actions,basis,source\n"
+        "chest,,h,0.5,12,box,,,,,,brown,container|openable,,open,closed|open,use=creak,typical,csv\n"
+        "oak,,,,,,,,wood,700,,,,,,,,estimate,handbook\n"
+    )
+    parts_csv = "whole,part,role,count,joint\n"
+    (world_dir / "physical.csv").write_text(physical_csv, encoding="utf-8")
+    (world_dir / "parts.csv").write_text(parts_csv, encoding="utf-8")
+
+    checkout.import_checkout(db_session, repo)
+    chest = concepts.named(db_session, "chest")
+    oak = concepts.named(db_session, "oak")
+    assert chest is not None
+    assert chest[0].category == ""
+    assert oak is not None
+    assert oak[0].category == "material"
+    assert concepts.one(db_session, chest[0].id).world is not None
+
+    out = tmp_path / "rt"
+    (out / "domains").mkdir(parents=True)
+    world.export_world(db_session, out)
+    assert (out / "data" / "world" / "physical.csv").read_text(encoding="utf-8") == physical_csv
+    assert (out / "data" / "world" / "parts.csv").read_text(encoding="utf-8") == parts_csv
+
+
+def test_seed_basics_create_missing(held: Session):
+    assert concepts.named(held, "chest") is None
+    report = world.seed_basics(held, source="curated basics", create_missing=True)
+    assert report.matched >= 1
+    chest = concepts.named(held, "chest")
+    assert chest is not None
+    chest_out = concepts.one(held, chest[0].id)
+    assert chest_out.world is not None
+    assert "container" in chest_out.world.affordances

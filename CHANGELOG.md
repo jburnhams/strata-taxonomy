@@ -2,6 +2,13 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
+## 2026-12-27 (client contract test and world CSV round-trip fixes)
+
+- `pyproject.toml`, `uv.lock`: bumped `strata-python[db]` to `>=1.7.0,<2`.
+- `src/taxonomy/world.py`, `src/taxonomy/checkout.py`, `src/taxonomy/cli.py`: preserved `category="material"` when creating material concepts from `data/world/physical.csv`, enabled `create_missing=True` in full checkout import so a fresh `taxonomy import` restores materials and world-only concepts without manual seeding, and added `--create-missing` on `taxonomy world seed-basics`.
+- `tests/unit/test_client_contract.py`: locked `TaxonomyClient` against `create_app()`'s OpenAPI `/api/v1` routes and models via `assert_client_covers_openapi` and added a live HTTP round-trip test covering concepts, world facts, materials, colours, gaps, words, and pronunciation.
+- `tests/unit/test_world.py`: added tests for `import_checkout` creating material/world-only concepts with byte-identical export round-trip and `seed_basics(..., create_missing=True)`.
+
 ## 2026-12-26 (world states, joints, canonical colours, round-trip import, gaps and World UI)
 
 Completed the taxonomy/world-model foundation so every consumer app shares one source of truth for world facts, canonical colour names, completeness checks and generated API types.
