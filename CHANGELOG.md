@@ -2,6 +2,15 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
+## 2026-12-27 (architectural materials and building world model)
+
+Added architectural materials, part concepts, and 34 building concepts so procedural building and town generators read sizes, material densities, plausible per-part materials, colours, and joints straight from Taxonomy.
+
+- `src/taxonomy/materials.py`: added 11 architectural materials (`slate`, `limestone`, `sandstone`, `concrete`, `cobblestone`, `terracotta`, `plaster`, `thatch`, `zinc`, `cedar`, `timber`).
+- `src/taxonomy/world.py`: added `BUILDING_PART_FACTS` (15 architectural parts), `BUILDING_WORLD_FACTS` (34 building types with `size_m`, `typical_materials`, `usual_colours`, `parts` and joint hints), `_apply_basic_spec`, and non-destructive `seed_buildings()`.
+- `src/taxonomy/cli.py`: added `taxonomy seed-buildings [--no-create] [--source]`.
+- `tests/unit/test_materials.py`, `tests/unit/test_world.py`: updated wood-family material list and added idempotency, measured-record preservation, `materials.plausible`, joint, and CLI tests for `seed_buildings`.
+
 ## 2026-12-27 (client contract test and world CSV round-trip fixes)
 
 - `pyproject.toml`, `uv.lock`: bumped `strata-python[db]` to `>=1.7.0,<2`.

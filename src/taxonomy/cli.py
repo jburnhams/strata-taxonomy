@@ -228,6 +228,16 @@ def cmd_seed_colours(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_seed_buildings(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        report = world.seed_buildings(s, create_missing=not args.no_create, source=args.source)
+    print(
+        f"seeded buildings: {report.matched} matched, {report.updated} updated, "
+        f"{report.parts_added} parts added, {len(report.skipped)} skipped"
+    )
+    return 0
+
+
 def cmd_world(args: argparse.Namespace) -> int:
     with db.session() as s:
         if args.do == "seed-sizes":
@@ -435,6 +445,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     mat.set_defaults(fn=said(cmd_seed_materials))
     col = sub.add_parser("seed-colours", help="record the usual colours of things that only come in some")
     col.set_defaults(fn=said(cmd_seed_colours))
+    sb = sub.add_parser("seed-buildings", help="seed architectural part and building type world facts")
+    sb.add_argument("--no-create", action="store_true", help="only update concepts that already exist")
+    sb.add_argument("--source", default="curated buildings", help="provenance label stored on seeded rows")
+    sb.set_defaults(fn=said(cmd_seed_buildings))
     wd = sub.add_parser("world", help="seed or export concept-level physical and behavioural world facts")
     wacts = wd.add_subparsers(dest="do", required=True)
     ws = wacts.add_parser("seed-sizes", help="seed dimensions and masses from a sizes.txt file")
