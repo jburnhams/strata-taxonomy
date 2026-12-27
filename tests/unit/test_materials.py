@@ -37,7 +37,7 @@ def test_a_thing_is_plausibly_made_of_what_it_and_its_parts_list(db_session: Ses
         world.WorldFactsIn(typical_materials=["wood"], parts=[world.PartIn(part_id=cushion.id, role="seat")]),
     )
     found = materials.plausible(db_session, chair.id)
-    assert [m.name for m in found.main] == ["birch", "oak", "pine", "plywood", "walnut"]
+    assert [m.name for m in found.main] == ["birch", "cedar", "oak", "pine", "plywood", "timber", "walnut"]
     assert [m.name for m in found.parts["seat"]] == ["cotton", "leather"]
     assert materials.plausible(db_session, plain.id) == materials.Plausible()
 

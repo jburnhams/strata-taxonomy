@@ -1439,6 +1439,594 @@ def seed_basics(db: Session, *, source: str = "curated basics", create_missing: 
     return SeedBasicsReport(matched=matched, updated=updated, parts_added=parts_added, skipped=skipped)
 
 
+BUILDING_PART_FACTS: Mapping[str, _BasicSpec] = {
+    "wall": {
+        "measure": "h",
+        "size_m": 3.0,
+        "mass_kg": 0.0,
+        "shape_hint": "box",
+        "typical_materials": ("brick", "limestone", "sandstone", "plaster", "timber", "concrete"),
+        "usual_colours": ("white", "grey", "brown", "orange", "yellow"),
+        "affordances": ("immovable",),
+    },
+    "roof": {
+        "measure": "l",
+        "size_m": 6.0,
+        "mass_kg": 0.0,
+        "typical_materials": ("slate", "terracotta", "thatch", "zinc", "cedar"),
+        "usual_colours": ("grey", "red", "orange", "brown", "black"),
+        "affordances": ("immovable",),
+    },
+    "door": {
+        "measure": "h",
+        "size_m": 2.1,
+        "mass_kg": 0.0,
+        "shape_hint": "box",
+        "typical_materials": ("oak", "pine", "timber", "iron"),
+        "usual_colours": ("brown", "green", "blue", "red", "black"),
+        "affordances": ("openable", "immovable"),
+        "states": ("open", "closed", "locked", "unlocked"),
+    },
+    "window": {
+        "measure": "h",
+        "size_m": 1.3,
+        "mass_kg": 0.0,
+        "shape_hint": "box",
+        "typical_materials": ("glass", "timber", "pine", "steel"),
+        "usual_colours": ("white", "grey", "black", "brown"),
+        "affordances": ("openable", "immovable"),
+        "states": ("open", "closed", "lit", "unlit"),
+    },
+    "chimney": {
+        "measure": "h",
+        "size_m": 1.6,
+        "mass_kg": 0.0,
+        "shape_hint": "box",
+        "typical_materials": ("brick", "limestone", "sandstone", "terracotta"),
+        "usual_colours": ("red", "orange", "grey", "brown"),
+        "affordances": ("immovable",),
+    },
+    "awning": {
+        "measure": "l",
+        "size_m": 3.0,
+        "mass_kg": 0.0,
+        "typical_materials": ("cotton", "iron", "timber"),
+        "usual_colours": ("red", "green", "blue", "yellow", "white"),
+        "affordances": ("immovable",),
+    },
+    "signboard": {
+        "measure": "l",
+        "size_m": 1.2,
+        "mass_kg": 0.0,
+        "typical_materials": ("oak", "iron", "brass"),
+        "usual_colours": ("brown", "green", "blue", "red", "gold"),
+        "affordances": ("immovable",),
+    },
+    "shutter": {
+        "measure": "h",
+        "size_m": 1.3,
+        "mass_kg": 0.0,
+        "typical_materials": ("pine", "oak", "timber"),
+        "usual_colours": ("green", "blue", "brown", "red", "grey"),
+        "affordances": ("openable", "immovable"),
+        "states": ("open", "closed"),
+    },
+    "balcony": {
+        "measure": "l",
+        "size_m": 2.4,
+        "mass_kg": 0.0,
+        "typical_materials": ("iron", "limestone", "timber"),
+        "usual_colours": ("black", "grey", "white"),
+        "affordances": ("support_surface", "immovable"),
+    },
+    "porch": {
+        "measure": "h",
+        "size_m": 2.6,
+        "mass_kg": 0.0,
+        "typical_materials": ("timber", "oak", "limestone", "brick"),
+        "usual_colours": ("white", "brown", "grey"),
+        "affordances": ("immovable",),
+    },
+    "dormer": {
+        "measure": "h",
+        "size_m": 1.5,
+        "mass_kg": 0.0,
+        "typical_materials": ("slate", "timber", "plaster", "glass"),
+        "usual_colours": ("white", "grey", "brown"),
+        "affordances": ("immovable",),
+    },
+    "spire": {
+        "measure": "h",
+        "size_m": 8.0,
+        "mass_kg": 0.0,
+        "typical_materials": ("slate", "copper", "zinc", "limestone"),
+        "usual_colours": ("grey", "green", "black"),
+        "affordances": ("immovable",),
+    },
+    "clock face": {
+        "measure": "d",
+        "size_m": 1.8,
+        "mass_kg": 0.0,
+        "typical_materials": ("brass", "glass", "gold metal"),
+        "usual_colours": ("white", "gold", "black"),
+        "affordances": ("immovable",),
+        "states": ("lit", "unlit"),
+    },
+    "pillar": {
+        "measure": "h",
+        "size_m": 3.5,
+        "mass_kg": 0.0,
+        "typical_materials": ("limestone", "marble", "sandstone", "timber"),
+        "usual_colours": ("white", "grey", "brown"),
+        "affordances": ("immovable",),
+    },
+    "steps": {
+        "measure": "l",
+        "size_m": 2.0,
+        "mass_kg": 0.0,
+        "typical_materials": ("limestone", "granite", "brick", "cobblestone"),
+        "usual_colours": ("grey", "brown"),
+        "affordances": ("support_surface", "immovable"),
+    },
+}
+
+
+def _bldg(
+    size_m: float,
+    mats: tuple[str, ...],
+    colours: tuple[str, ...],
+    parts: tuple[_PartSpec, ...],
+) -> _BasicSpec:
+    return {
+        "measure": "h",
+        "size_m": size_m,
+        "mass_kg": 0.0,
+        "shape_hint": "compound",
+        "typical_materials": mats,
+        "usual_colours": colours,
+        "affordances": ("immovable",),
+        "states": ("lit", "unlit"),
+        "parts": parts,
+    }
+
+
+_BASE_PARTS: tuple[_PartSpec, ...] = (
+    ("wall", "structure", 4, "fixed"),
+    ("roof", "cover", 1, "fixed"),
+    ("door", "entrance", 1, "hinge"),
+    ("window", "opening", 4, "hinge"),
+    ("chimney", "vent", 1, "fixed"),
+)
+
+_SHOP_PARTS: tuple[_PartSpec, ...] = (
+    ("wall", "structure", 4, "fixed"),
+    ("roof", "cover", 1, "fixed"),
+    ("door", "entrance", 1, "hinge"),
+    ("window", "opening", 5, "hinge"),
+    ("awning", "canopy", 1, "fixed"),
+    ("signboard", "sign", 1, "fixed"),
+    ("chimney", "vent", 1, "fixed"),
+)
+
+BUILDING_WORLD_FACTS: Mapping[str, _BasicSpec] = {
+    "house": _bldg(
+        8.0,
+        ("brick", "plaster", "limestone", "timber"),
+        ("red", "orange", "white", "yellow", "grey"),
+        (*_BASE_PARTS, ("steps", "entry", 1, "fixed"), ("shutter", "trim", 4, "hinge")),
+    ),
+    "cottage": _bldg(
+        6.5,
+        ("plaster", "limestone", "sandstone", "brick"),
+        ("white", "yellow", "orange", "grey"),
+        (*_BASE_PARTS, ("porch", "entry", 1, "fixed"), ("dormer", "roof", 2, "fixed"), ("shutter", "trim", 4, "hinge")),
+    ),
+    "terrace house": _bldg(
+        9.0,
+        ("brick", "plaster", "limestone"),
+        ("red", "orange", "brown", "white", "grey"),
+        (*_BASE_PARTS, ("steps", "entry", 1, "fixed"), ("dormer", "roof", 1, "fixed")),
+    ),
+    "townhouse": _bldg(
+        11.0,
+        ("brick", "limestone", "plaster"),
+        ("red", "white", "grey", "yellow", "orange"),
+        (
+            *_BASE_PARTS,
+            ("steps", "entry", 1, "fixed"),
+            ("balcony", "upper", 1, "fixed"),
+            ("dormer", "roof", 2, "fixed"),
+        ),
+    ),
+    "bakery": _bldg(8.5, ("brick", "plaster", "sandstone"), ("orange", "red", "yellow", "white"), _SHOP_PARTS),
+    "shop": _bldg(8.0, ("brick", "plaster", "timber"), ("red", "blue", "green", "white", "yellow"), _SHOP_PARTS),
+    "corner shop": _bldg(8.5, ("brick", "plaster", "limestone"), ("green", "blue", "red", "white"), _SHOP_PARTS),
+    "cafe": _bldg(
+        7.8,
+        ("plaster", "brick", "timber"),
+        ("white", "yellow", "green", "orange", "red"),
+        (*_SHOP_PARTS, ("balcony", "upper", 1, "fixed")),
+    ),
+    "potion shop": _bldg(
+        9.0,
+        ("plaster", "timber", "brick", "sandstone"),
+        ("purple", "blue", "brown", "grey"),
+        (*_SHOP_PARTS, ("dormer", "roof", 1, "fixed")),
+    ),
+    "school": _bldg(
+        10.0,
+        ("brick", "sandstone", "limestone"),
+        ("red", "orange", "brown", "grey"),
+        (
+            *_BASE_PARTS,
+            ("pillar", "entry", 2, "fixed"),
+            ("steps", "entry", 1, "fixed"),
+            ("clock face", "gable", 1, "spin"),
+        ),
+    ),
+    "post office": _bldg(
+        9.5,
+        ("brick", "limestone", "sandstone"),
+        ("red", "orange", "white", "grey"),
+        (*_SHOP_PARTS, ("steps", "entry", 1, "fixed"), ("pillar", "entry", 2, "fixed")),
+    ),
+    "library": _bldg(
+        10.5,
+        ("limestone", "sandstone", "brick"),
+        ("white", "grey", "brown", "orange"),
+        (*_BASE_PARTS, ("pillar", "entry", 4, "fixed"), ("steps", "entry", 1, "fixed"), ("dormer", "roof", 2, "fixed")),
+    ),
+    "clock tower": _bldg(
+        18.0,
+        ("limestone", "sandstone", "brick"),
+        ("grey", "orange", "brown", "white"),
+        (
+            ("wall", "structure", 4, "fixed"),
+            ("roof", "cover", 1, "fixed"),
+            ("door", "entrance", 1, "hinge"),
+            ("window", "opening", 4, "fixed"),
+            ("clock face", "dial", 4, "spin"),
+            ("spire", "crown", 1, "fixed"),
+        ),
+    ),
+    "theatre": _bldg(
+        12.5,
+        ("limestone", "brick", "plaster"),
+        ("red", "white", "gold", "grey"),
+        (
+            *_BASE_PARTS,
+            ("pillar", "facade", 4, "fixed"),
+            ("awning", "marquee", 1, "fixed"),
+            ("signboard", "marquee", 1, "fixed"),
+            ("steps", "entry", 1, "fixed"),
+        ),
+    ),
+    "station": _bldg(
+        9.5,
+        ("brick", "sandstone", "steel"),
+        ("red", "brown", "grey", "white"),
+        (
+            *_BASE_PARTS,
+            ("awning", "platform", 2, "fixed"),
+            ("clock face", "facade", 1, "spin"),
+            ("signboard", "name", 1, "fixed"),
+        ),
+    ),
+    "church": _bldg(
+        22.0,
+        ("limestone", "sandstone", "granite"),
+        ("grey", "white", "brown"),
+        (
+            ("wall", "structure", 4, "fixed"),
+            ("roof", "cover", 1, "fixed"),
+            ("door", "entrance", 1, "hinge"),
+            ("window", "opening", 6, "fixed"),
+            ("spire", "crown", 1, "fixed"),
+        ),
+    ),
+    "barn": _bldg(
+        8.5,
+        ("timber", "cedar", "brick", "pine"),
+        ("red", "brown", "orange"),
+        (
+            ("wall", "structure", 4, "fixed"),
+            ("roof", "cover", 1, "fixed"),
+            ("door", "entrance", 2, "hinge"),
+            ("window", "opening", 2, "hinge"),
+        ),
+    ),
+    "windmill": _bldg(
+        15.0,
+        ("brick", "plaster", "limestone", "timber"),
+        ("white", "grey", "brown", "red"),
+        (
+            ("wall", "tower", 1, "fixed"),
+            ("roof", "cap", 1, "spin"),
+            ("door", "entrance", 1, "hinge"),
+            ("window", "opening", 3, "fixed"),
+        ),
+    ),
+    "lighthouse": _bldg(
+        20.0,
+        ("concrete", "brick", "plaster"),
+        ("white", "red"),
+        (
+            ("wall", "tower", 1, "fixed"),
+            ("roof", "dome", 1, "fixed"),
+            ("door", "entrance", 1, "hinge"),
+            ("window", "opening", 3, "fixed"),
+        ),
+    ),
+    "castle": _bldg(
+        18.0,
+        ("limestone", "granite", "sandstone"),
+        ("grey", "brown", "white"),
+        (("wall", "keep", 4, "fixed"), ("door", "gate", 1, "hinge"), ("window", "opening", 8, "fixed")),
+    ),
+    "town hall": _bldg(
+        13.5,
+        ("limestone", "sandstone", "brick"),
+        ("white", "grey", "orange", "red"),
+        (
+            *_BASE_PARTS,
+            ("pillar", "facade", 4, "fixed"),
+            ("steps", "entry", 1, "fixed"),
+            ("clock face", "tower", 1, "spin"),
+            ("spire", "cupola", 1, "fixed"),
+        ),
+    ),
+    "inn": _bldg(
+        9.0,
+        ("plaster", "timber", "brick"),
+        ("white", "brown", "green", "orange"),
+        (*_SHOP_PARTS, ("porch", "entry", 1, "fixed"), ("dormer", "roof", 2, "fixed")),
+    ),
+    "bank": _bldg(
+        11.5,
+        ("limestone", "granite", "marble"),
+        ("grey", "white"),
+        (*_BASE_PARTS, ("pillar", "facade", 4, "fixed"), ("steps", "entry", 1, "fixed")),
+    ),
+    "hotel": _bldg(
+        14.0,
+        ("brick", "limestone", "plaster"),
+        ("white", "yellow", "red", "grey"),
+        (
+            *_BASE_PARTS,
+            ("balcony", "upper", 4, "fixed"),
+            ("awning", "entry", 1, "fixed"),
+            ("steps", "entry", 1, "fixed"),
+            ("dormer", "roof", 3, "fixed"),
+        ),
+    ),
+    "museum": _bldg(
+        12.0,
+        ("limestone", "marble", "sandstone"),
+        ("white", "grey"),
+        (*_BASE_PARTS, ("pillar", "facade", 6, "fixed"), ("steps", "entry", 1, "fixed")),
+    ),
+    "factory": _bldg(
+        12.0,
+        ("brick", "concrete", "steel"),
+        ("red", "brown", "grey"),
+        (
+            ("wall", "structure", 4, "fixed"),
+            ("roof", "cover", 1, "fixed"),
+            ("door", "loading", 2, "slide"),
+            ("window", "opening", 8, "fixed"),
+            ("chimney", "stack", 1, "fixed"),
+        ),
+    ),
+    "warehouse": _bldg(
+        10.0,
+        ("brick", "concrete", "timber"),
+        ("red", "brown", "grey"),
+        (
+            ("wall", "structure", 4, "fixed"),
+            ("roof", "cover", 1, "fixed"),
+            ("door", "loading", 2, "slide"),
+            ("window", "opening", 6, "fixed"),
+        ),
+    ),
+    "market stall": _bldg(
+        3.4,
+        ("timber", "pine", "cotton"),
+        ("brown", "red", "green", "blue", "yellow"),
+        (("awning", "canopy", 1, "fixed"), ("pillar", "post", 4, "fixed"), ("signboard", "sign", 1, "fixed")),
+    ),
+    "bandstand": _bldg(
+        5.5,
+        ("timber", "iron", "limestone", "zinc"),
+        ("white", "green", "grey", "gold"),
+        (("pillar", "column", 8, "fixed"), ("roof", "canopy", 1, "fixed"), ("steps", "entry", 1, "fixed")),
+    ),
+    "boathouse": _bldg(
+        6.0,
+        ("timber", "cedar", "pine"),
+        ("brown", "blue", "white", "green"),
+        (
+            ("wall", "structure", 4, "fixed"),
+            ("roof", "cover", 1, "fixed"),
+            ("door", "boathouse", 1, "slide"),
+            ("window", "opening", 2, "hinge"),
+        ),
+    ),
+    "shed": _bldg(
+        3.2,
+        ("timber", "pine", "cedar"),
+        ("brown", "green", "grey"),
+        (
+            ("wall", "structure", 4, "fixed"),
+            ("roof", "cover", 1, "fixed"),
+            ("door", "entrance", 1, "hinge"),
+            ("window", "opening", 1, "hinge"),
+        ),
+    ),
+    "cabin": _bldg(
+        4.5, ("timber", "cedar", "pine"), ("brown", "orange"), (*_BASE_PARTS, ("porch", "entry", 1, "fixed"))
+    ),
+    "hut": _bldg(
+        3.3,
+        ("timber", "plaster", "thatch"),
+        ("brown", "yellow", "white"),
+        (
+            ("wall", "structure", 4, "fixed"),
+            ("roof", "cover", 1, "fixed"),
+            ("door", "entrance", 1, "hinge"),
+            ("window", "opening", 1, "hinge"),
+        ),
+    ),
+    "toll hut": _bldg(
+        3.8,
+        ("limestone", "brick", "timber"),
+        ("grey", "red", "white"),
+        (
+            ("wall", "structure", 4, "fixed"),
+            ("roof", "cover", 1, "fixed"),
+            ("door", "entrance", 1, "hinge"),
+            ("window", "opening", 2, "slide"),
+            ("chimney", "vent", 1, "fixed"),
+        ),
+    ),
+}
+
+
+def _apply_basic_spec(
+    db: Session,
+    concept: Concept,
+    spec: _BasicSpec,
+    *,
+    clean_source: str,
+) -> tuple[bool, bool, int]:
+    """Non-destructively apply `_BasicSpec` to `concept`; returns `(was_skipped_measured, row_changed, parts_added)`."""
+    row = db.scalar(select(ConceptWorld).where(ConceptWorld.concept_id == concept.id, ConceptWorld.variant == ""))
+    if row is not None and row.basis == "measured":
+        return True, False, 0
+    is_new = row is None
+    if row is None:
+        row = ConceptWorld(variant="")
+        concept.world_records.append(row)
+    new_measure = row.measure if row.measure is not None else spec.get("measure")
+    new_size_m = row.size_m if row.size_m is not None else spec.get("size_m")
+    new_mass_kg = row.mass_kg if row.mass_kg is not None else spec.get("mass_kg")
+    new_shape = row.shape_hint if row.shape_hint is not None else spec.get("shape_hint")
+    new_rest = row.restitution if row.restitution is not None else spec.get("restitution")
+    new_fric = row.friction if row.friction is not None else spec.get("friction")
+    new_materials = sorted({*row.typical_materials, *spec.get("typical_materials", ())})
+    new_colours = list(row.usual_colours) if row.usual_colours else list(spec.get("usual_colours", ()))
+    new_aff = sorted({*row.affordances, *spec.get("affordances", ())})
+    new_actions: list[str] = sorted({*(row.actions or []), *spec.get("actions", ())})
+    new_states: list[str] = sorted({*(row.states or []), *spec.get("states", ())})
+    new_sounds = dict(row.sound_actions)
+    for event, action in spec.get("sound_actions", {}).items():
+        new_sounds.setdefault(event, action)
+    raw_wear = spec.get("wear_slot")
+    new_wear = row.wear_slot if row.wear_slot is not None else raw_wear
+    new_source = row.source or clean_source
+    before = (
+        row.measure,
+        row.size_m,
+        row.mass_kg,
+        row.shape_hint,
+        row.restitution,
+        row.friction,
+        list(row.typical_materials),
+        list(row.usual_colours or []),
+        list(row.affordances),
+        row.wear_slot,
+        list(row.actions or []),
+        list(row.states or []),
+        dict(row.sound_actions),
+        row.source,
+    )
+    after = (
+        new_measure,
+        new_size_m,
+        new_mass_kg,
+        new_shape,
+        new_rest,
+        new_fric,
+        new_materials,
+        new_colours,
+        new_aff,
+        new_wear,
+        new_actions,
+        new_states,
+        new_sounds,
+        new_source,
+    )
+    row_changed = is_new or before != after
+    if row_changed:
+        row.measure = new_measure
+        row.size_m = new_size_m
+        row.mass_kg = new_mass_kg
+        row.shape_hint = new_shape
+        row.restitution = new_rest
+        row.friction = new_fric
+        row.typical_materials = new_materials
+        row.usual_colours = new_colours
+        row.affordances = new_aff
+        row.wear_slot = new_wear
+        row.actions = new_actions
+        row.states = new_states
+        row.sound_actions = new_sounds
+        row.source = new_source
+    db.flush()
+    added_here = _merge_parts(db, concept.id, spec.get("parts", ()))
+    return False, (row_changed and not is_new) or is_new, added_here
+
+
+def seed_buildings(
+    db: Session,
+    *,
+    create_missing: bool = True,
+    source: str = "curated buildings",
+) -> SeedBasicsReport:
+    """Non-destructively seed architectural parts and building types with sizes, materials, colours and joints."""
+    from taxonomy import concepts
+
+    concepts.lock(db)
+    matched = updated = parts_added = 0
+    skipped: list[str] = []
+    changed = False
+    clean_source = source.strip()[:MAX_SOURCE]
+
+    def resolve(name: str, category: str) -> Concept | None:
+        found = concepts.named(db, name, strict=False)
+        if found is not None:
+            return found[0]
+        if not create_missing:
+            return None
+        made = Concept(name=clean_name(name), category=category)
+        db.add(made)
+        db.flush()
+        return made
+
+    # Seed part concepts first so building `parts` links resolve on the first run.
+    for table, cat in ((BUILDING_PART_FACTS, "places"), (BUILDING_WORLD_FACTS, "building")):
+        for name, spec in table.items():
+            concept = resolve(name, cat)
+            if concept is None:
+                skipped.append(name)
+                continue
+            matched += 1
+            was_measured, row_changed, added_here = _apply_basic_spec(db, concept, spec, clean_source=clean_source)
+            if was_measured:
+                skipped.append(name)
+                continue
+            if row_changed:
+                updated += 1
+                changed = True
+            if added_here:
+                parts_added += added_here
+                changed = True
+
+    if changed:
+        concepts.moved(db)
+    db.commit()
+    return SeedBasicsReport(matched=matched, updated=updated, parts_added=parts_added, skipped=skipped)
+
+
 def _fmt_num(value: float | None) -> str:
     return "" if value is None else f"{value:g}"
 

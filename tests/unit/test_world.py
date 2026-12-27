@@ -676,3 +676,55 @@ def test_seed_basics_create_missing(held: Session):
     chest_out = concepts.one(held, chest[0].id)
     assert chest_out.world is not None
     assert "container" in chest_out.world.affordances
+
+
+def test_seed_buildings_is_idempotent_preserves_measured_and_links_materials(held: Session) -> None:
+    from taxonomy import cli, materials
+
+    materials.seed(held)
+    house = concepts.ensure(held, concepts.NewConcept(name="house", category="building")).concept
+    world.put(
+        held,
+        house.id,
+        world.WorldFactsIn(measure="h", size_m=7.4, mass_kg=0.0, basis="measured", source="survey"),
+    )
+
+    # Without creating missing concepts, only existing ones match.
+    only_existing = world.seed_buildings(held, create_missing=False)
+    assert "bakery" in only_existing.skipped
+    assert "house" in only_existing.skipped
+
+    first = world.seed_buildings(held, create_missing=True)
+    assert first.matched == len(world.BUILDING_PART_FACTS) + len(world.BUILDING_WORLD_FACTS)
+    assert first.parts_added > 0
+    assert "house" in first.skipped
+    assert concepts.one(held, house.id).world is not None
+    assert concepts.one(held, house.id).world.size_m == 7.4  # type: ignore[union-attr]
+
+    # Running a second time is a no-op.
+    second = world.seed_buildings(held, create_missing=True)
+    assert second.updated == 0
+    assert second.parts_added == 0
+
+    for name, expected_h in (("bakery", 8.5), ("cottage", 6.5), ("clock tower", 18.0), ("church", 22.0)):
+        found = concepts.named(held, name, strict=False)
+        assert found is not None
+        out = concepts.one(held, found[0].id)
+        assert out.world is not None
+        assert out.world.size_m == expected_h
+        plausible = materials.plausible(held, found[0].id)
+        assert len(plausible.main) >= 1
+        assert len(plausible.parts) >= 1
+
+    bakery = concepts.named(held, "bakery", strict=False)
+    assert bakery is not None
+    bakery_parts = {p.name: p.joint for p in (concepts.one(held, bakery[0].id).world.parts)}  # type: ignore[union-attr]
+    assert bakery_parts["door"] == "hinge"
+    assert bakery_parts["roof"] == "fixed"
+
+    clock_tower = concepts.named(held, "clock tower", strict=False)
+    assert clock_tower is not None
+    ct_parts = {p.name: p.joint for p in (concepts.one(held, clock_tower[0].id).world.parts)}  # type: ignore[union-attr]
+    assert ct_parts["clock face"] == "spin"
+
+    assert cli.main(["seed-buildings", "--no-create"]) == 0
