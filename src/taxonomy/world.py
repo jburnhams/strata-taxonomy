@@ -1325,9 +1325,10 @@ def _merge_parts(db: Session, whole_id: int, part_specs: Sequence[_PartSpec]) ->
     return added
 
 
-def seed_basics(db: Session, *, source: str = "curated basics") -> SeedBasicsReport:
+def seed_basics(db: Session, *, source: str = "curated basics", create_missing: bool = False) -> SeedBasicsReport:
     """Non-destructively seed curated physical defaults, affordances, wear slots, actions, states, materials, colours,
-    sounds and parts onto existing concepts. Preserves `measured` records and never overwrites existing values."""
+    sounds and parts onto existing concepts (or create missing ones when `create_missing=True`). Preserves `measured`
+    records and never overwrites existing values."""
     from taxonomy import concepts
 
     concepts.lock(db)
@@ -1339,9 +1340,15 @@ def seed_basics(db: Session, *, source: str = "curated basics") -> SeedBasicsRep
     for name, spec in BASIC_WORLD_FACTS.items():
         found = concepts.named(db, name, strict=False)
         if found is None:
-            skipped.append(name)
-            continue
-        concept = found[0]
+            if not create_missing:
+                skipped.append(name)
+                continue
+            concept = Concept(name=clean_name(name))
+            db.add(concept)
+            db.flush()
+            changed = True
+        else:
+            concept = found[0]
         matched += 1
         row = db.scalar(select(ConceptWorld).where(ConceptWorld.concept_id == concept.id, ConceptWorld.variant == ""))
         if row is not None and row.basis == "measured":
@@ -1545,7 +1552,9 @@ def export_world(db: Session, checkout_folder: str | Path) -> tuple[int, int]:
     return len(physical_rows), len(parts_rows)
 
 
-def _resolve_or_create_concept(db: Session, name: str, *, create_missing: bool) -> tuple[Concept | None, str, bool]:
+def _resolve_or_create_concept(
+    db: Session, name: str, *, create_missing: bool, category: str = ""
+) -> tuple[Concept | None, str, bool]:
     from taxonomy import concepts
 
     clean = clean_name(name)
@@ -1558,7 +1567,7 @@ def _resolve_or_create_concept(db: Session, name: str, *, create_missing: bool) 
         return found[0], found[1], False
     if not create_missing:
         return None, "", False
-    created = Concept(name=clean)
+    created = Concept(name=clean, category=category)
     db.add(created)
     db.flush()
     return created, "", True
@@ -1591,7 +1600,10 @@ def import_world(
         for r in table.rows:
             name = r.get("concept", "")
             raw_variant = _clean_variant(r.get("variant", ""))
-            concept, resolved_tags, was_created = _resolve_or_create_concept(db, name, create_missing=create_missing)
+            category = "material" if (r.get("material_family") or "").strip() else ""
+            concept, resolved_tags, was_created = _resolve_or_create_concept(
+                db, name, create_missing=create_missing, category=category
+            )
             if concept is None:
                 skipped.append(f"{name}|{raw_variant}" if raw_variant else name)
                 continue

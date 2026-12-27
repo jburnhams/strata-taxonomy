@@ -326,7 +326,7 @@ def import_checkout(db: Session, folder: str | Path, domains: Sequence[str] = ()
         if concepts.kind_of_snapshot(db) != before_kind_of:
             concepts.moved(db)
         if not domains and (root / "data" / "world" / "physical.csv").is_file():
-            world.import_world(db, root, commit=False)
+            world.import_world(db, root, create_missing=True, commit=False)
         db.commit()
     except BaseException:
         db.rollback()
