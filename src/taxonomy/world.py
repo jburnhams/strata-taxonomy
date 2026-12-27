@@ -1302,14 +1302,24 @@ BASIC_WORLD_FACTS: Mapping[str, _BasicSpec] = {
 }
 
 
-def _merge_parts(db: Session, whole_id: int, part_specs: Sequence[_PartSpec]) -> int:
+def _merge_parts(
+    db: Session,
+    whole_id: int,
+    part_specs: Sequence[_PartSpec],
+    *,
+    missing: list[str] | None = None,
+) -> int:
     from taxonomy import concepts
 
     existing = {(r.part_id, r.role): r for r in db.scalars(select(ConceptPart).where(ConceptPart.whole_id == whole_id))}
     added = 0
     for part_name, role, count, joint in part_specs:
         found = concepts.named(db, part_name, strict=False)
-        if found is None or found[0].id == whole_id:
+        if found is None:
+            if missing is not None:
+                missing.append(part_name)
+            continue
+        if found[0].id == whole_id:
             continue
         key = (found[0].id, clean_name(role))
         if key in existing:
@@ -1897,6 +1907,7 @@ def _apply_basic_spec(
     spec: _BasicSpec,
     *,
     clean_source: str,
+    missing_parts: list[str] | None = None,
 ) -> tuple[bool, bool, int]:
     """Non-destructively apply `_BasicSpec` to `concept`; returns `(was_skipped_measured, row_changed, parts_added)`."""
     row = db.scalar(select(ConceptWorld).where(ConceptWorld.concept_id == concept.id, ConceptWorld.variant == ""))
@@ -1972,7 +1983,7 @@ def _apply_basic_spec(
         row.sound_actions = new_sounds
         row.source = new_source
     db.flush()
-    added_here = _merge_parts(db, concept.id, spec.get("parts", ()))
+    added_here = _merge_parts(db, concept.id, spec.get("parts", ()), missing=missing_parts)
     return False, (row_changed and not is_new) or is_new, added_here
 
 
@@ -2010,10 +2021,15 @@ def seed_buildings(
                 skipped.append(name)
                 continue
             matched += 1
-            was_measured, row_changed, added_here = _apply_basic_spec(db, concept, spec, clean_source=clean_source)
+            missing_parts: list[str] = []
+            was_measured, row_changed, added_here = _apply_basic_spec(
+                db, concept, spec, clean_source=clean_source, missing_parts=missing_parts
+            )
             if was_measured:
                 skipped.append(name)
                 continue
+            for part_name in missing_parts:
+                skipped.append(f"{name}: {part_name}")
             if row_changed:
                 updated += 1
                 changed = True

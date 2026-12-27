@@ -678,21 +678,33 @@ def test_seed_basics_create_missing(held: Session):
     assert "container" in chest_out.world.affordances
 
 
-def test_seed_buildings_is_idempotent_preserves_measured_and_links_materials(held: Session) -> None:
+def test_seed_buildings_is_idempotent_preserves_measured_and_links_materials(
+    held: Session, db_env: str, capsys: pytest.CaptureFixture[str]
+) -> None:
     from taxonomy import cli, materials
 
     materials.seed(held)
     house = concepts.ensure(held, concepts.NewConcept(name="house", category="building")).concept
+    bakery_concept = concepts.ensure(held, concepts.NewConcept(name="bakery", category="building")).concept
     world.put(
         held,
         house.id,
         world.WorldFactsIn(measure="h", size_m=7.4, mass_kg=0.0, basis="measured", source="survey"),
     )
 
-    # Without creating missing concepts, only existing ones match.
+    # Without creating missing concepts, only existing ones match and missing part links are reported.
     only_existing = world.seed_buildings(held, create_missing=False)
-    assert "bakery" in only_existing.skipped
+    assert "castle" in only_existing.skipped
     assert "house" in only_existing.skipped
+    assert "bakery: door" in only_existing.skipped
+    assert concepts.named(held, "castle", strict=False) is None
+
+    assert cli.main(["seed-buildings", "--no-create"]) == 0
+    out_text = capsys.readouterr().out
+    assert "seeded buildings:" in out_text
+    held.expire_all()
+    assert concepts.named(held, "castle", strict=False) is None
+    assert concepts.one(held, bakery_concept.id).world is not None
 
     first = world.seed_buildings(held, create_missing=True)
     assert first.matched == len(world.BUILDING_PART_FACTS) + len(world.BUILDING_WORLD_FACTS)
@@ -726,5 +738,3 @@ def test_seed_buildings_is_idempotent_preserves_measured_and_links_materials(hel
     assert clock_tower is not None
     ct_parts = {p.name: p.joint for p in (concepts.one(held, clock_tower[0].id).world.parts)}  # type: ignore[union-attr]
     assert ct_parts["clock face"] == "spin"
-
-    assert cli.main(["seed-buildings", "--no-create"]) == 0
