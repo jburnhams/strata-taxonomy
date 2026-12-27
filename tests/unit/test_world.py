@@ -738,3 +738,47 @@ def test_seed_buildings_is_idempotent_preserves_measured_and_links_materials(
     assert clock_tower is not None
     ct_parts = {p.name: p.joint for p in (concepts.one(held, clock_tower[0].id).world.parts)}  # type: ignore[union-attr]
     assert ct_parts["clock face"] == "spin"
+
+
+def test_seed_streetscape_is_idempotent_preserves_measured_and_links_parts(
+    held: Session, db_env: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from taxonomy import cli, materials
+
+    materials.seed(held)
+    bollard = concepts.ensure(held, concepts.NewConcept(name="bollard", category="streetscape")).concept
+    concepts.ensure(held, concepts.NewConcept(name="postbox", category="streetscape"))
+    world.put(
+        held,
+        bollard.id,
+        world.WorldFactsIn(measure="h", size_m=0.88, mass_kg=30.0, basis="measured", source="survey"),
+    )
+
+    # Without creating missing concepts, absent concepts and unresolved part links are reported.
+    partial = world.seed_streetscape(held, create_missing=False)
+    assert "phone box" in partial.skipped
+    assert "bollard" in partial.skipped
+    assert "postbox: door" in partial.skipped
+    assert concepts.named(held, "phone box", strict=False) is None
+
+    assert cli.main(["seed-streetscape", "--no-create"]) == 0
+    assert "seeded streetscape:" in capsys.readouterr().out
+    held.expire_all()
+    assert concepts.named(held, "phone box", strict=False) is None
+
+    world.seed_buildings(held, create_missing=True)
+    first = world.seed_streetscape(held, create_missing=True)
+    assert first.matched == len(world.STREET_FURNITURE_WORLD_FACTS)
+    assert first.parts_added > 0
+    assert "bollard" in first.skipped
+    assert concepts.one(held, bollard.id).world.size_m == 0.88  # type: ignore[union-attr]
+
+    second = world.seed_streetscape(held, create_missing=True)
+    assert second.updated == 0
+    assert second.parts_added == 0
+
+    postbox = concepts.named(held, "postbox", strict=False)
+    assert postbox is not None
+    pb_parts = {p.name: p.joint for p in concepts.one(held, postbox[0].id).world.parts}  # type: ignore[union-attr]
+    assert pb_parts["door"] == "hinge"
+    assert len(materials.plausible(held, postbox[0].id).main) >= 1

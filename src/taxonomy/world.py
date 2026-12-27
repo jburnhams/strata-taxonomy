@@ -2043,6 +2043,152 @@ def seed_buildings(
     return SeedBasicsReport(matched=matched, updated=updated, parts_added=parts_added, skipped=skipped)
 
 
+def _prop(
+    measure: Literal["l", "h", "w"],
+    size_m: float,
+    mass_kg: float,
+    materials: tuple[str, ...],
+    colours: tuple[str, ...],
+    *,
+    affordances: tuple[str, ...] = ("immovable",),
+    states: tuple[str, ...] = (),
+    parts: tuple[_PartSpec, ...] = (),
+) -> _BasicSpec:
+    spec: _BasicSpec = {
+        "measure": measure,
+        "size_m": size_m,
+        "mass_kg": mass_kg,
+        "typical_materials": materials,
+        "usual_colours": colours,
+        "affordances": affordances,
+    }
+    if states:
+        spec["states"] = states
+    if parts:
+        spec["parts"] = parts
+    return spec
+
+
+STREET_FURNITURE_WORLD_FACTS: Mapping[str, _BasicSpec] = {
+    "kerb stone": _prop("l", 0.9, 95.0, ("granite", "concrete", "limestone"), ("grey",)),
+    "pavement": _prop("l", 2.4, 0.0, ("flagstone", "concrete", "cobblestone"), ("grey",)),
+    "zebra crossing": _prop("l", 5.0, 0.0, ("asphalt", "enamel", "cast iron"), ("black", "white", "yellow")),
+    "road drain": _prop("l", 0.52, 22.0, ("cast iron", "granite", "concrete"), ("black", "grey")),
+    "manhole cover": _prop("l", 0.68, 42.0, ("cast iron", "steel"), ("black", "grey")),
+    "stone bridge": _prop("l", 7.5, 0.0, ("limestone", "sandstone", "asphalt", "granite"), ("grey", "brown")),
+    "river jetty": _prop("l", 4.2, 0.0, ("timber", "oak", "brass"), ("brown", "yellow")),
+    "fingerpost": _prop("h", 2.75, 65.0, ("cast iron", "timber", "enamel"), ("black", "white")),
+    "street sign": _prop("h", 2.2, 28.0, ("cast iron", "enamel", "aluminium"), ("black", "white", "red")),
+    "road sign": _prop("h", 2.25, 24.0, ("steel", "enamel", "aluminium"), ("red", "white", "blue")),
+    "village sign": _prop("h", 2.5, 58.0, ("oak", "timber", "enamel"), ("brown", "white", "green")),
+    "noticeboard": _prop("h", 2.1, 70.0, ("oak", "timber", "glass", "slate"), ("brown", "green")),
+    "a frame sign": _prop("h", 0.92, 11.0, ("pine", "oak", "timber"), ("brown", "black"), affordances=("pushable",)),
+    "bus shelter": _prop(
+        "l",
+        3.4,
+        420.0,
+        ("cast iron", "glass", "timber", "zinc"),
+        ("green", "grey", "black"),
+        parts=(("window", "glazing", 4, "fixed"), ("bench", "seating", 1, "fixed")),
+    ),
+    "postbox": _prop(
+        "h",
+        1.62,
+        110.0,
+        ("cast iron", "enamel", "brass"),
+        ("red", "black"),
+        states=("open", "closed"),
+        parts=(("door", "hatch", 1, "hinge"),),
+    ),
+    "phone box": _prop(
+        "h",
+        2.66,
+        380.0,
+        ("cast iron", "enamel", "glass"),
+        ("red",),
+        states=("open", "closed"),
+        parts=(("door", "entrance", 1, "hinge"), ("window", "glazing", 3, "fixed")),
+    ),
+    "street lamp": _prop("h", 3.4, 48.0, ("cast iron", "glass", "brass"), ("black", "yellow"), states=("lit", "unlit")),
+    "bollard": _prop("h", 0.92, 32.0, ("cast iron", "granite", "timber"), ("black", "grey", "brown")),
+    "litter bin": _prop("h", 0.98, 24.0, ("cast iron", "timber", "enamel"), ("black", "green", "brown")),
+    "park bench": _prop("l", 1.8, 38.0, ("oak", "cast iron", "timber"), ("brown", "black"), affordances=("sittable",)),
+    "picnic table": _prop("l", 1.8, 58.0, ("pine", "oak", "timber"), ("brown",), affordances=("sittable",)),
+    "planter box": _prop("l", 1.1, 65.0, ("timber", "limestone", "soil"), ("brown", "grey", "green")),
+    "fountain": _prop("l", 3.6, 0.0, ("limestone", "granite", "marble"), ("grey", "white")),
+    "bike rack": _prop("l", 2.8, 60.0, ("steel", "concrete", "cast iron"), ("grey", "black")),
+    "picket fence": _prop("l", 2.4, 34.0, ("pine", "timber"), ("white", "brown")),
+    "iron railing": _prop("l", 2.4, 52.0, ("cast iron", "iron"), ("black",)),
+    "stone wall": _prop("l", 2.4, 0.0, ("limestone", "granite", "sandstone"), ("grey", "brown")),
+    "garden gate": _prop(
+        "h",
+        1.15,
+        22.0,
+        ("pine", "oak", "cast iron"),
+        ("white", "brown", "black"),
+        states=("open", "closed"),
+        parts=(("door", "leaf", 1, "hinge"),),
+    ),
+    "hedgerow": _prop("l", 2.4, 0.0, ("bark", "soil"), ("green",)),
+    "village pump": _prop("h", 1.44, 95.0, ("cast iron", "limestone"), ("black", "grey")),
+    "handcart": _prop("l", 1.6, 44.0, ("oak", "timber", "iron"), ("brown", "black"), affordances=("pushable",)),
+}
+
+
+def seed_streetscape(
+    db: Session,
+    *,
+    create_missing: bool = True,
+    source: str = "curated streetscape",
+) -> SeedBasicsReport:
+    """Non-destructively seed street furniture, signs, kerbstones, and civic infrastructure world facts."""
+    from taxonomy import concepts
+
+    concepts.lock(db)
+    matched = updated = parts_added = 0
+    skipped: list[str] = []
+    changed = False
+    clean_source = source.strip()[:MAX_SOURCE]
+
+    def resolve(name: str, category: str) -> Concept | None:
+        found = concepts.named(db, name, strict=False)
+        if found is not None:
+            return found[0]
+        if not create_missing:
+            return None
+        made = Concept(name=clean_name(name), category=category)
+        db.add(made)
+        db.flush()
+        return made
+
+    for name, spec in STREET_FURNITURE_WORLD_FACTS.items():
+        concept = resolve(name, "streetscape")
+        if concept is None:
+            skipped.append(name)
+            continue
+        matched += 1
+        missing_parts: list[str] = []
+        was_measured, row_changed, added_here = _apply_basic_spec(
+            db, concept, spec, clean_source=clean_source, missing_parts=missing_parts
+        )
+        if was_measured:
+            skipped.append(name)
+            continue
+        for part_name in missing_parts:
+            skipped.append(f"{name}: {part_name}")
+        if row_changed:
+            updated += 1
+            changed = True
+        if added_here:
+            parts_added += added_here
+            changed = True
+
+    if changed:
+        concepts.moved(db)
+    db.commit()
+    return SeedBasicsReport(matched=matched, updated=updated, parts_added=parts_added, skipped=skipped)
+
+
 def _fmt_num(value: float | None) -> str:
     return "" if value is None else f"{value:g}"
 

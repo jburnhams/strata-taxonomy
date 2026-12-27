@@ -53,6 +53,14 @@ SEED: tuple[tuple[str, str, float], ...] = (
     ("zinc", "metal", 7140),
     ("cedar", "wood", 450),
     ("timber", "wood", 650),
+    ("asphalt", "stone", 2300),
+    ("gravel", "stone", 1600),
+    ("flagstone", "stone", 2500),
+    ("cast iron", "metal", 7200),
+    ("bronze", "metal", 8800),
+    ("enamel", "ceramic", 2600),
+    ("bark", "plant", 550),
+    ("soil", "earth", 1400),
 )
 
 
