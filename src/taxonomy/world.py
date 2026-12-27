@@ -2005,7 +2005,7 @@ def seed_buildings(
     def resolve(name: str, category: str) -> Concept | None:
         found = concepts.named(db, name, strict=False)
         if found is not None:
-            return found[0]
+            return None if found[1] else found[0]
         if not create_missing:
             return None
         made = Concept(name=clean_name(name), category=category)
@@ -2082,14 +2082,14 @@ STREET_FURNITURE_WORLD_FACTS: Mapping[str, _BasicSpec] = {
     "road sign": _prop("h", 2.25, 24.0, ("steel", "enamel", "aluminium"), ("red", "white", "blue")),
     "village sign": _prop("h", 2.5, 58.0, ("oak", "timber", "enamel"), ("brown", "white", "green")),
     "noticeboard": _prop("h", 2.1, 70.0, ("oak", "timber", "glass", "slate"), ("brown", "green")),
-    "a frame sign": _prop("h", 0.92, 11.0, ("pine", "oak", "timber"), ("brown", "black"), affordances=("pushable",)),
+    "a frame sign": _prop("h", 0.92, 11.0, ("pine", "oak", "timber"), ("brown", "black"), affordances=("immovable",)),
     "bus shelter": _prop(
         "l",
         3.4,
         420.0,
         ("cast iron", "glass", "timber", "zinc"),
         ("green", "grey", "black"),
-        parts=(("window", "glazing", 4, "fixed"), ("bench", "seating", 1, "fixed")),
+        parts=(("window", "glazing", 4, "fixed"), ("park bench", "seating", 1, "fixed")),
     ),
     "postbox": _prop(
         "h",
@@ -2112,8 +2112,12 @@ STREET_FURNITURE_WORLD_FACTS: Mapping[str, _BasicSpec] = {
     "street lamp": _prop("h", 3.4, 48.0, ("cast iron", "glass", "brass"), ("black", "yellow"), states=("lit", "unlit")),
     "bollard": _prop("h", 0.92, 32.0, ("cast iron", "granite", "timber"), ("black", "grey", "brown")),
     "litter bin": _prop("h", 0.98, 24.0, ("cast iron", "timber", "enamel"), ("black", "green", "brown")),
-    "park bench": _prop("l", 1.8, 38.0, ("oak", "cast iron", "timber"), ("brown", "black"), affordances=("sittable",)),
-    "picnic table": _prop("l", 1.8, 58.0, ("pine", "oak", "timber"), ("brown",), affordances=("sittable",)),
+    "park bench": _prop(
+        "l", 1.8, 38.0, ("oak", "cast iron", "timber"), ("brown", "black"), affordances=("support_surface", "immovable")
+    ),
+    "picnic table": _prop(
+        "l", 1.8, 58.0, ("pine", "oak", "timber"), ("brown",), affordances=("support_surface", "immovable")
+    ),
     "planter box": _prop("l", 1.1, 65.0, ("timber", "limestone", "soil"), ("brown", "grey", "green")),
     "fountain": _prop("l", 3.6, 0.0, ("limestone", "granite", "marble"), ("grey", "white")),
     "bike rack": _prop("l", 2.8, 60.0, ("steel", "concrete", "cast iron"), ("grey", "black")),
@@ -2131,7 +2135,7 @@ STREET_FURNITURE_WORLD_FACTS: Mapping[str, _BasicSpec] = {
     ),
     "hedgerow": _prop("l", 2.4, 0.0, ("bark", "soil"), ("green",)),
     "village pump": _prop("h", 1.44, 95.0, ("cast iron", "limestone"), ("black", "grey")),
-    "handcart": _prop("l", 1.6, 44.0, ("oak", "timber", "iron"), ("brown", "black"), affordances=("pushable",)),
+    "handcart": _prop("l", 1.6, 44.0, ("oak", "timber", "iron"), ("brown", "black"), affordances=("rollable",)),
 }
 
 
@@ -2153,7 +2157,7 @@ def seed_streetscape(
     def resolve(name: str, category: str) -> Concept | None:
         found = concepts.named(db, name, strict=False)
         if found is not None:
-            return found[0]
+            return None if found[1] else found[0]
         if not create_missing:
             return None
         made = Concept(name=clean_name(name), category=category)
@@ -2161,12 +2165,17 @@ def seed_streetscape(
         db.flush()
         return made
 
+    resolved: list[tuple[str, _BasicSpec, Concept]] = []
     for name, spec in STREET_FURNITURE_WORLD_FACTS.items():
         concept = resolve(name, "streetscape")
         if concept is None:
             skipped.append(name)
             continue
         matched += 1
+        resolved.append((name, spec, concept))
+
+    # Apply specs after all streetscape concepts exist so forward part links (e.g. bus shelter -> park bench) resolve in one pass.
+    for name, spec, concept in resolved:
         missing_parts: list[str] = []
         was_measured, row_changed, added_here = _apply_basic_spec(
             db, concept, spec, clean_source=clean_source, missing_parts=missing_parts

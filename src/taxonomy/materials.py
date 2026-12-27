@@ -116,9 +116,16 @@ def _matching(db: Session, words: Iterable[str], materials: list[Material]) -> l
     wanted = {clean_name(w) for w in words}
     if not wanted:
         return []
-    # A material's other names count too ("aluminum").
+    # A material's other names count too ("aluminum"), as does the plain name of a collision-renamed "<name> material".
     by_alias = set(db.scalars(select(ConceptName.concept_id).where(ConceptName.text.in_(wanted))))
-    return [m for m in materials if m.name in wanted or m.family in wanted or m.concept_id in by_alias]
+    return [
+        m
+        for m in materials
+        if m.name in wanted
+        or m.name.removesuffix(" material") in wanted
+        or m.family in wanted
+        or m.concept_id in by_alias
+    ]
 
 
 def plausible(db: Session, concept_id: int) -> Plausible:
@@ -141,6 +148,7 @@ def plausible(db: Session, concept_id: int) -> Plausible:
 
 def seed(db: Session) -> SeedReport:
     """Add the materials in `SEED` that are not there yet; nothing already recorded is changed."""
+    concepts.lock(db)
     have = {m.name for m in listed(db)}
     created = added = 0
     skipped: list[str] = []
@@ -163,6 +171,9 @@ def seed(db: Session) -> SeedReport:
             db.add(concept)
             db.flush()
             created += 1
+        elif any(f.variant == "" for f in world.list_for(db, concept.id)):
+            skipped.append(name)
+            continue
         world.put(
             db,
             concept.id,

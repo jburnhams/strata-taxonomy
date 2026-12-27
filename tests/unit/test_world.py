@@ -782,3 +782,49 @@ def test_seed_streetscape_is_idempotent_preserves_measured_and_links_parts(
     pb_parts = {p.name: p.joint for p in concepts.one(held, postbox[0].id).world.parts}  # type: ignore[union-attr]
     assert pb_parts["door"] == "hinge"
     assert len(materials.plausible(held, postbox[0].id).main) >= 1
+
+    # Every streetscape spec uses supported affordances/states and round-trips through WorldFactsIn.
+    for name, spec in world.STREET_FURNITURE_WORLD_FACTS.items():
+        facts = world.WorldFactsIn(
+            measure=spec.get("measure"),
+            size_m=spec.get("size_m"),
+            mass_kg=spec.get("mass_kg"),
+            typical_materials=list(spec.get("typical_materials", ())),
+            usual_colours=list(spec.get("usual_colours", ())),
+            affordances=list(spec.get("affordances", ())),
+            states=list(spec.get("states", ())),
+        )
+        world._validate(facts, "")
+        assert set(facts.affordances) <= set(world.AFFORDANCES), f"unsupported affordance in {name}"
+    # Bus shelter seating part resolves cleanly to `park bench`.
+    shelter = concepts.named(held, "bus shelter", strict=False)
+    assert shelter is not None
+    assert "park bench" in {p.name for p in concepts.one(held, shelter[0].id).world.parts}  # type: ignore[union-attr]
+    # Collision-renamed "<name> material" still matches plain material names in plausible().
+    soil_nonmat = concepts.ensure(held, concepts.NewConcept(name="soil", category="nature")).concept
+    soil_mat = concepts.ensure(held, concepts.NewConcept(name="soil material", category="material")).concept
+    world.put(held, soil_mat.id, world.WorldFactsIn(material_family="earth", density_kg_m3=1400.0))
+    assert soil_nonmat.id != soil_mat.id
+    assert any(m.name == "soil material" for m in materials._matching(held, ("soil",), materials.listed(held)))
+
+
+def test_materials_seed_preserves_existing_measured_default_and_skips_tagged_alias(held: Session) -> None:
+    from taxonomy import materials
+
+    gravel = concepts.ensure(held, concepts.NewConcept(name="gravel", category="material")).concept
+    world.put(
+        held, gravel.id, world.WorldFactsIn(measure="l", size_m=0.1, mass_kg=0.05, basis="measured", source="lab")
+    )
+    report = materials.seed(held)
+    assert "gravel" in report.skipped
+    got = [f for f in world.list_for(held, gravel.id) if f.variant == ""]
+    assert got[0].basis == "measured"
+    assert got[0].size_m == 0.1
+    assert got[0].material_family is None
+
+    # A tagged alias match must not overwrite the parent concept's default world record.
+    parent = concepts.ensure(held, concepts.NewConcept(name="street lamp parent", category="streetscape")).concept
+    concepts.add_name(held, parent.id, concepts.Name(text="fingerpost", tags="vintage", source="alias"))
+    res = world.seed_streetscape(held, create_missing=False)
+    assert "fingerpost" in res.skipped
+    assert not world.list_for(held, parent.id)
