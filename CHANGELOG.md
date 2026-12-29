@@ -2,6 +2,12 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
+## 2026-12-29: game worlds will be kept here
+
+**The plan now says that a fictional world's layout is data here, apart from real-world facts.** Asked by the owner, who wanted the words agreed first. No code changes.
+
+- `docs/master-plan.md`: the decision. `docs/overview.md`: a pointer to it. `AGENTS.md`: use the `world` glossary's words, with the lookup script pinned to a reviewed revision.
+
 ## 2026-12-29: browser faults are logged
 
 - Takes strata-react 3.24.6 and starts its client log in the web app's `main.tsx`, so errors and slow or failed requests reach the site's collector.
