@@ -56,3 +56,7 @@ def test_world_seed_and_export_cli(cli: Cli, repo: Path, tmp_path: Path):
     out = cli("world", "export", str(repo))
     assert "1 physical records" in out.stdout
     assert (repo / "data" / "world" / "physical.csv").is_file()
+
+
+def test_seed_cargo_cli(cli: Cli):
+    assert "seeded cargo:" in cli("seed-cargo", "--no-create").out

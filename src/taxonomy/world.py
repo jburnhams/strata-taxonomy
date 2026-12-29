@@ -1918,7 +1918,9 @@ def _apply_basic_spec(
         row = ConceptWorld(variant="")
         concept.world_records.append(row)
     new_measure = row.measure if row.measure is not None else spec.get("measure")
-    new_size_m = row.size_m if row.size_m is not None else spec.get("size_m")
+    # A size only goes with its own axis: a record measured by height must not be given a spec's length.
+    same_axis = row.measure is None or row.measure == spec.get("measure")
+    new_size_m = row.size_m if row.size_m is not None or not same_axis else spec.get("size_m")
     new_mass_kg = row.mass_kg if row.mass_kg is not None else spec.get("mass_kg")
     new_shape = row.shape_hint if row.shape_hint is not None else spec.get("shape_hint")
     new_rest = row.restitution if row.restitution is not None else spec.get("restitution")
@@ -2148,8 +2150,8 @@ _BREAKS = ("whole", "broken")
 _SEAT = ("support_surface",)
 _OPENS: _Opens = {"affordances": ("container", "openable"), "states": ("whole", "broken", "open", "closed")}
 
-# What a removal firm carries, and how big and heavy the real ones are. `size_m` is the longest side, since that is what
-# has to fit a van; things the pictures already have (sofa, wardrobe, harp, canoe) keep the size and mass they had and gain
+# What a removal firm carries, and how big and heavy the real ones are. `size_m` is the one dimension `measure` names
+# ("h" height, "l" length, "d" depth), so it is not always the longest side; things the pictures already have (sofa, wardrobe, harp, canoe) keep the size and mass they had and gain
 # only what they lacked. Each with its category, for a concept that has to be made.
 CARGO_WORLD_FACTS: Mapping[str, tuple[str, _BasicSpec]] = {
     # A concert grand: 2.74 m by 1.57 m and about 480 kg.

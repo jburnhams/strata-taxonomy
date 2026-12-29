@@ -808,8 +808,8 @@ def test_seed_streetscape_is_idempotent_preserves_measured_and_links_parts(
     assert any(m.name == "soil material" for m in materials._matching(held, ("soil",), materials.listed(held)))
 
 
-def test_seed_cargo_fills_only_what_is_missing(held: Session, db_env: str, capsys: pytest.CaptureFixture[str]) -> None:
-    from taxonomy import cli, materials
+def test_seed_cargo_fills_only_what_is_missing(held: Session, db_env: str) -> None:
+    from taxonomy import materials
 
     materials.seed(held)
     known = {m.name for m in materials.listed(held)}
@@ -818,8 +818,6 @@ def test_seed_cargo_fills_only_what_is_missing(held: Session, db_env: str, capsy
 
     partial = world.seed_cargo(held, create_missing=False)
     assert (partial.matched, partial.updated) == (1, 1)
-    assert cli.main(["seed-cargo", "--no-create"]) == 0
-    assert "seeded cargo:" in capsys.readouterr().out
     held.expire_all()
     assert concepts.named(held, "grand piano", strict=False) is None
     facts = concepts.one(held, sofa.id).world
@@ -851,6 +849,15 @@ def test_seed_cargo_fills_only_what_is_missing(held: Session, db_env: str, capsy
         )
         world._validate(facts_in, "")
         assert set(spec.get("typical_materials", ())) <= known, name  # so an app can ask how heavy a bit of it is
+
+    # Measured by height already, with no size: the spec's length must not be written down as a height.
+    canoe = concepts.named(held, "canoe", strict=False)
+    assert canoe is not None
+    world.put(held, canoe[0].id, world.WorldFactsIn(measure="d", source="sizes.txt"))
+    world.seed_cargo(held)
+    kept = concepts.one(held, canoe[0].id).world
+    assert kept is not None
+    assert (kept.measure, kept.size_m) == ("d", None)
 
 
 def test_materials_seed_preserves_existing_measured_default_and_skips_tagged_alias(held: Session) -> None:

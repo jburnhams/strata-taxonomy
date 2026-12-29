@@ -7,6 +7,7 @@ Newest first, grouped by day. One entry per change, in the same commit or PR as 
 **The size, weight and materials of what a removal firm carries.** Asked: Freight Shift's cargo should take its weights and
 dimensions from here.
 
+- After review: a spec's size is written only against its own axis (`_apply_basic_spec`), so a record measured by height is not given a length; the comment on `size_m` is corrected; the `seed-cargo` command is tested in `tests/integration/test_cli.py`.
 - `src/taxonomy/world.py`: **new** `CARGO_WORLD_FACTS` (19 things, from a grand piano to a cardboard box) and `seed_cargo()`,
   which fills only what a record lacks. `seed_streetscape()` now shares its code, with the same result.
 - `src/taxonomy/cli.py`: **new** `taxonomy seed-cargo [--no-create] [--source]`.
