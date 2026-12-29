@@ -249,6 +249,8 @@ Adopted by the owner to align `strata-taxonomy`, `strata-etch`, `strata-game`, a
 | **strata-game** | Interactive 2D and 3D play and physics playgrounds on `ignifx` (Babylon Lite + Havok 3D + Rapier 2D + WebGPU), consuming live Taxonomy world facts and Etch assets | Asset review/storage, canonical word/world definitions, curriculum pathways |
 | **flashtap** | Learning pathways, rounds, and learner evidence reading live from `strata-taxonomy` and `strata-etch` (offline Cloudflare Worker player on hold; `served.py` preserves attempt reproducibility) | Asset storage, heavy runtime simulation engines |
 
+**Added 2026-12-29 (the owner): a fictional world's layout is kept here too.** Each game world (Market World first) has its logical layout and exact dimensions in strata-taxonomy, as data that needs no code change to edit, and kept apart from real-world facts: "how many forks are in a drawer?" is never answered from a game. strata-game builds the OpenUSD world from it, asks it logical questions such as driving directions, and holds what changes in play. The words are the `world` domain of [taxonomies](https://github.com/jburnhams/taxonomies/blob/main/domains/world/scope.md). Not built yet; the first step is Market World as JSON-LD.
+
 Track A stays lean: `adopt/narrow/invent` + missing parents + [moving-the-master.md](moving-the-master.md). No separate 5-paper LinkML/OWL research-ontology trial is planned, and the Category/Relations fields rejected in J45 stay off every domain beyond the 44 agents terms.
 
 ## Compared with revision 2
