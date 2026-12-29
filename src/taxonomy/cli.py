@@ -248,6 +248,16 @@ def cmd_seed_streetscape(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_seed_cargo(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        report = world.seed_cargo(s, create_missing=not args.no_create, source=args.source)
+    print(
+        f"seeded cargo: {report.matched} matched, {report.updated} updated, "
+        f"{report.parts_added} parts added, {len(report.skipped)} skipped"
+    )
+    return 0
+
+
 def cmd_world(args: argparse.Namespace) -> int:
     with db.session() as s:
         if args.do == "seed-sizes":
@@ -463,6 +473,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     ss.add_argument("--no-create", action="store_true", help="only update concepts that already exist")
     ss.add_argument("--source", default="curated streetscape", help="provenance label stored on seeded rows")
     ss.set_defaults(fn=said(cmd_seed_streetscape))
+    sc = sub.add_parser("seed-cargo", help="seed the furniture, cases and instruments a removal firm carries")
+    sc.add_argument("--no-create", action="store_true", help="only update concepts that already exist")
+    sc.add_argument("--source", default="curated cargo", help="provenance label stored on seeded rows")
+    sc.set_defaults(fn=said(cmd_seed_cargo))
     wd = sub.add_parser("world", help="seed or export concept-level physical and behavioural world facts")
     wacts = wd.add_subparsers(dest="do", required=True)
     ws = wacts.add_parser("seed-sizes", help="seed dimensions and masses from a sizes.txt file")

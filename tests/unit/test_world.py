@@ -808,6 +808,51 @@ def test_seed_streetscape_is_idempotent_preserves_measured_and_links_parts(
     assert any(m.name == "soil material" for m in materials._matching(held, ("soil",), materials.listed(held)))
 
 
+def test_seed_cargo_fills_only_what_is_missing(held: Session, db_env: str, capsys: pytest.CaptureFixture[str]) -> None:
+    from taxonomy import cli, materials
+
+    materials.seed(held)
+    known = {m.name for m in materials.listed(held)}
+    sofa = concepts.ensure(held, concepts.NewConcept(name="sofa", category="furniture")).concept
+    world.put(held, sofa.id, world.WorldFactsIn(measure="h", size_m=0.8, mass_kg=50.0, source="sizes.txt"))
+
+    partial = world.seed_cargo(held, create_missing=False)
+    assert (partial.matched, partial.updated) == (1, 1)
+    assert cli.main(["seed-cargo", "--no-create"]) == 0
+    assert "seeded cargo:" in capsys.readouterr().out
+    held.expire_all()
+    assert concepts.named(held, "grand piano", strict=False) is None
+    facts = concepts.one(held, sofa.id).world
+    assert facts is not None
+    assert (facts.size_m, facts.mass_kg, facts.source) == (0.8, 50.0, "sizes.txt")  # what it had is kept
+    assert "cotton" in facts.typical_materials
+    assert set(facts.states) == {"whole", "broken"}
+
+    first = world.seed_cargo(held)
+    assert first.matched == len(world.CARGO_WORLD_FACTS)
+    assert first.skipped == []
+    again = world.seed_cargo(held)
+    assert (again.updated, again.parts_added) == (0, 0)
+
+    piano = concepts.named(held, "grand piano", strict=False)
+    assert piano is not None
+    grand = concepts.one(held, piano[0].id).world
+    assert grand is not None
+    assert (grand.measure, grand.size_m, grand.mass_kg) == ("l", 2.74, 480.0)
+    for name, (_, spec) in world.CARGO_WORLD_FACTS.items():
+        facts_in = world.WorldFactsIn(
+            measure=spec.get("measure"),
+            size_m=spec.get("size_m"),
+            mass_kg=spec.get("mass_kg"),
+            typical_materials=list(spec.get("typical_materials", ())),
+            usual_colours=list(spec.get("usual_colours", ())),
+            affordances=list(spec.get("affordances", ())),
+            states=list(spec.get("states", ())),
+        )
+        world._validate(facts_in, "")
+        assert set(spec.get("typical_materials", ())) <= known, name  # so an app can ask how heavy a bit of it is
+
+
 def test_materials_seed_preserves_existing_measured_default_and_skips_tagged_alias(held: Session) -> None:
     from taxonomy import materials
 
