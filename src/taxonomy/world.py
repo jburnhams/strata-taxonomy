@@ -1918,7 +1918,9 @@ def _apply_basic_spec(
         row = ConceptWorld(variant="")
         concept.world_records.append(row)
     new_measure = row.measure if row.measure is not None else spec.get("measure")
-    new_size_m = row.size_m if row.size_m is not None else spec.get("size_m")
+    # A size only goes with its own axis: a record measured by height must not be given a spec's length.
+    same_axis = row.measure is None or row.measure == spec.get("measure")
+    new_size_m = row.size_m if row.size_m is not None or not same_axis else spec.get("size_m")
     new_mass_kg = row.mass_kg if row.mass_kg is not None else spec.get("mass_kg")
     new_shape = row.shape_hint if row.shape_hint is not None else spec.get("shape_hint")
     new_rest = row.restitution if row.restitution is not None else spec.get("restitution")
@@ -2139,13 +2141,107 @@ STREET_FURNITURE_WORLD_FACTS: Mapping[str, _BasicSpec] = {
 }
 
 
-def seed_streetscape(
-    db: Session,
-    *,
-    create_missing: bool = True,
-    source: str = "curated streetscape",
+class _Opens(TypedDict):
+    affordances: tuple[str, ...]
+    states: tuple[str, ...]
+
+
+_BREAKS = ("whole", "broken")
+_SEAT = ("support_surface",)
+_OPENS: _Opens = {"affordances": ("container", "openable"), "states": ("whole", "broken", "open", "closed")}
+
+# What a removal firm carries, and how big and heavy the real ones are. `size_m` is the one dimension `measure` names
+# ("h" height, "l" length, "d" depth), so it is not always the longest side; things the pictures already have (sofa, wardrobe, harp, canoe) keep the size and mass they had and gain
+# only what they lacked. Each with its category, for a concept that has to be made.
+CARGO_WORLD_FACTS: Mapping[str, tuple[str, _BasicSpec]] = {
+    # A concert grand: 2.74 m by 1.57 m and about 480 kg.
+    "grand piano": (
+        "music",
+        _prop(
+            "l",
+            2.74,
+            480.0,
+            ("cast iron", "timber", "brass", "steel"),
+            ("black", "white", "brown"),
+            affordances=("openable",),
+            states=("whole", "broken", "open", "closed"),
+        ),
+    ),
+    "piano bench": (
+        "furniture",
+        _prop("l", 1.0, 15.0, ("timber", "leather"), ("black", "red"), affordances=_SEAT, states=_BREAKS),
+    ),
+    "corner sofa": (
+        "furniture",
+        _prop("l", 2.2, 85.0, ("timber", "cotton", "wool"), (), affordances=_SEAT, states=_BREAKS),
+    ),
+    "chaise sofa": (
+        "furniture",
+        _prop("l", 2.6, 95.0, ("timber", "cotton", "wool"), (), affordances=_SEAT, states=_BREAKS),
+    ),
+    "conversation seat": (
+        "furniture",
+        _prop("l", 1.6, 35.0, ("walnut", "cotton", "wool"), (), affordances=_SEAT, states=_BREAKS),
+    ),
+    "station bench": (
+        "furniture",
+        _prop("l", 2.7, 70.0, ("oak", "cast iron"), ("brown", "green"), affordances=_SEAT, states=_BREAKS),
+    ),
+    "corner desk": (
+        "furniture",
+        _prop("l", 1.6, 55.0, ("oak", "plywood", "steel"), ("brown",), affordances=_SEAT, states=_BREAKS),
+    ),
+    "corner counter": (
+        "furniture",
+        _prop(
+            "l",
+            2.7,
+            180.0,
+            ("oak", "glass", "brass", "timber"),
+            (),
+            affordances=("support_surface", "container"),
+            states=_BREAKS,
+        ),
+    ),
+    "packing crate": ("container", _prop("l", 0.9, 40.0, ("pine", "timber"), ("brown",), **_OPENS)),
+    "tea chest": ("container", _prop("h", 0.61, 50.0, ("plywood", "aluminium"), ("brown",), **_OPENS)),
+    "flight case": ("container", _prop("l", 0.8, 25.0, ("plywood", "aluminium"), ("black",), **_OPENS)),
+    "cardboard box": ("container", _prop("l", 0.6, 8.0, ("cardboard",), ("brown",), **_OPENS)),
+    "bread trolley": (
+        "tool",
+        _prop(
+            "l",
+            1.2,
+            40.0,
+            ("steel", "aluminium", "rubber"),
+            ("grey",),
+            affordances=("rollable", "support_surface"),
+            states=_BREAKS,
+        ),
+    ),
+    "rolled carpet": ("furniture", _prop("l", 2.7, 24.0, ("wool", "cotton"), (), affordances=())),
+    # A theatre's: wood and cloth to be flown on wires, so a small part of a real one's weight.
+    "stage aeroplane": (
+        "theatre",
+        _prop("l", 2.7, 35.0, ("pine", "plywood", "cotton"), (), affordances=("rollable",), states=_BREAKS),
+    ),
+    "sofa": (
+        "furniture",
+        _prop("h", 0.85, 45.0, ("timber", "cotton", "wool"), (), affordances=_SEAT, states=_BREAKS),
+    ),
+    "wardrobe": (
+        "furniture",
+        _prop("h", 1.9, 60.0, ("oak", "pine", "glass"), ("brown", "white"), **_OPENS),
+    ),
+    "harp": ("music", _prop("h", 1.8, 36.0, ("walnut", "brass", "steel"), (), affordances=(), states=_BREAKS)),
+    "canoe": ("transport", _prop("l", 4.0, 40.0, ("cedar", "oak"), (), affordances=("rideable",), states=_BREAKS)),
+}
+
+
+def _seed_props(
+    db: Session, facts: Mapping[str, tuple[str, _BasicSpec]], *, create_missing: bool, source: str
 ) -> SeedBasicsReport:
-    """Non-destructively seed street furniture, signs, kerbstones, and civic infrastructure world facts."""
+    """Fill what the records of `facts`, name to category and facts, lack. A measured record is left as it is."""
     from taxonomy import concepts
 
     concepts.lock(db)
@@ -2166,15 +2262,15 @@ def seed_streetscape(
         return made
 
     resolved: list[tuple[str, _BasicSpec, Concept]] = []
-    for name, spec in STREET_FURNITURE_WORLD_FACTS.items():
-        concept = resolve(name, "streetscape")
+    for name, (category, spec) in facts.items():
+        concept = resolve(name, category)
         if concept is None:
             skipped.append(name)
             continue
         matched += 1
         resolved.append((name, spec, concept))
 
-    # Apply specs after all streetscape concepts exist so forward part links (e.g. bus shelter -> park bench) resolve in one pass.
+    # Apply specs after all the concepts exist so forward part links (e.g. bus shelter -> park bench) resolve in one pass.
     for name, spec, concept in resolved:
         missing_parts: list[str] = []
         was_measured, row_changed, added_here = _apply_basic_spec(
@@ -2196,6 +2292,27 @@ def seed_streetscape(
         concepts.moved(db)
     db.commit()
     return SeedBasicsReport(matched=matched, updated=updated, parts_added=parts_added, skipped=skipped)
+
+
+def seed_streetscape(
+    db: Session,
+    *,
+    create_missing: bool = True,
+    source: str = "curated streetscape",
+) -> SeedBasicsReport:
+    """Non-destructively seed street furniture, signs, kerbstones, and civic infrastructure world facts."""
+    facts = {name: ("streetscape", spec) for name, spec in STREET_FURNITURE_WORLD_FACTS.items()}
+    return _seed_props(db, facts, create_missing=create_missing, source=source)
+
+
+def seed_cargo(
+    db: Session,
+    *,
+    create_missing: bool = True,
+    source: str = "curated cargo",
+) -> SeedBasicsReport:
+    """Non-destructively seed the furniture, cases and instruments a removal firm carries."""
+    return _seed_props(db, CARGO_WORLD_FACTS, create_missing=create_missing, source=source)
 
 
 def _fmt_num(value: float | None) -> str:
