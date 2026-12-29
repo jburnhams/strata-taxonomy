@@ -6,7 +6,7 @@ Newest first, grouped by day. One entry per change, in the same commit or PR as 
 
 **The plan now says that a fictional world's layout is data here, apart from real-world facts.** Asked by the owner, who wanted the words agreed first. No code changes.
 
-- `docs/master-plan.md`: the decision. `docs/overview.md`: a pointer to it. `AGENTS.md`: use the `world` glossary's words.
+- `docs/master-plan.md`: the decision. `docs/overview.md`: a pointer to it. `AGENTS.md`: use the `world` glossary's words, with the lookup script pinned to a reviewed revision.
 
 ## 2026-12-29: browser faults are logged
 
