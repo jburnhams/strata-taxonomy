@@ -2148,6 +2148,7 @@ class _Opens(TypedDict):
 
 _BREAKS = ("whole", "broken")
 _SEAT = ("support_surface",)
+_HELD = ("holdable",)
 _OPENS: _Opens = {"affordances": ("container", "openable"), "states": ("whole", "broken", "open", "closed")}
 
 # What a removal firm carries, and how big and heavy the real ones are. `size_m` is the one dimension `measure` names
@@ -2238,6 +2239,35 @@ CARGO_WORLD_FACTS: Mapping[str, tuple[str, _BasicSpec]] = {
 }
 
 
+# What the made-up worlds hold (`game-worlds/`) that the pictures and the seeds above do not: an import names each one it
+# finds no concept for. Sizes and masses are of an ordinary one, empty unless it is a plant.
+TOWN_WORLD_FACTS: Mapping[str, tuple[str, _BasicSpec]] = {
+    "book": (
+        "stationery",
+        _prop("h", 0.2, 0.4, ("paper", "cardboard"), (), affordances=_HELD, states=_OPENS["states"]),
+    ),
+    "bottle": ("container", _prop("h", 0.3, 0.5, ("glass",), (), affordances=("container", *_HELD), states=_BREAKS)),
+    "box": ("container", _prop("l", 0.4, 1.0, ("cardboard", "timber"), ("brown",), **_OPENS)),
+    "cake": ("food", _prop("w", 0.2, 1.0, (), (), affordances=("edible",))),
+    "counter": (
+        "furniture",
+        _prop("l", 2.0, 90.0, ("oak", "timber"), ("brown",), affordances=("support_surface",), states=_BREAKS),
+    ),
+    "fork": ("tool", _prop("l", 0.19, 0.04, ("steel",), ("grey",), affordances=("tool", *_HELD))),
+    "ladle": ("tool", _prop("l", 0.3, 0.12, ("steel",), ("grey",), affordances=("tool", *_HELD))),
+    "plant": ("nature", _prop("h", 0.5, 2.0, (), ("green",), affordances=("living",))),
+    "rack": ("furniture", _prop("h", 1.6, 15.0, ("steel",), ("grey",), affordances=("support_surface",))),
+    "sack": ("container", _prop("h", 0.8, 0.3, ("cotton",), ("brown",), affordances=("container",))),
+    "terraced house": ("building", _prop("h", 8.0, 100000.0, ("brick material", "slate", "timber"), ())),
+}
+# A room has no weight or usual size worth asking for, so it is a concept with its meaning and nothing else.
+TOWN_ROOMS: Mapping[str, str] = {
+    "foyer": "The room inside the entrance of a theatre or other public building.",
+    "hallway": "The room or passage inside a home's front door.",
+    "living room": "The room of a home where people sit together.",
+}
+
+
 def _seed_props(
     db: Session, facts: Mapping[str, tuple[str, _BasicSpec]], *, create_missing: bool, source: str
 ) -> SeedBasicsReport:
@@ -2313,6 +2343,18 @@ def seed_cargo(
 ) -> SeedBasicsReport:
     """Non-destructively seed the furniture, cases and instruments a removal firm carries."""
     return _seed_props(db, CARGO_WORLD_FACTS, create_missing=create_missing, source=source)
+
+
+def seed_town(db: Session, *, create_missing: bool = True, source: str = "curated town") -> SeedBasicsReport:
+    """Non-destructively seed the everyday things and rooms that a game world has and the pictures do not."""
+    from taxonomy import concepts
+
+    if create_missing:
+        for name, meaning in TOWN_ROOMS.items():
+            concepts.ensure(
+                db, concepts.NewConcept.model_validate({"name": name, "category": "room", "description": meaning})
+            )
+    return _seed_props(db, TOWN_WORLD_FACTS, create_missing=create_missing, source=source)
 
 
 def _fmt_num(value: float | None) -> str:

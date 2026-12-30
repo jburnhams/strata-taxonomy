@@ -22,6 +22,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from strata_python.contracts import ApiModel
 
+from taxonomy import concepts
 from taxonomy.models import Concept, GameWorld, IndividualThing, PublishedThing, WorldRevision
 
 TERMS = "https://jburnhams.github.io/taxonomies/#/d/world/term/"
@@ -715,12 +716,12 @@ def keep(db: Session, document: Mapping[str, Any]) -> Kept:
     )
     if taken:
         raise ValueError(f"{taken[0]} is already a thing in {taken[1]}: an id means one thing in every world.")
-    concepts = _concepts(db, {t.concept for t in world.things if t.concept})
+    known = _concepts(db, {t.concept for t in world.things if t.concept})
     old = {t.iri: t for t in row.things}
     added = changed = 0
     for i, t in enumerate(world.things):
         facts = _plain(t)
-        concept = concepts.get(t.concept or "")
+        concept = known.get(t.concept or "")
         now = old.pop(t.id, None)
         if now is None:
             row.things.append(
@@ -733,7 +734,7 @@ def keep(db: Session, document: Mapping[str, Any]) -> Kept:
     for gone in old.values():
         row.things.remove(gone)
     db.flush()
-    missing = sorted({t.concept for t in world.things if t.concept and t.concept not in concepts})
+    missing = sorted({t.concept for t in world.things if t.concept and t.concept not in known})
     return Kept(
         slug=world.slug,
         added=added,
@@ -745,12 +746,17 @@ def keep(db: Session, document: Mapping[str, Any]) -> Kept:
 
 
 def _concepts(db: Session, wanted: Iterable[str]) -> dict[str, int]:
-    """The id of each concept a world names, following a merge. A concept's name is its slug with the spaces put back."""
+    """The id of each concept a world names, following a merge. A concept's name is its slug with the spaces put back;
+    one that no concept has as its own name may be another name of one ("plant pot"), as any app asking for it finds."""
     names = {w.removeprefix(CONCEPT).replace("_", " "): w for w in wanted}
     rows = db.execute(
         select(Concept.name, func.coalesce(Concept.merged_into, Concept.id)).where(Concept.name.in_(names))
     )
-    return {names[name]: id for name, id in rows}
+    ids = {names[name]: id for name, id in rows}
+    for name, wanted_iri in names.items():
+        if wanted_iri not in ids and (found := concepts.named(db, name)):
+            ids[wanted_iri] = found[0].id
+    return ids
 
 
 def draft(db: Session, slug: str) -> World:
