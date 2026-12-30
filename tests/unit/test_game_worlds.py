@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from strata_python.clients.taxonomy import TaxonomyClient
 
 from taxonomy import cli, db, game_worlds
-from taxonomy.game_worlds import THING, Graph, World
+from taxonomy.game_worlds import THING, Graph, UsableVolume, World
 from taxonomy.models import Concept, GameWorld
 from taxonomy.server.app import create_app
 
@@ -89,26 +89,18 @@ def test_where_a_fork_is(town: Graph) -> None:
     )
 
 
-def test_rooms_fit_their_buildings_and_fixtures_their_rooms(doc: Doc) -> None:
-    def types(t: Doc) -> set[str]:
-        return {t["type"]} if isinstance(t["type"], str) else set(t["type"])
-
-    by_id = {t["id"]: t for t in doc["things"]}
+def test_rooms_fit_their_buildings_and_fixtures_their_rooms(town: Graph) -> None:
     checked = 0
-    for t in doc["things"]:
-        holder = by_id.get(t.get("inside", ""))
-        if holder is None or not types(t) & {"room", "fixture"} or not types(holder) & {"building", "room"}:
+    for t in town.things.values():
+        holder = town.things.get(t.inside or "")
+        if holder is None or not {"room", "fixture"} & set(t.type) or not {"building", "room"} & set(holder.type):
             continue
-        # Both are measured from the building, or the holder is the building itself.
-        assert t["pose"]["of"] in {holder["id"], holder["pose"].get("of")}
-        for axis, side in (("x", "width"), ("z", "depth")):
-            quarter = t["pose"].get("yaw", 0) % 180 == 90
-            length = t["size"][{"width": "depth", "depth": "width"}[side] if quarter else side]
-            middle = 0 if t["pose"]["of"] == holder["id"] else holder["pose"].get(axis, 0)
-            assert abs(t["pose"].get(axis, 0) - middle) + length / 2 <= holder["size"][side] / 2 + 0.001, (
-                t["id"],
-                axis,
-            )
+        assert t.size, t.id
+        assert holder.size, holder.id
+        whole = UsableVolume.model_validate(holder.size.model_dump())
+        place = game_worlds._within(town.things, t, holder)
+        assert place, t.id
+        assert game_worlds._fits(t.size, place, whole), t.id
         checked += 1
     assert checked > 10
 
