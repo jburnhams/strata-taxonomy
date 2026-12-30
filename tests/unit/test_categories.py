@@ -109,3 +109,81 @@ def test_a_broad_wordnet_placing_is_kept_until_a_model_narrows_it(held: Session,
     _answer(monkeypatch, "mammals")
     categories.place(held)
     assert _nodes(held)["pig"] == ("mammals", "model")
+
+
+def test_a_flag_and_a_map_need_no_reading(held: Session, monkeypatch: pytest.MonkeyPatch):
+    by_name = {c.name: c for c in held.scalars(select(Concept))}
+    by_name["milk"].category = "flag"
+    by_name["pig"].kind = "map"
+    held.commit()
+    _answer(monkeypatch, "animals")
+    assert categories.place(held).rule == 2
+    served = categories.book(held).concepts
+    assert (served[by_name["milk"].id], served[by_name["pig"].id]) == ("symbols", "places")
+
+
+def test_what_changed_while_the_model_thought_is_left_alone(held: Session, monkeypatch: pytest.MonkeyPatch):
+    by_name = {c.name: c for c in held.scalars(select(Concept))}
+    milk, pig = by_name["milk"].id, by_name["pig"].id
+
+    def chat(messages: list[dict[str, Any]], app: str, **options: object) -> dict[str, Any]:
+        person = held.get_one(Concept, milk)
+        person.node, person.node_by = "drinks", "person"
+        held.get_one(Concept, pig).merged_into = milk
+        held.commit()
+        reply = f"Using {{id: key}}:\n{json.dumps({str(milk): 'tools', str(pig): 'tools'})}\nHope {{this}} helps."
+        return {"choices": [{"message": {"content": reply}}]}
+
+    monkeypatch.setattr(models, "chat", chat)
+    assert categories.place(held).model == 0
+    assert (_nodes(held)["milk"], _nodes(held)["pig"]) == (("drinks", "person"), ("", ""))
+
+
+def test_a_model_that_is_down_is_not_asked_again_and_nothing_moves(held: Session, monkeypatch: pytest.MonkeyPatch):
+    pig = held.scalars(select(Concept).where(Concept.name == "pig")).one()
+    pig.meaning, pig.node, pig.node_by = "oewn-00015568-n", "animals", "broad"
+    held.commit()
+    calls: list[int] = []
+
+    def down(*args: object, **options: object) -> dict[str, Any]:
+        calls.append(1)
+        raise models.Unavailable("no server")
+
+    monkeypatch.setattr(categories, "BATCH", 1)
+    monkeypatch.setattr(models, "chat", down)
+    categories.place(held)  # the others still need WordNet or a model
+    version = concepts.version(held)
+    calls.clear()
+    assert categories.place(held).unplaced > 1
+    assert (len(calls), concepts.version(held)) == (1, version)
+
+
+def test_a_failed_job_and_an_unreadable_reply_leave_concepts_for_next_time(
+    held: Session, monkeypatch: pytest.MonkeyPatch
+):
+    def failed(*args: object, **options: object) -> dict[str, Any]:
+        raise models.JobFailed("boom")
+
+    monkeypatch.setattr(models, "chat", failed)
+    assert categories.place(held).unplaced > 0
+    monkeypatch.setattr(models, "chat", lambda *a, **k: {"choices": [{"message": {"content": "no idea {"}}]})
+    assert categories.place(held).model == 0
+
+
+def test_check_lists_what_the_model_would_put_elsewhere(held: Session, monkeypatch: pytest.MonkeyPatch):
+    milk = held.scalars(select(Concept).where(Concept.name == "milk")).one()
+    milk.node, milk.node_by = "drinks", "wordnet"
+    held.commit()
+    _answer(monkeypatch, "food")
+    assert categories.agreement(held) == [("milk", "drinks", "food")]
+
+
+def test_a_tree_listed_out_of_order_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    bad = tmp_path / "categories.toml"
+    bad.write_text('[[node]]\nkey = "mammals"\nlabel = "Mammals"\nparent = "animals"\nsynsets = []\n', encoding="utf-8")
+    monkeypatch.setattr(categories, "TREE", bad)
+    categories.tree.cache_clear()
+    with pytest.raises(ValueError, match="before its parent"):
+        categories.tree()
+    monkeypatch.undo()
+    categories.tree.cache_clear()

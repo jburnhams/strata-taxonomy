@@ -12,7 +12,7 @@ import tomllib
 from collections.abc import Iterable, Mapping
 from functools import lru_cache
 from pathlib import Path
-from typing import cast
+from typing import NamedTuple, Self, cast
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -26,6 +26,19 @@ TREE = Path(__file__).with_name("categories.toml")
 APP = "taxonomy"
 GROUP = "free"
 BATCH = 50
+
+
+class _Thing(NamedTuple):
+    """What a model is told of a concept: read before the transaction ends, so none is held open while it thinks."""
+
+    id: int
+    name: str
+    category: str
+    description: str
+
+    @classmethod
+    def of(cls, c: Concept) -> Self:
+        return cls(c.id, c.heading or c.name, c.category, c.description)
 
 
 class Node(ApiModel):
@@ -94,13 +107,13 @@ def _by_rule(c: Concept) -> str:
     return "symbols" if c.category == "flag" else "places" if c.kind == "map" else ""
 
 
-def _prompt(batch: list[Concept]) -> str:
+def _prompt(batch: list[_Thing]) -> str:
     by_key = {n.key: n for n in tree()}
     listed = "\n".join(
         f"- {n.key}: {n.label}" + (f" (a kind of {by_key[n.parent].label})" if n.parent else "") for n in tree()
     )
     things = "\n".join(
-        f"- {c.id}: {c.heading or c.name}"
+        f"- {c.id}: {c.name}"
         + (f" [{c.category}]" if c.category else "")
         + (f" - {c.description[:100]}" if c.description else "")
         for c in batch
@@ -113,24 +126,25 @@ def _prompt(batch: list[Concept]) -> str:
     )
 
 
-def _ask(batch: list[Concept], model: str) -> dict[int, str]:
+def _object(text: str) -> dict[object, object]:
+    """The first JSON object in a reply, whatever is said around it."""
+    for found in re.finditer(r"\{", text):
+        try:
+            data: object = json.JSONDecoder().raw_decode(text, found.start())[0]
+        except ValueError:
+            continue
+        if isinstance(data, dict):
+            return cast("dict[object, object]", data)
+    return {}
+
+
+def _ask(batch: list[_Thing], model: str) -> dict[int, str]:
     answer = models.ChatAnswer.from_json(
         models.chat([{"role": "user", "content": _prompt(batch)}], APP, model=model, max_tokens=8000, priority="low")
     )
-    found = re.search(r"\{.*\}", answer.text, re.S)
-    try:
-        data: object = json.loads(found.group(0)) if found else {}
-    except ValueError:
-        return {}
-    if not isinstance(data, dict):
-        return {}
     keys = {n.key for n in tree()}
     wanted = {str(c.id): c.id for c in batch}
-    return {
-        wanted[str(i)]: str(k)
-        for i, k in cast("dict[object, object]", data).items()
-        if str(i) in wanted and str(k) in keys
-    }
+    return {wanted[str(i)]: str(k) for i, k in _object(answer.text).items() if str(i) in wanted and str(k) in keys}
 
 
 def _live(db: Session) -> list[Concept]:
@@ -139,6 +153,21 @@ def _live(db: Session) -> list[Concept]:
 
 def _placed(count: Mapping[str, int], unplaced: int) -> Placed:
     return Placed(wordnet=count["wordnet"], model=count["model"], rule=count["rule"], unplaced=unplaced)
+
+
+def _keep(db: Session, got: Mapping[int, str], everything: bool) -> int:
+    """Write what a model said, of the concepts that still want it: while it thought, one may have been placed by a
+    person or merged away."""
+    if not got:
+        return 0
+    wanted = Concept.node_by != "person" if everything else Concept.node_by.in_(("", "broad"))
+    still = list(db.scalars(select(Concept).where(Concept.id.in_(list(got)), Concept.merged_into.is_(None), wanted)))
+    for c in still:
+        c.node, c.node_by = got[c.id], "model"
+    if still:
+        concepts.reload(db)
+    db.commit()
+    return len(still)
 
 
 def place(db: Session, *, everything: bool = False, model: str = GROUP, apply: bool = True) -> Placed:
@@ -160,31 +189,30 @@ def place(db: Session, *, everything: bool = False, model: str = GROUP, apply: b
             by = "broad"
         else:
             count[by] += 1
-        c.node, c.node_by = node, by
+        if (c.node, c.node_by) != (node, by):
+            c.node, c.node_by = node, by
     if not apply:
         db.rollback()
         return _placed(count, len(ask))
     if db.dirty:
         concepts.reload(db)
     db.commit()
-    ids = [c.id for c in ask]
+    things = [_Thing.of(c) for c in ask]
+    db.commit()  # a model takes long enough for Postgres to drop a connection idle in a transaction
     unplaced = 0
-    for start in range(0, len(ids), BATCH):
-        part = ids[start : start + BATCH]
-        batch = list(db.scalars(select(Concept).where(Concept.id.in_(part))))
-        db.commit()  # a model takes long enough for Postgres to drop a connection idle in a transaction
+    for start in range(0, len(things), BATCH):
+        batch = things[start : start + BATCH]
         try:
             got = _ask(batch, model)
-        except (models.Unavailable, models.JobFailed, TimeoutError):
+        except models.JobFailed:
             unplaced += len(batch)
             continue
-        for c in db.scalars(select(Concept).where(Concept.id.in_(list(got)))):
-            c.node, c.node_by = got[c.id], "model"
-        count["model"] += len(got)
-        unplaced += len(batch) - len(got)
-        if got:
-            concepts.reload(db)
-        db.commit()
+        except (models.Unavailable, TimeoutError):
+            unplaced += len(things) - start  # nothing is answering: the next run tries
+            break
+        kept = _keep(db, got, everything)
+        count["model"] += kept
+        unplaced += len(batch) - kept
     return _placed(count, unplaced)
 
 
@@ -193,12 +221,13 @@ def agreement(db: Session, *, model: str = GROUP, limit: int = 200) -> list[tupl
     returned as (name, WordNet's node, the model's). Nothing is kept."""
     placed = [c for c in _live(db) if c.node_by == "wordnet"]
     step = max(len(placed) // limit, 1)
-    sample = placed[::step][:limit]
+    sample = [(_Thing.of(c), c.name, c.node) for c in placed[::step][:limit]]
+    db.rollback()  # no transaction is held while the model thinks
     out: list[tuple[str, str, str]] = []
     for start in range(0, len(sample), BATCH):
         batch = sample[start : start + BATCH]
-        got = _ask(batch, model)
-        out.extend((c.name, c.node, got[c.id]) for c in batch if c.id in got and got[c.id] != c.node)
+        got = _ask([thing for thing, _, _ in batch], model)
+        out.extend((name, node, got[t.id]) for t, name, node in batch if t.id in got and got[t.id] != node)
     return out
 
 
