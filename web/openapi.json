@@ -1252,6 +1252,18 @@
       "title": "Names",
       "type": "array"
      },
+     "phonics": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phonics"
+     },
      "pronunciation": {
       "anyOf": [
        {
@@ -1274,6 +1286,21 @@
       ],
       "title": "Relation"
      },
+     "skills": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Skills",
+      "type": "array"
+     },
+     "sources": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Sources",
+      "type": "array"
+     },
      "status": {
       "anyOf": [
        {
@@ -1295,7 +1322,10 @@
      "meaning",
      "relation",
      "also",
-     "pronunciation"
+     "pronunciation",
+     "sources",
+     "skills",
+     "phonics"
     ],
     "title": "ListItem",
     "type": "object"
@@ -2809,6 +2839,59 @@
     "title": "Word",
     "type": "object"
    },
+   "WordHistory": {
+    "properties": {
+     "after": {
+      "additionalProperties": true,
+      "title": "After",
+      "type": "object"
+     },
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "batch": {
+      "title": "Batch",
+      "type": "integer"
+     },
+     "before": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Before"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "who": {
+      "title": "Who",
+      "type": "string"
+     },
+     "why": {
+      "title": "Why",
+      "type": "string"
+     }
+    },
+    "required": [
+     "batch",
+     "id",
+     "who",
+     "why",
+     "at",
+     "before",
+     "after"
+    ],
+    "title": "WordHistory",
+    "type": "object"
+   },
    "WordList": {
     "description": "A whole list. `meanings` holds every meaning its items name, so a reader needs no second request.",
     "properties": {
@@ -3585,6 +3668,61 @@
      }
     },
     "summary": "Get Health"
+   }
+  },
+  "/api/lists/{name}/changes": {
+   "get": {
+    "operationId": "get_list_changes_api_lists__name__changes_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 500,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/WordHistory"
+         },
+         "title": "Response Get List Changes Api Lists  Name  Changes Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get List Changes"
    }
   },
   "/api/settings": {

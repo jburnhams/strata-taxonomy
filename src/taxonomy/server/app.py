@@ -34,8 +34,11 @@ error answers ({detail, payload}) and the web app's pages. This app's own routes
 
 The routes under /api/v1 are for other apps (Etch, threedee, Flashtap): a field there is added, never renamed or removed.
 
+    GET /api/lists/{name}/changes                     a word list's edits (made on the command line: master.py)
+
 Vocabularies only change through `taxonomy import`, because the taxonomies repository's files are still where they are
-written. Concepts are the exception: apps write them here (`concepts.py`).
+written. The exceptions are concepts, which apps write here (`concepts.py`), and a word list switched to be written
+here (`master.py`).
 
 Every other path serves the web app (`src/taxonomy/server/static/index.html` when built with `cd web && npm run build`,
 else the plain stand-in `landing.html`), so a reload or a shared link to /settings?tab=appearance opens that screen.
@@ -62,6 +65,7 @@ from taxonomy import (
     concepts,
     db,
     game_worlds,
+    master,
     materials,
     pronunciation,
     settings,
@@ -147,6 +151,12 @@ def create_app() -> FastAPI:
     @app.get("/api/v1/lists/{name}")
     def get_list(name: str, s: DbSession) -> wordlists.WordList:
         return wordlists.read(s, name)
+
+    @app.get("/api/lists/{name}/changes")
+    def get_list_changes(
+        name: str, s: DbSession, limit: Annotated[int, Query(ge=1, le=500)] = 50
+    ) -> list[master.WordHistory]:
+        return master.changes(s, name, limit)
 
     # The name is a query value, not part of the path, so "9/11" and "fish & chips" arrive as they are.
     @app.get("/api/v1/find")

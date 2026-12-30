@@ -29,6 +29,15 @@ Found by searching the repositories on 2026-12-24.
 
 **Where it stands (2026-12-25)**: 1 is done: it runs with hourly backups, and a trial restore gave back every table. 2 holds glossaries, facets, lists and meanings; places, picture links, matches, requests and changelogs are missing. 3 to 6 have not started. 7: Etch and threedee keep only a reference to each concept and read the rest from here, and Flashtap reads pinned copies, as planned.
 
+**Word lists (2026-12-30)**: the owner asked for this app to be their master, with learning-research left as a collection of original sources. Built for steps 3, 4 and 6, for word lists only (`master.py`):
+
+- `taxonomy switch LIST` makes a list written here: an import leaves it alone and an export publishes it. `--back` returns it, once its edits are published.
+- Edits (`taxonomy word set`; not over HTTP, as the app has no login) record who, when and why, can be undone, are refused if the list changed since it was read, and never delete a word.
+- A word's sources, skills and phonics, until now only in learning-research, are held beside it and served in `/api/v1/lists/{name}`; `taxonomy import-provenance` takes them in once.
+- The checks are this app's own, after the list's README, not the taxonomies scripts that step 3 names. A new word also needs a row in `data/meanings/`, which cannot be written here yet, so the check there fails on the published copy until the row is added.
+- Not built: screens, MCP write tools, and publishing by itself (step 5): `taxonomy export` is still run by hand.
+- No list is switched until somebody runs the command on the running app.
+
 **One part is already written here and nowhere else**: the names and concepts that apps add over `/api/v1/concepts`. No published file has them, so the backup is their only other copy until step 2 or 5 covers them.
 
 Each step leaves everything working if the next never happens. **Word lists and pictures go first** (the owner, 2026-12-24), because Etch, threedee and Flashtap all wait on them. Reading them needs only step 1, the lists and meanings of step 2, and step 7, so those apps can switch before anything is edited here.

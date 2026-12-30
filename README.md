@@ -2,7 +2,7 @@
 
 The vocabularies agreed in [taxonomies](https://github.com/jburnhams/taxonomies), in a database: terms and facets from every domain, the word lists and the picture catalogue, searched together. A chosen part is written back as the same files that repository holds and publishes, so everything that reads those files keeps working.
 
-What it does today: imports a taxonomies checkout, exports it again byte for byte (all of it, some domains, or without the files marked as kept here only), and answers "which word do I use for this?" on the command line, over HTTP and in a web app. It only reads vocabularies: they are still written in the repository's files. What an entry *is* (a word, a sense, a thing in the world) and how entries relate is left open; see [docs/overview.md](docs/overview.md).
+What it does today: imports a taxonomies checkout, exports it again byte for byte (all of it, some domains, or without the files marked as kept here only), and answers "which word do I use for this?" on the command line, over HTTP and in a web app. Vocabularies are still written in the repository's files, except word lists switched to be written here (`taxonomy switch`), whose files there are published copies. What an entry *is* (a word, a sense, a thing in the world) and how entries relate is left open; see [docs/overview.md](docs/overview.md).
 
 ## Quick start
 
@@ -12,6 +12,9 @@ uv run taxonomy doctor                           # check the environment
 uv run taxonomy import ../taxonomies             # read a checkout into the database (~/.taxonomy/taxonomy.db); again to update
 uv run taxonomy lookup nudge                     # which word to use: steer
 uv run taxonomy import-words ../learning-research # 5,000 ranked words, kept here only
+uv run taxonomy switch picture-words              # write this word list here from now on
+uv run taxonomy import-provenance ../learning-research  # its words' sources and skills, once
+uv run taxonomy word set picture-words pig tier=1 --who NAME --why REASON   # also: word undo, word changes
 uv run taxonomy find torch                       # an everyday word: its pictures, meanings and lists
 uv run taxonomy domains                          # what is held, and which files are exported
 uv run taxonomy export ../taxonomies --check     # would an export change anything? exit 1 if so

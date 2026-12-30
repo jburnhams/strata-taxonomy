@@ -71,6 +71,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/lists/{name}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get List Changes */
+        get: operations["get_list_changes_api_lists__name__changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings": {
         parameters: {
             query?: never;
@@ -1029,10 +1046,20 @@ export interface components {
             meaning: string | null;
             /** Names */
             names: components["schemas"]["OtherName"][];
+            /** Phonics */
+            phonics: {
+                [key: string]: unknown;
+            } | null;
             /** Pronunciation */
             pronunciation: string | null;
             /** Relation */
             relation: string | null;
+            /** Skills */
+            skills: string[];
+            /** Sources */
+            sources: {
+                [key: string]: unknown;
+            }[];
             /** Status */
             status: string | null;
         };
@@ -1641,6 +1668,30 @@ export interface components {
             /** Word */
             word: string;
         };
+        /** WordHistory */
+        WordHistory: {
+            /** After */
+            after: {
+                [key: string]: unknown;
+            };
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Batch */
+            batch: number;
+            /** Before */
+            before: {
+                [key: string]: unknown;
+            } | null;
+            /** Id */
+            id: string;
+            /** Who */
+            who: string;
+            /** Why */
+            why: string;
+        };
         /**
          * WordList
          * @description A whole list. `meanings` holds every meaning its items name, so a reader needs no second request.
@@ -1917,6 +1968,39 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    get_list_changes_api_lists__name__changes_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordHistory"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

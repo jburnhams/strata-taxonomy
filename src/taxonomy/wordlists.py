@@ -9,7 +9,7 @@ loaded and goes on working from it, rather than asking on every request."""
 
 import hashlib
 from collections.abc import Iterable, Sequence
-from typing import Literal
+from typing import Any, Literal
 
 from sqlalchemy import func, literal, or_, select
 from sqlalchemy.orm import Session, selectinload
@@ -18,7 +18,7 @@ from strata_python.contracts import ApiModel
 from taxonomy import pronunciation, senses
 from taxonomy.checkout import MEANINGS
 from taxonomy.grammar import fold
-from taxonomy.models import Domain, Entry, File, Meaning, Name, Use
+from taxonomy.models import Domain, Entry, File, Meaning, Name, Use, WordSource
 from taxonomy.vocabulary import OtherName
 
 PICTURES = "pictures"  # what the catalogue is called here; its file is domains/pictures/concepts.csv
@@ -59,6 +59,9 @@ class ListItem(ApiModel):
     relation: str | None
     also: list[str]
     pronunciation: str | None  # British IPA of the label (pronunciation.py)
+    sources: list[dict[str, Any]]  # the curricula and frequency lists the word is from
+    skills: list[str]  # learning-research's skill ids
+    phonics: dict[str, Any] | None  # a teaching programme's sounds for it: `segments`, `onset`, `decodable`
 
 
 class WordList(ApiModel):
@@ -155,14 +158,16 @@ def list_name(file: File) -> str:
 
 def _list_files(db: Session) -> list[File]:
     listed = select(Entry.file_id).where(Entry.kind.in_(LISTED))
-    q = select(File).where(File.id.in_(listed)).options(selectinload(File.domain))
-    return sorted(db.scalars(q), key=list_name)
+    # A switched list is one even while it has no words. Where two files share a name, the published one is read, as it
+    # is the one edited (master.py).
+    q = select(File).where(File.id.in_(listed) | File.mastered).options(selectinload(File.domain))
+    return sorted(db.scalars(q), key=lambda f: (list_name(f), not f.path.startswith("domains/"), f.path))
 
 
 def _version(db: Session, file: File) -> str:
     """Of the list and of the meanings joined to it: a correction to either is a new version."""
     q = select(File.sha256).join(Domain).where(Domain.name == MEANINGS).order_by(File.path)
-    parts = [file.sha256, *db.scalars(q), pronunciation.stamp()]
+    parts = [file.sha256, str(file.revision), *db.scalars(q), pronunciation.stamp()]
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:12]
 
 
@@ -170,7 +175,9 @@ def lists(db: Session) -> list[ListSummary]:
     q = select(Entry.file_id, func.count().label("n")).group_by(Entry.file_id)
     counts = {r.file_id: r.n for r in db.execute(q)}
     return [
-        ListSummary(name=list_name(f), domain=f.domain.name, path=f.path, items=counts[f.id], version=_version(db, f))
+        ListSummary(
+            name=list_name(f), domain=f.domain.name, path=f.path, items=counts.get(f.id, 0), version=_version(db, f)
+        )
         for f in _list_files(db)
     ]
 
@@ -190,6 +197,7 @@ def read(db: Session, name: str) -> WordList:
     items: list[ListItem] = []
     version = _version(db, file)  # before the items: a fetch in between then shows as a later change
     said = pronunciation.sayer()
+    held = {s.key: s.data for s in db.scalars(select(WordSource).where(WordSource.list_name == name))}
     for e in entries:
         mine = senses.mine(e, uses)
         main = next((u for u in mine if u.use == "main"), None)
@@ -204,6 +212,9 @@ def read(db: Session, name: str) -> WordList:
                 relation=main.relation if main else None,
                 also=[u.meaning for u in mine if u.use == "also"],
                 pronunciation=said(e.label, main.meaning if main else ""),
+                sources=held.get(e.key, {}).get("sources", []),
+                skills=held.get(e.key, {}).get("skills", []),
+                phonics=held.get(e.key, {}).get("phonics"),
             )
         )
     return WordList(

@@ -68,6 +68,10 @@ class File(Base):
         String(2), default="\n"
     )  # a list's line ending: the picture catalogue uses CRLF
     exported: Mapped[bool] = mapped_column(Boolean, default=True)  # part of what `taxonomy export` writes
+    # A word list that is written here (master.py): an import leaves it alone, and `revision` counts its edits, since
+    # `sha256` stays that of the published copy so that an export can still tell a hand edit there.
+    mastered: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    revision: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     domain_id: Mapped[int] = mapped_column(ForeignKey("domains.id", ondelete="CASCADE"), index=True, init=False)
     domain: Mapped[Domain] = relationship(back_populates="files", default=None)
     entries: Mapped[list["Entry"]] = relationship(
@@ -378,3 +382,33 @@ class PublishedThing(Base):
 
     iri: Mapped[str] = mapped_column(String(160), primary_key=True)
     world_id: Mapped[int] = mapped_column(ForeignKey("game_worlds.id"), index=True)
+
+
+class WordSource(Base):
+    """Where a word on a list comes from and what it teaches: `data` holds its `sources`, `skills` and, for some,
+    `phonics`. Kept beside the list, not in it, so the published CSV stays as it was. By list name and word id."""
+
+    __tablename__ = "word_sources"
+    __table_args__ = (UniqueConstraint("list_name", "key"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, init=False)
+    list_name: Mapped[str] = mapped_column(String(60))
+    key: Mapped[str] = mapped_column(String(120))
+    data: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+
+class WordChange(Base):
+    """One word as an edit left it, and as it was. The words of one edit share a `batch`, which is what is undone.
+    `before` is None for a word the edit added."""
+
+    __tablename__ = "word_changes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, init=False)
+    batch: Mapped[int] = mapped_column(Integer, index=True)
+    list_name: Mapped[str] = mapped_column(String(60), index=True)
+    key: Mapped[str] = mapped_column(String(120))
+    who: Mapped[str] = mapped_column(String(120))
+    why: Mapped[str] = mapped_column(Text)
+    at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True))
+    before: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    after: Mapped[dict[str, Any]] = mapped_column(JSON)
