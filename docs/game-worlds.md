@@ -65,5 +65,5 @@ The answers are about the world as published. strata-game adds what a player has
 - **No stopping places**, and no building's entrance is on the road, so nobody can be driven to a door. Driving works from one junction to another.
 - **No street names but Main Street**, and no residents or businesses: none are in the game's data, and none were made up.
 - **District edges** are not recorded, so a district has no place of its own.
-- The Potion Shop's room is 7.4 m wide and its building 7.0 m. Both are as the game has them.
+- The Potion Shop's room is 7.0 m wide here, as its building is. strata-game's own copy is still 7.4 m, wider than the building, until strata-game reads the town from here.
 - What a rule of the glossary could say but no world needs yet (lanes, turn restrictions, storeys as separate things) has no field.

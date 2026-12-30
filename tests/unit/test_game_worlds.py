@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from strata_python.clients.taxonomy import TaxonomyClient
 
 from taxonomy import cli, db, game_worlds
-from taxonomy.game_worlds import THING, Graph, World
+from taxonomy.game_worlds import THING, Graph, UsableVolume, World
 from taxonomy.models import Concept, GameWorld
 from taxonomy.server.app import create_app
 
@@ -87,6 +87,22 @@ def test_where_a_fork_is(town: Graph) -> None:
         "Stainless Fork #1: in the drawer, part of Oak Cutlery Cabinet, in Kitchen, in 42 Market Row, on the plot, "
         "part of Market Square, part of Market Town."
     )
+
+
+def test_rooms_fit_their_buildings_and_fixtures_their_rooms(town: Graph) -> None:
+    checked = 0
+    for t in town.things.values():
+        holder = town.things.get(t.inside or "")
+        if holder is None or not {"room", "fixture"} & set(t.type) or not {"building", "room"} & set(holder.type):
+            continue
+        assert t.size, t.id
+        assert holder.size, holder.id
+        whole = UsableVolume.model_validate(holder.size.model_dump())
+        place = game_worlds._within(town.things, t, holder)
+        assert place, t.id
+        assert game_worlds._fits(t.size, place, whole), t.id
+        checked += 1
+    assert checked > 10
 
 
 def test_a_position_is_turned_with_what_it_is_measured_in(town: Graph) -> None:

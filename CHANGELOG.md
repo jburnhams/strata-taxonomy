@@ -2,6 +2,13 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
+## 2026-12-30: the Potion Shop's room fits its building
+
+**The room was 7.4 m wide in a building of 7.0 m.** The owner chose to correct it before the town is first published, since a published world revision never changes.
+
+- `game-worlds/market-town.jsonld`: the room and its front and back walls are 7.0 m wide, and the side walls and their windows moved in to match. The counter and shelves are where they were, and still fit.
+- `tests/unit/test_game_worlds.py`: every room fits its building, and every fixture in a room fits the room. `docs/game-worlds.md`: what strata-game still has.
+
 ## 2026-12-30: Market Town is data
 
 **A game world can be kept, published and asked about here, and Market World's town is the first.** Asked by the owner:
