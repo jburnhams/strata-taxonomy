@@ -31,6 +31,8 @@ The API (see `/api/docs` on a running server): `GET /api/domains`, `GET /api/ent
 
 `POST /api/v1/understand` is how an app reads a request: `{"request": "sliced apple"}` answers the concept and the variant, the concepts nearest by words (BM25) and meaning together (of those the app names in `among`) and any country it mentions. Names need nothing else running; meaning asks strata-models, and says so when it cannot. The vectors follow the concepts by themselves, or by `taxonomy embed`. `GET /api/v1/places` is every country with what it is called.
 
+`GET /api/v1/categories` is one tree to browse concepts by (`categories.toml`) and the node of each: from WordNet where a concept's meaning says, else from a model. New concepts are placed hourly, or by `taxonomy categorise`.
+
 `GET /api/v1/lists/key-concepts` is what a picture or model library should be able to show, each with its meaning, a `group` to filter by and a `level` (1 is the commonest). An app reads it and compares it with what it has. It is written in taxonomies, `domains/pictures/wordlists/key-concepts.csv`; a new list there is served here once imported, with no change to the code.
 
 `GET /api/v1/words` answers what a teaching app asks: `?sound=ʃ&where=start` (also `end`, `middle`), `?rhymes_with=cat`, `?spelling=ai`, `?syllables=2`, `?list=picture-words&level=1` (each list grades its own way), `?phase=3`, `?max_age=5`, `?pictured=true`, in any mix, commonest first and paged with `after`. Words on the `american-words` list are left out unless `?american=true`, and then carry the British word. The same on the command line is `uv run taxonomy words --rhymes-with cat`. A rhyme of a longer word is known only where a list marks its stress.

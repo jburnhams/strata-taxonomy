@@ -2,6 +2,23 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
+## 2026-12-30: one tree to browse concepts by
+
+**Every concept has a place in one tree apps can browse by.** The owner asked for the library to be categorised by a
+hierarchy instead of the typed `category` and `subject_group`, which spell one thing several ways and are often blank.
+
+- **new** `src/taxonomy/categories.toml`: the tree (living things, things people make, places and so on), each node
+  listing the WordNet meanings under it. The nodes are our own grouping; which node a concept is in comes from WordNet
+  where it can. These are not the vocabulary's categories of J45.
+- **new** `src/taxonomy/categories.py`: a concept goes to the node nearest above its meaning. A model (strata-models,
+  free group) is asked where WordNet has no meaning or only a broad node, and can only answer with a node of the tree.
+  A person's placing is never changed.
+- `src/taxonomy/server/app.py`: `GET /api/v1/categories`, and new concepts are placed at start and every hour.
+- `src/taxonomy/cli.py`: `taxonomy categorise [--all] [--dry-run] [--check]`.
+- `src/taxonomy/models.py`, **new** `migrations/20261230_57f3d935a05c_concept_category_nodes.py`: `node`, `node_by`.
+- `pyproject.toml`, `uv.lock`: strata-python 1.16.1, whose client reads the tree.
+- **new** `tests/unit/test_categories.py`; `README.md`, `web/openapi.json`, `web/src/api.generated.ts` follow.
+
 ## 2026-12-30: concepts filled in from outside sources
 
 **A name with no concept can be looked up and filled in, instead of somebody writing its facts by hand.** The owner asked
