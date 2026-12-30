@@ -241,3 +241,29 @@ def test_the_commands(db_env: str, repo: Path, tmp_path: Path, capsys: pytest.Ca
     out = capsys.readouterr().out
     assert "edit 1: pig" in out
     assert "nothing to change" in out
+
+
+def test_a_bar_separates_ids_and_aliases_as_the_rules_read_them(held: Session):
+    _edit(
+        held,
+        master.WordEdit(id="pig", fields={"aliases": "swine|porker", "related_confusables": "hog", "differs": "pink"}),
+        master.WordEdit(id="hog", fields={"related_confusables": "pig", "differs": "hairy"}),
+    )
+    pig = next(e for e in master._file(held, LIST).entries if e.key == "pig")
+    assert {n.text for n in pig.names} >= {"swine", "porker"}
+    with pytest.raises(ValueError, match="names two words"):
+        _edit(held, master.WordEdit(id="hog", fields={"aliases": "porker|boar"}))
+    with pytest.raises(ValueError, match="does not say so back"):
+        _edit(held, master.WordEdit(id="pig", fields={"related_confusables": "hog|nothing"}))
+
+
+def test_skills_added_later_block_an_earlier_undo_until_they_are_undone(held: Session):
+    add = master.WordEdit(id="sow", fields={"word": "sow", "tier": "1", "picture_ref": "pig", "status": "candidate"})
+    first = _edit(held, add)
+    second = _edit(held, master.WordEdit(id="sow", skills=["phonics"]))
+    version = second.version
+    with pytest.raises(ValueError, match="Changed since that edit"):
+        master.undo(held, LIST, first.batch or 0, master.Undo(version=version, who="A", why="x"))
+    version = master.undo(held, LIST, second.batch or 0, master.Undo(version=version, who="A", why="x")).version
+    master.undo(held, LIST, first.batch or 0, master.Undo(version=version, who="A", why="x"))
+    assert _items(held)["sow"].status == "deprecated"

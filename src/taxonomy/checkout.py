@@ -144,7 +144,7 @@ def entry_from_row(row: dict[str, str], columns: Sequence[str], domain: str, slu
     label = row["name" if picture else "word"]
     # A picture's aliases are the search keywords its emoji came with, one word each; a word's are other words for it.
     names = _names("keyword", _split(row.get("aliases"), r"\s+")) if picture else []
-    names = names if picture else _names("alias", _split(row.get("aliases"), "[,;]"))
+    names = names if picture else _names("alias", _split(row.get("aliases"), "[|,;]"))
     if row.get("heading") not in (None, "", label):
         names += _names("alias", [row["heading"]])
     return Entry(
@@ -159,7 +159,7 @@ def entry_from_row(row: dict[str, str], columns: Sequence[str], domain: str, slu
         links=[
             Link(kind=kind, domain=domain, slug=slug, key=key)
             for column, kind in LINK_COLUMNS.items()
-            for key in dict.fromkeys(_split(row.get(column), r"[\s,;]+"))
+            for key in dict.fromkeys(_split(row.get(column), r"[|\s,;]+"))
         ],
     )
 

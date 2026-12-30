@@ -164,6 +164,11 @@ def _state(row: Mapping[str, str], data: Mapping[str, Any]) -> dict[str, Any]:
     return {"fields": dict(row), **{k: data[k] for k in SOURCED if k in data}}
 
 
+def _said(state: Mapping[str, Any]) -> dict[str, Any]:
+    """A state with no difference between nothing held and an empty value, which undoing an edit can leave."""
+    return {k: v for k, v in state.items() if v or k == "fields"}
+
+
 def _apply(db: Session, name: str, asked: Edit) -> Edited:
     file = _file(db, name)
     if not file.mastered:
@@ -267,12 +272,7 @@ def undo(db: Session, name: str, batch: int, asked: Undo) -> Edited:
     held = {s.key: s.data for s in db.scalars(select(WordSource).where(WordSource.list_name == name))}
     # By what the word says now, not by later edits: an import while the list was back in the repository leaves no
     # record, and a later edit that has itself been undone is no obstacle.
-    again = [
-        c.key
-        for c in made
-        if (now := _state(rows.get(c.key, {}), held.get(c.key, {})))["fields"] != c.after["fields"]
-        or any(now.get(k) != c.after[k] for k in SOURCED if k in c.after)
-    ]
+    again = [c.key for c in made if _said(_state(rows.get(c.key, {}), held.get(c.key, {}))) != _said(c.after)]
     if again:
         raise ValueError(
             f"Changed since that edit: {', '.join(sorted(again))}. Undo the later edit first, or edit the word."
