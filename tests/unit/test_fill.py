@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any, Protocol
@@ -45,6 +46,10 @@ def asked(one: dict[str, Any], two: dict[str, Any]) -> fill.Asked:
     )
 
 
+def settle(name: str, a: fill.Asked, *, held: Sequence[str] = ()) -> fill.Found:
+    return fill.settle(name, a, ["a", "b"], held=held)
+
+
 def meaning(db: Session, key: str, words: str, definition: str) -> None:
     row = Meaning(
         position=9999,
@@ -62,7 +67,7 @@ def meaning(db: Session, key: str, words: str, definition: str) -> None:
 
 
 def test_a_product_figure_is_used_when_both_readers_would_give_one_like_it() -> None:
-    found = fill.settle("chair", asked(CHAIR, CHAIR | {"size_m": 1.0, "mass_kg": 12}), held=["wood", "lumber"])
+    found = settle("chair", asked(CHAIR, CHAIR | {"size_m": 1.0, "mass_kg": 12}), held=["wood", "lumber"])
     chair = fill.products()["chair"]
     assert (found.size_m, found.mass_kg) == (chair.height_m, chair.mass_kg)
     assert found.origins["size_m"] == found.origins["mass_kg"] == f"abo:chair {chair.products}"
@@ -75,7 +80,7 @@ def test_a_product_figure_is_used_when_both_readers_would_give_one_like_it() -> 
 
 def test_a_product_sold_by_the_box_is_not_the_size_of_one() -> None:
     fork = {"meaning": "oewn-03005231-n", "measure": "l", "size_m": 0.2, "mass_kg": 0.04}
-    found = fill.settle("flatware", asked(fork, fork | {"mass_kg": 0.05}))
+    found = settle("flatware", asked(fork, fork | {"mass_kg": 0.05}))
     assert fill.products()["flatware"].mass_kg > 1
     assert found.mass_kg == 0.045
     assert found.origins["mass_kg"] == fill.ESTIMATE
@@ -83,34 +88,70 @@ def test_a_product_sold_by_the_box_is_not_the_size_of_one() -> None:
 
 def test_what_the_readers_do_not_agree_on_is_not_written() -> None:
     two = {"meaning": "oewn-03005231-n", "measure": "l", "size_m": 2, "mass_kg": 0, "materials": ["wool"]}
-    found = fill.settle("throne", asked(CHAIR, two))
+    found = settle("throne", asked(CHAIR, two))
     assert found.identified
     assert (found.size_m, found.mass_kg, found.measure, found.typical_materials) == (None, None, None, [])
-    assert [d.partition(":")[0] for d in found.disputes] == ["size_m", "mass_kg"]
-    other = fill.settle("throne", asked(CHAIR, CHAIR | {"meaning": "oewn-10488547-n"}))
+    assert [d.partition(":")[0] for d in found.disputes] == ["size_m", "mass_kg", "materials"]
+    other = settle("throne", asked(CHAIR, CHAIR | {"meaning": "oewn-10488547-n"}))
     assert not other.identified
     assert other.origins == {}
 
 
+def test_a_product_further_from_a_reader_than_the_other_reader_may_be_is_not_used() -> None:
+    bag = {"meaning": "oewn-03005231-n", "measure": "l", "size_m": 0.7, "mass_kg": 3.5}
+    found = settle("suitcase", asked(bag, bag | {"size_m": 0.65}))
+    assert (found.size_m, found.origins["size_m"]) == (0.67, fill.ESTIMATE)
+    assert found.origins["mass_kg"].startswith("abo:suitcase")
+
+
+def test_a_narrower_name_for_a_material_is_the_same_material() -> None:
+    def made(one: list[str], two: list[str]) -> fill.Found:
+        return settle("fork", asked(CHAIR | {"materials": one}, CHAIR | {"materials": two}))
+
+    assert made(["stainless steel"], ["steel", ""]).typical_materials == ["steel"]
+    assert made(["", " "], [""]).origins.get("typical_materials") is None
+    apart = made(["wood"], ["steel"])
+    assert apart.typical_materials == []
+    assert apart.disputes == ["materials: wood or steel."]
+
+
+def test_a_third_reader_in_the_file_is_left_out() -> None:
+    a = asked(CHAIR, CHAIR)
+    a.readings["old"] = fill.Reading(meaning="oewn-10488547-n")
+    assert settle("chair", a).identified
+    assert "c: still running" in fill.settle("chair", a, ["a", "c"]).disputes[0]
+
+
+def test_a_record_made_of_estimates_says_when_it_is_measured(db_session: Session) -> None:
+    guess = settle("chair", asked(CHAIR, CHAIR))
+    guess.origins |= {"size_m": fill.ESTIMATE, "mass_kg": fill.ESTIMATE}
+    fill.keep(db_session, guess)
+    held = concepts.named(db_session, "chair")
+    assert held is not None
+    assert world.list_for(db_session, held[0].id)[0].basis == "estimate"
+    fill.keep(db_session, settle("chair", asked(CHAIR, CHAIR)))
+    assert world.list_for(db_session, held[0].id)[0].basis == "measured"
+
+
 def test_a_meaning_nobody_was_shown_is_not_taken() -> None:
     made_up = CHAIR | {"meaning": "oewn-99999999-n"}
-    assert not fill.settle("chair", asked(made_up, made_up)).identified
+    assert not settle("chair", asked(made_up, made_up)).identified
 
 
 def test_only_blanks_are_filled_and_an_estimate_gives_way_to_a_measured_figure(db_session: Session) -> None:
     chair = concepts.ensure(db_session, concepts.NewConcept(**{"name": "chair"})).concept
     world.put(db_session, chair.id, world.WorldFactsIn(mass_kg=6.5, source="sizes.txt"))
-    guess = fill.settle("chair", asked(CHAIR, CHAIR))
+    guess = settle("chair", asked(CHAIR, CHAIR))
     guess.size_m, guess.origins["size_m"] = 0.8, fill.ESTIMATE
     assert "mass_kg" not in fill.keep(db_session, guess)
     now = world.list_for(db_session, chair.id)[0]
     assert (now.size_m, now.mass_kg, now.source) == (0.8, 6.5, "sizes.txt")
     assert "mass_kg" not in now.origins
-    assert fill.keep(db_session, fill.settle("chair", asked(CHAIR, CHAIR))) == ["size_m"]
+    assert fill.keep(db_session, settle("chair", asked(CHAIR, CHAIR))) == ["size_m"]
     now = world.list_for(db_session, chair.id)[0]
     assert now.size_m == fill.products()["chair"].height_m
     assert now.origins["size_m"].startswith("abo:")
-    assert fill.keep(db_session, fill.settle("chair", asked(CHAIR, CHAIR))) == []
+    assert fill.keep(db_session, settle("chair", asked(CHAIR, CHAIR))) == []
     # Changed by hand, it is no longer the figure that was filled in; the rest still is.
     world.put(
         db_session,
@@ -125,7 +166,7 @@ def test_only_blanks_are_filled_and_an_estimate_gives_way_to_a_measured_figure(d
 def test_another_word_for_a_concept_joins_it(db_session: Session) -> None:
     new = {"name": "seat for one", "meaning": "oewn-03005231-n"}
     held = concepts.ensure(db_session, concepts.NewConcept.model_validate(new)).concept
-    fill.keep(db_session, fill.settle("chair", asked(CHAIR, CHAIR)))
+    fill.keep(db_session, settle("chair", asked(CHAIR, CHAIR)))
     found = concepts.named(db_session, "chair")
     assert found is not None
     assert found[0].id == held.id

@@ -15,6 +15,9 @@ of 500. So no one source is enough, and a fact says which it is from.
   models that do not see each other's answer. A product's size and weight are used when both would give one like them, else
   what the two agree on, marked an estimate. Materials need two of three to name them. What they disagree on is printed and
   not written; only blanks are filled, and an estimate gives way to a measured figure.
+- Tried on 17 words with two real models: all were identified, 15 with a weight and 13 with a size. That trial is why a
+  product's figure must be as near each reader's as theirs to each other (the middle suitcase sold is a cabin bag), why
+  "stainless steel" and "steel" count as one, and why the readers are told that where a word was met gives only its sense.
 - **new** `src/taxonomy/products.csv` (197 kinds of product, middle values) and `tools/build_products.py`, from Amazon
   Berkeley Objects (CC BY 4.0, credited in `NOTICE`).
 - `src/taxonomy/models.py`, **new** `migrations/20261230_4c9f157f2055_concept_world_origins.py`, `src/taxonomy/world.py`:

@@ -312,7 +312,7 @@ def cmd_fill(args: argparse.Namespace) -> int:
     with db.session() as s:
         names = {clean_name(n): "" for n in args.name}
         if args.world:
-            names = game_worlds.unnamed(s, args.world) | names
+            names |= game_worlds.unnamed(s, args.world)
         if not names:
             print("Every kind of thing there has a concept.")
             return 0
@@ -323,9 +323,9 @@ def cmd_fill(args: argparse.Namespace) -> int:
         fill.collect(client, path, asked, timeout=args.timeout)
         left = 0
         for name in names:
-            found = fill.settle(name, asked[name])
+            found = fill.settle(name, asked[name], args.model)
             if found.wikidata:
-                found = fill.settle(name, asked[name], held=fill.wikidata_materials(found.wikidata))
+                found = fill.settle(name, asked[name], args.model, held=fill.wikidata_materials(found.wikidata))
             size = f"{found.measure} {found.size_m:g} m" if found.size_m else "no size"
             mass = f"{found.mass_kg:g} kg" if found.mass_kg is not None else "no weight"
             what = f"{found.meaning or '-'} {found.wikidata or '-'}, {size}, {mass}, {', '.join(found.typical_materials) or 'no materials'}"

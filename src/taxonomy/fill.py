@@ -15,20 +15,21 @@ Facts come from outside sources before anybody's judgement (the owner, 2026-12-3
 Of 1,843 Wikidata items our words link to, 29 give a size or a weight (measured 2026-12-30), so it is not asked for one.
 
 The two models answer without seeing each other's answer or the products' figures. That is what catches a product sold
-by the box: a case of 500 forks is no size two readers give a fork. Where they do not agree nothing is written, and the
+by the box: a case of 500 forks is no size two readers give a fork. A product's figure has to be as near to each
+reader's as theirs have to be to each other: the middle suitcase sold is a cabin bag, 0.45 m where both said about
+0.7. Where they do not agree nothing is written, and the
 disagreement is printed for a person. Only blanks are filled, and an estimate gives way to a measured figure later."""
 
 import csv
 import json
 import math
-from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, NamedTuple
 
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from strata_python.assets.names import clean_name
 from strata_python.clients import agent
@@ -37,18 +38,19 @@ from strata_python.files import write_json_atomic
 from strata_python.http import Http
 
 from taxonomy import concepts, outside, world
-from taxonomy.models import Concept, ConceptWorld, Meaning
+from taxonomy.models import Concept, Meaning
 
 PRODUCTS = Path(__file__).parent / "products.csv"
 ESTIMATE = "estimate"
+OURS = "taxonomy fill: "  # how the source of a record made here begins
 SIZE_APART, MASS_APART = 1.5, 2.0  # how many times bigger one reader's figure may be than the other's
-PRODUCT_APART = 2.0
 MAX_COST_USD = 0.2
 
 RULES = f"""\
 You say what an everyday word names and what is usual for a thing of that kind. Answer from what you know of the real
 world; you have no tools. Another reader answers the same questions, and only what you both say is kept, so give the
-most ordinary answer and leave blank what varies too much to say.
+most ordinary answer and leave blank what varies too much to say. Where the word was met tells you which sense it has
+there, and only that: everything else you say is about the whole kind of thing with that sense, not the one that was met.
 
 - meaning: the id of the WordNet meaning that is this thing, from the list given. "" when none is.
 - wikidata: the id of the Wikidata item that is this thing, from the list given. "" when none is. Not a film, a
@@ -251,7 +253,7 @@ def _figure(
         if one is not None or two is not None:
             found.disputes.append(f"{field}: only one reader could say ({one if two is None else two}).")
         return None
-    if product is not None and max(_apart(product, one), _apart(product, two)) <= PRODUCT_APART:
+    if product is not None and max(_apart(product, one), _apart(product, two)) <= apart:
         found.origins[field] = kind
         return product
     if _apart(one, two) <= apart:
@@ -261,13 +263,19 @@ def _figure(
     return None
 
 
-def settle(name: str, a: Asked, *, held: Sequence[str] = ()) -> Found:
-    """What the sources and both readers together say. `held` is what Wikidata's item is made of."""
+def _shared(one: Iterable[str], two: Iterable[str]) -> set[str]:
+    """The materials both name. "stainless steel" and "steel" are one, by the wider name: both would say it is steel."""
+    return {min(a, b, key=len) for a in one for b in two if a == b or a.endswith(f" {b}") or b.endswith(f" {a}")}
+
+
+def settle(name: str, a: Asked, models: Sequence[str], *, held: Sequence[str] = ()) -> Found:
+    """What the sources and these two readers together say: a readings file may hold others' from another day. `held` is
+    what Wikidata's item is made of."""
     found = Found(name=name)
-    if len(a.readings) != 2:
-        found.disputes.append(f"not read: {'; '.join(f'{m}: {p}' for m, p in a.problems.items()) or 'still running'}")
+    if missing := [m for m in models if m not in a.readings]:
+        found.disputes.append(f"not read: {'; '.join(f'{m}: {a.problems.get(m, "still running")}' for m in missing)}")
         return found
-    one, two = a.readings.values()
+    one, two = (a.readings[m] for m in models)
     by_id = {c.id: c for c in (*a.meanings, *a.items)}
     for field in ("meaning", "wikidata"):
         said = {getattr(one, field), getattr(two, field)}
@@ -296,12 +304,14 @@ def settle(name: str, a: Asked, *, held: Sequence[str] = ()) -> Found:
         found.shape_hint = one.shape_hint
         found.origins["shape_hint"] = ESTIMATE
 
-    named = Counter(m for r in (one, two) for m in {clean_name(m) for m in r.materials})
-    both = {m for m, n in named.items() if n == 2}
-    seconded = {m for m in held if m in named}
+    named = [{m for raw in r.materials if (m := clean_name(raw))} for r in (one, two)]
+    both = _shared(*named)
+    seconded = _shared(held, named[0] | named[1])
     if both | seconded:
         found.typical_materials = sorted(both | seconded)
         found.origins["typical_materials"] = f"wd:{found.wikidata}" if seconded else ESTIMATE
+    elif all(named):
+        found.disputes.append(f"materials: {' or '.join(', '.join(sorted(n)) for n in named)}.")
     if does := sorted(set(one.affordances) & set(two.affordances)):
         found.affordances = does
         found.origins["affordances"] = ESTIMATE
@@ -345,17 +355,9 @@ def keep(db: Session, found: Found) -> list[str]:
         return []
     origins = now.origins | {f: found.origins[f] for f in changed if f != "measure"}
     facts = now.model_dump(exclude={"variant", "parts", "origins"}) | changed
-    if row is None or not now.source:
-        facts["source"] = f"taxonomy fill: {found.meaning or f'wd:{found.wikidata}'}"
+    if row is None or not now.source or now.source.startswith(OURS):
+        facts["source"] = f"{OURS}{found.meaning or f'wd:{found.wikidata}'}"
         sized = [origins.get(f, ESTIMATE) for f in ("size_m", "mass_kg")]
         facts["basis"] = ESTIMATE if ESTIMATE in sized else "measured"
-    world.put(db, c.id, world.WorldFactsIn.model_validate(facts))
-    db.execute(
-        update(ConceptWorld)
-        .where(ConceptWorld.concept_id == c.id, ConceptWorld.variant == "")
-        .values(origins=origins)
-        .execution_options(synchronize_session="fetch")
-    )
-    concepts.moved(db)
-    db.commit()
+    world.put(db, c.id, world.WorldFactsIn.model_validate(facts), origins=origins)
     return [f for f in changed if f != "measure"]

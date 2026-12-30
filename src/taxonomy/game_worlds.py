@@ -774,7 +774,7 @@ def unnamed(db: Session, slug: str) -> dict[str, str]:
             )
             met.setdefault(str(iri).removeprefix(CONCEPT).replace("_", " "), []).append(said)
     return {
-        name: f"in {row.name}, a small town in a game, as {'; '.join(dict.fromkeys(said[:4]))}"
+        name: f"in {row.name}, a small town in a game, as {'; '.join(list(dict.fromkeys(said))[:4])}"
         for name, said in sorted(met.items())
     }
 

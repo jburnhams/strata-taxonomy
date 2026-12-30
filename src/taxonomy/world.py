@@ -431,8 +431,11 @@ def _replace_parts(db: Session, whole_id: int, items: Sequence[PartIn]) -> None:
         db.add(ConceptPart(whole_id=whole_id, part_id=part_id, role=role, count=count, joint=joint))
 
 
-def put(db: Session, concept_id: int, body: WorldFactsIn, *, variant: str = "") -> WorldFactsOut:
-    """Create or replace world facts for `(concept_id, variant)` and bump the concept book revision."""
+def put(
+    db: Session, concept_id: int, body: WorldFactsIn, *, variant: str = "", origins: Mapping[str, str] | None = None
+) -> WorldFactsOut:
+    """Create or replace world facts for `(concept_id, variant)` and bump the concept book revision. `origins` is what
+    `fill` knows of where each fact is from; without it a fact that changes loses the one it had."""
     from taxonomy import concepts
 
     concepts.lock(db)
@@ -468,7 +471,9 @@ def put(db: Session, concept_id: int, body: WorldFactsIn, *, variant: str = "") 
     row.basis = body.basis
     row.source = source
     # A fact given by hand is no longer the one that was filled in.
-    row.origins = {f: o for f, o in (row.origins or {}).items() if getattr(row, f) == before[f]} or None
+    if origins is None:
+        origins = {f: o for f, o in (row.origins or {}).items() if getattr(row, f) == before[f]}
+    row.origins = dict(origins) or None
     if clean_variant == "" and body.parts is not None:
         _replace_parts(db, c.id, body.parts)
     concepts.moved(db)
