@@ -3065,6 +3065,13 @@
       ],
       "title": "Measure"
      },
+     "origins": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Origins",
+      "type": "object"
+     },
      "parts": {
       "items": {
        "$ref": "#/components/schemas/PartOut"
@@ -3204,7 +3211,8 @@
      "sound_actions",
      "parts",
      "basis",
-     "source"
+     "source",
+     "origins"
     ],
     "title": "WorldFactsOut",
     "type": "object"

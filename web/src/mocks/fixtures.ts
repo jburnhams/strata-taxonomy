@@ -261,6 +261,7 @@ export const conceptBook: ConceptBook = {
         ],
         basis: 'typical',
         source: 'curated basics',
+        origins: {},
       },
       world_variants: {},
     },

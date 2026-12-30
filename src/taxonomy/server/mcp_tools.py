@@ -238,6 +238,9 @@ def _add(
                     if r.sound_actions
                     else "",
                     f"basis={r.basis}" + (f" ({r.source})" if r.source else ""),
+                    f"filled in from: {', '.join(f'{k}={v}' for k, v in sorted(r.origins.items()))}"
+                    if r.origins
+                    else "",
                 ]
                 lines.append(f"{head} " + "; ".join(d for d in details if d))
                 for p in r.parts:

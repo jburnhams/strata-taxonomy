@@ -135,6 +135,7 @@ export const handlers = [
       parts: target.world?.parts ?? [],
       basis: (body.basis as WorldFactsOut['basis']) ?? 'typical',
       source: body.source ?? '',
+      origins: {},
     }
     target.world = updated
     return HttpResponse.json(updated)

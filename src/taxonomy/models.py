@@ -262,6 +262,9 @@ class ConceptWorld(Base):
     sound_actions: Mapped[dict[str, str]] = mapped_column(JSON, default_factory=dict[str, str])
     basis: Mapped[str] = mapped_column(String(20), default="typical", server_default="typical")
     source: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    # Where each fact `fill.py` wrote came from, by field ("size_m": "abo:chair 1532"); null, or a field left out, is
+    # one somebody gave by hand, which `source` speaks for.
+    origins: Mapped[dict[str, str] | None] = mapped_column(JSON, default=None)
 
 
 class ConceptPart(Base):

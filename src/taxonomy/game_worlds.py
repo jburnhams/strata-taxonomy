@@ -761,6 +761,29 @@ def _concepts(db: Session, wanted: Iterable[str]) -> dict[str, int]:
     return ids
 
 
+def unnamed(db: Session, slug: str) -> dict[str, str]:
+    """The names a draft gives its kinds of thing that no concept here has, each with where it was met: what
+    `taxonomy fill` needs to tell a shop's counter from a counter in a game."""
+    row = _row(db, slug)
+    met: dict[str, list[str]] = {}
+    for t in row.things:
+        if t.concept_id is None and (iri := t.facts.get("concept")):
+            kind = t.facts["type"] if isinstance(t.facts["type"], str) else t.facts["type"][0]
+            said = f"{t.name or 'one with no name'} ({kind})" + (
+                f": {t.facts['description']}" if t.facts.get("description") else ""
+            )
+            met.setdefault(str(iri).removeprefix(CONCEPT).replace("_", " "), []).append(said)
+    return {
+        name: f"in {row.name}, a small town in a game, as {'; '.join(dict.fromkeys(said[:4]))}"
+        for name, said in sorted(met.items())
+    }
+
+
+def relink(db: Session, slug: str) -> list[str]:
+    """Join a draft's things to the concepts there are now. Returns the names that still have none."""
+    return keep(db, json.loads(text(draft(db, slug)))).no_concept
+
+
 def draft(db: Session, slug: str) -> World:
     row = _row(db, slug)
     return World.model_validate(

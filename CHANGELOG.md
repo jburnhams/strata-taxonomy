@@ -2,6 +2,31 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
+## 2026-12-30: concepts filled in from outside sources
+
+**A name with no concept can be looked up and filled in, instead of somebody writing its facts by hand.** The owner asked
+for it when Market Town named things there were no concepts for. The outside sources were measured first, on our own
+words: of 1,843 Wikidata items our meanings link to, 29 give a size or a weight and 151 a material; Amazon Berkeley
+Objects has the size and weight of real furniture and household goods, but measures what is sold, so its forks are a case
+of 500. So no one source is enough, and a fact says which it is from.
+
+- **new** `src/taxonomy/fill.py`, `src/taxonomy/cli.py`: `taxonomy fill ladle --model A --model B --readings FILE`, and
+  `--world market-town` for what a game world names. What a thing is comes from WordNet and Wikidata, chosen between by two
+  models that do not see each other's answer. A product's size and weight are used when both would give one like them, else
+  what the two agree on, marked an estimate. Materials need two of three to name them. What they disagree on is printed and
+  not written; only blanks are filled, and an estimate gives way to a measured figure.
+- **new** `src/taxonomy/data/products.csv` (197 kinds of product, middle values) and `tools/build_products.py`, from Amazon
+  Berkeley Objects (CC BY 4.0, credited in `NOTICE`).
+- `src/taxonomy/models.py`, **new** `migrations/20261230_4c9f157f2055_concept_world_origins.py`, `src/taxonomy/world.py`:
+  `origins`, where each filled fact came from. One changed by hand loses its origin. Added to `WorldFactsOut`; read by
+  `read_world` too (`server/mcp_tools.py`).
+- `src/taxonomy/outside.py`: `wikidata_labels`, an item's values for one property. `src/taxonomy/game_worlds.py`:
+  `unnamed` and `relink`.
+- **new** `tests/unit/test_fill.py`; `tests/unit/test_{mcp_tools,client_contract}.py`, `web/openapi.json`,
+  `web/src/api.generated.ts` and `web/src/mocks/` follow.
+- Not done: a thing's parts and uses, which Wikidata gives for 423 and 315 of those items, and which have no place to go
+  yet without a concept for each part.
+
 ## 2026-12-30: Market Town's shops as they are now
 
 **The next revision of Market Town.** strata-game is about to read the town from here, and its shops gained eight things

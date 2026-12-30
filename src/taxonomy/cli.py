@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from strata_python import cli as shared
+from strata_python.assets.names import clean_name
 from strata_python.clients import agent
 from strata_python.http import HttpError
 
@@ -21,6 +22,7 @@ from taxonomy import (
     colouring,
     concepts,
     db,
+    fill,
     game_worlds,
     materials,
     outside,
@@ -304,6 +306,43 @@ def cmd_game_world(args: argparse.Namespace) -> int:
         return 0
 
 
+def cmd_fill(args: argparse.Namespace) -> int:
+    path = Path(args.readings)
+    client = agent.AgentClient(app="strata-taxonomy")
+    with db.session() as s:
+        names = {clean_name(n): "" for n in args.name}
+        if args.world:
+            names = game_worlds.unnamed(s, args.world) | names
+        if not names:
+            print("Every kind of thing there has a concept.")
+            return 0
+        asked = fill.ask(s, client, path, names, args.model)
+        if args.no_wait:
+            print(f"queued on {client.url()}; run this again to collect")
+            return 0
+        fill.collect(client, path, asked, timeout=args.timeout)
+        left = 0
+        for name in names:
+            found = fill.settle(name, asked[name])
+            if found.wikidata:
+                found = fill.settle(name, asked[name], held=fill.wikidata_materials(found.wikidata))
+            size = f"{found.measure} {found.size_m:g} m" if found.size_m else "no size"
+            mass = f"{found.mass_kg:g} kg" if found.mass_kg is not None else "no weight"
+            what = f"{found.meaning or '-'} {found.wikidata or '-'}, {size}, {mass}, {', '.join(found.typical_materials) or 'no materials'}"
+            wrote = [] if args.dry_run else fill.keep(s, found)
+            print(f"{name}: {what if found.identified else 'not identified'}")
+            print(f"    from {found.origins}" + (f"; wrote {', '.join(wrote)}" if wrote else ""))
+            for d in found.disputes:
+                print(f"    ? {d}")
+            left += not found.identified
+        if args.world and not args.dry_run:
+            still = game_worlds.relink(s, args.world)
+            s.commit()
+            if still:
+                print(f"still not concepts: {', '.join(still)}")
+    return 1 if left else 0
+
+
 def cmd_world(args: argparse.Namespace) -> int:
     with db.session() as s:
         if args.do == "seed-sizes":
@@ -544,6 +583,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     wc.add_argument("--strict", action="store_true", help="exit 1 when any gap is found")
     wc.add_argument("--json", action="store_true")
     wd.set_defaults(fn=said(cmd_world))
+    fl = sub.add_parser("fill", help="make concepts, and fill their blanks, from outside sources and two readers")
+    fl.add_argument("name", nargs="*", help="everyday words, such as ladle")
+    fl.add_argument("--world", help="also what this game world's draft names and there is no concept of")
+    fl.add_argument(
+        "--model", action="append", required=True, help="a strata-agent model or group; give two, of two families"
+    )
+    fl.add_argument("--readings", required=True, help="JSON file to keep the readings in; the same file carries on")
+    fl.add_argument("--dry-run", action="store_true", help="say what was found and write nothing here")
+    fl.add_argument("--timeout", type=float, default=900, help="seconds to wait for each run")
+    fl.add_argument("--no-wait", action="store_true", help="queue the runs and stop; run it again to collect")
+    fl.set_defaults(fn=said(cmd_fill))
     gw = sub.add_parser("game-world", help="the made-up worlds games are built from, and questions about them")
     gacts = gw.add_subparsers(dest="do", required=True)
     gacts.add_parser("list", help="the worlds kept here")
