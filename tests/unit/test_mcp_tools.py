@@ -108,6 +108,7 @@ def test_the_outside_sources(base: str, monkeypatch: pytest.MonkeyPatch):
 
 def test_read_world_tool_and_new_world_tools(base: str):
     from taxonomy import concepts, db, materials, world
+    from taxonomy.models import ConceptWorld
 
     call = caller(f"{base}/mcp")
     assert call("read_world")[1]
@@ -149,6 +150,8 @@ def test_read_world_tool_and_new_world_tools(base: str):
                 source="lab_sentinel",
             ),
         )
+        s.query(ConceptWorld).update({"origins": {"size_m": "abo:table 751"}})
+        s.commit()
     text, is_err = call("read_world", name="table")
     assert not is_err
     expected_tokens = (
@@ -168,6 +171,7 @@ def test_read_world_tool_and_new_world_tools(base: str):
         "states=broken, whole",
         "sounds=impact:knock",
         "basis=measured (lab_sentinel)",
+        "filled in from: size_m=abo:table 751",
         "4\u00d7 leg",
         "[joint=fixed]",
     )
@@ -191,6 +195,7 @@ def test_read_world_tool_and_new_world_tools(base: str):
         "sound_actions",
         "basis",
         "source",
+        "origins",
     }
 
     mats_text, mats_err = call("list_materials", family="wood")

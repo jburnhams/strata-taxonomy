@@ -1,0 +1,198 @@
+product_type,products,height_m,length_m,mass_kg,materials
+abis drugstore,98,0.142,0.141,0.34,
+abis kitchen,31,0.256,0.28,2.97,
+abis lawn and garden,56,2.24,0.838,18.1,
+accessory or part or supply,31,0.0152,0.176,0.0318,
+air conditioner,36,0.372,0.687,19,plastic
+auto accessory,159,0.18,0.283,1.05,
+auto part,58,0.066,0.559,0.454,
+baby product,73,0.0305,0.204,0.127,fleece
+backpack,176,0.292,0.432,0.728,
+baking pan,33,0.05,0.295,0.363,
+basket,60,0.275,0.41,0.499,plastic
+battery,135,0.0457,0.1,0.0726,
+bean bag chair,71,0.99,1.27,1.3,leatherette|fabric
+beauty,140,0.179,0.0792,0.231,
+bed,206,1.2,2.13,57.4,stone|wood|engineered wood
+bed frame,80,0.356,2.01,22,metal|steel
+bench,67,0.483,1.2,17.2,wood
+biss,280,0.053,0.23,0.148,
+body positioner,46,0.127,0.432,0.476,polyester
+bread,63,0.173,0.194,0.454,
+breakfast cereal,52,0.244,0.165,0.458,
+bucket,29,0.285,0.355,0.88,polypropylene
+cabinet,209,0.93,0.9,39.4,wood|engineered wood
+camera bags and cases,28,0.254,0.33,0.54,
+camera other accessories,20,0.102,0.154,0.0771,
+camera tripod,20,0.114,0.324,1.17,aluminium
+candle,20,0.186,0.192,0.829,wax|soy wax
+cargo strap,72,0.0224,1.37,0.304,
+cellular phone case,151,0.0152,0.157,0.0339,polycarbonate|tpu
+chair,1558,0.889,0.78,16.1,
+charging adapter,121,0.0295,0.08,0.0907,
+cleaning agent,119,0.297,0.155,3.95,
+cleaning brush,26,0.107,0.184,0.565,zinc alloy
+clock,60,0.06,0.3,0.78,plastic
+clothes hanger,119,0.22,0.417,0.0567,
+clothes rack,62,1.25,0.909,8.89,wood|metal
+coffee,188,0.16,0.157,0.34,
+computer add on,101,0.0196,0.246,0.143,
+cookie,31,0.157,0.171,0.34,
+cosmetic case,26,0.0851,0.254,0.236,nylon
+cracker,32,0.131,0.21,0.314,
+dairy based cheese,66,0.102,0.136,0.227,
+dairy based cream,21,0.191,0.0762,0.51,
+dairy based drink,62,0.254,0.0986,1.81,
+desk,150,0.76,1.2,27.4,wood|engineered wood|metal
+dishware bowl,36,0.17,0.253,2.75,stainless steel
+dishware place setting,64,0.233,0.279,8.16,stoneware
+dishware plate,54,0.185,0.259,3,
+dresser,87,0.79,0.86,33.6,engineered wood
+drinking cup,300,0.108,0.095,0.227,
+drying rack,33,0.438,0.438,0.426,
+dutch ovens,64,0.18,0.35,5.92,cast iron
+earmuff,27,0.135,0.149,0.231,polyurethane|abs
+earplug,28,0.13,0.11,0.0261,soft foam
+edible oil vegetable,54,0.205,0.0922,0.8,
+electric fan,68,0.356,0.538,4.6,mild steel
+electric water boiler,24,0.225,0.225,0.912,plastic
+electronic adapter,102,0.015,0.144,0.0533,
+envelope,29,0.203,0.34,2.2,
+exercise band,36,0.00457,1.5,0.159,
+exercise mat,74,0.011,1.83,1.11,foam
+faucet,48,0.205,0.254,1.8,brass|zinc|plastic|stainless steel
+file folder,85,0.0762,0.322,0.953,
+fineearring,186,0.0178,0.127,0.00907,metal
+finenecklacebraceletanklet,178,0.0178,0.127,0.00907,metal
+finering,61,0.0178,0.127,0.00567,metal
+flash memory,22,0.00422,0.0305,0.00601,
+flat screen display mount,112,0.422,0.551,2.2,
+flat sheet,409,0.0399,0.28,0.71,cotton
+flatware,69,0.0399,0.245,2.16,stainless steel
+food blender,31,0.438,0.196,1.3,plastic
+food service supply,320,0.095,0.325,1.36,
+freestanding shelter,27,3,3,17.5,fabric|polyester
+fruit,54,0.161,0.195,0.431,
+furniture,109,0.76,0.914,1.3,leatherette|mdf|sheesham wood
+furniture cover,149,0.762,1.22,1.81,polyester|fabric
+grocery,3235,0.152,0.133,0.408,
+handbag,115,0.249,0.33,0.4,other
+hardware,134,0.0305,0.254,0.259,
+hardware handle,534,0.0594,0.111,0.671,steel
+headboard,286,1.32,1.91,29.5,stone|fabric
+headphones,135,0.048,0.16,0.0878,
+health personal care,646,0.14,0.114,0.358,
+herb,102,0.125,0.0495,0.115,
+herbal supplement,33,0.11,0.069,0.106,
+home,1166,0.196,0.373,0.975,
+home bed and bath,1260,0.0899,0.42,0.78,
+home furniture and decor,1318,0.74,0.906,19,
+home lighting accessory,31,0.062,0.295,0.531,
+home lighting and lamps,69,0.105,0.225,0.44,
+home mirror,96,0.711,0.61,5.08,glass|wood|iron|metal
+honey,22,0.14,0.0762,0.54,
+humidifier,28,0.235,0.221,1.53,
+ink or toner,20,0.047,0.279,0.499,
+input mouse,36,0.0406,0.107,0.0771,
+instrument parts and accessories,92,0.066,0.109,0.161,
+janitorial supply,461,0.0787,0.533,1.81,rubber
+jar,36,0.182,0.211,0.794,plastic
+juice and juice drink,45,0.201,0.0942,1.06,
+keyboards,39,0.04,0.458,0.48,
+kitchen,330,0.15,0.286,1.12,
+label,83,0.000254,0.279,0.00907,
+lamp,450,0.508,0.33,2.18,metal
+laundry detergent,32,0.279,0.183,2.51,
+laundry hamper,33,0.569,0.549,1.58,
+legume,62,0.114,0.0762,0.467,
+light bulb,374,0.105,0.08,0.114,
+light fixture,434,0.296,0.298,1.36,metal|glass
+lock,54,0.0348,0.113,0.594,
+luggage,92,0.218,0.365,1.09,
+major home appliances,42,0.18,0.0599,0.286,
+marking pen,29,0.0159,0.145,0.0136,
+mechanical components,62,0.0759,0.234,0.998,
+medication,54,0.0944,0.0869,0.0431,
+microphone,27,0.0762,0.178,0.209,
+mineral supplement,35,0.108,0.0605,0.046,
+mouthwash,32,0.25,0.114,1.07,
+multiport hub,52,0.0239,0.145,0.135,
+muscle roller,30,0.152,0.457,0.254,
+necklace,94,0.00504,0.214,0.00283,
+noodle,63,0.145,0.13,0.481,
+nutritional supplement,187,0.109,0.0762,0.05,
+office electronics,64,0.000508,0.337,0.0885,
+office products,685,0.065,0.278,0.281,
+ottoman,288,0.47,0.889,14.3,stone
+outdoor living,225,0.701,0.889,3.99,
+outdoor recreation product,23,0.178,0.6,0.975,
+pantry,44,0.154,0.197,0.32,
+paper product,59,0.0381,0.267,0.521,
+pet supplies,521,0.264,0.57,2.05,
+pillow,185,0.127,0.508,0.68,spun_polyester
+placemat,21,0.0635,0.762,1.2,pvc|foam
+planter,241,0.176,0.208,1.18,stoneware|ceramic
+plumbing fixture,76,0.116,0.237,0.898,
+portable electronic device cover,232,0.0302,0.279,0.275,
+portable electronic device mount,20,0.097,0.178,0.107,
+portable electronic device stand,27,0.12,0.256,0.558,rubber
+power supplies or protection,42,0.0513,0.287,0.903,
+print copy paper,33,0.119,0.432,2.27,
+professional healthcare,28,0.584,0.457,8.49,
+protein supplement powder,76,0.251,0.152,0.991,
+pump dispenser,21,0.117,0.196,0.204,others
+recreation ball,90,0.272,0.279,4.54,
+rug,667,0.0102,2.44,9.53,wool|stone
+safe,37,0.14,0.292,1.59,alloy steel
+safety glasses,29,0.046,0.162,0.0272,"polycarbonate,nylon|tpr seal/pp ventilation channel/nylon head strap clip attachment/head strap polyester silk + nylon wire/ pc lens"
+safety supply,314,0.017,0.24,0.0825,
+salad dressing,25,0.199,0.0991,0.454,
+sauce,71,0.116,0.0872,0.68,
+saute fry pan,109,0.101,0.505,1.59,stainless steel
+screen protector,37,0.00406,0.177,0.0227,
+shampoo,22,0.21,0.066,0.539,
+shelf,184,0.786,0.715,7.92,wood
+shoes,370,0.108,0.3,0.348,synthetic
+skin cleaning agent,112,0.203,0.102,0.448,
+skin cleaning wipe,47,0.178,0.233,1.2,
+skin moisturizer,88,0.157,0.0735,0.147,
+snack chip and crisp,36,0.311,0.203,0.258,
+snack food bar,23,0.104,0.185,0.59,
+snack mix,52,0.223,0.196,0.454,
+sofa,967,0.86,1.98,53.3,wood|polyester|stone|leather
+speakers,73,0.0711,0.162,0.54,
+sporting goods,409,0.135,0.305,1.81,
+stapler,20,0.0681,0.175,0.39,
+sticker decal,34,0.001,0.7,0.145,pvc vinyl
+stool seating,333,0.972,0.55,8.16,wood
+storage bag,67,0.0559,0.409,0.481,polyester
+storage binder,133,0.295,0.292,0.49,polypropylene
+storage box,82,0.282,0.61,3.75,
+storage hook,203,0.0711,0.4,0.562,
+storage rack,21,0.3,0.325,1.33,
+string light,39,0.0254,6.2,1.06,plastic
+suitcase,394,0.676,0.453,3.73,
+sunscreen,29,0.182,0.0686,0.15,
+table,751,0.51,0.965,18,wood
+tea,56,0.138,0.102,0.059,
+teaching equipment,65,0.209,0.61,2.41,rubber wood
+thermoplastic filament,100,0.205,0.234,1,
+toilet paper holder,51,0.103,0.191,0.254,
+tools,124,0.0415,0.257,0.767,
+towel holder,86,0.0765,0.62,0.68,
+trash can,67,0.521,0.394,1.65,
+umbrella,42,2.13,2.13,1.91,polyester
+vacuum cleaner,24,0.269,0.363,3.55,
+vase,46,0.195,0.145,1.06,stoneware
+vegetable,65,0.113,0.121,0.431,
+vitamin,132,0.109,0.0636,0.0454,
+wall art,534,0.521,0.559,1.59,canvas|wood|paper
+wallet,70,0.1,0.2,0.2,other
+waste bag,122,0.00102,0.454,0.932,
+water,26,0.231,0.197,1.47,
+window shade,57,0.0457,0.899,0.499,
+wine,52,0.305,0.0843,1.19,
+wireless accessory,162,0.0198,0.121,0.0493,
+wrench,51,0.0249,0.361,0.957,
+writing board,49,0.0203,0.914,1.65,
+writing instrument,95,0.0196,0.139,0.0154,plastic

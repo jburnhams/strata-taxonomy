@@ -340,6 +340,21 @@ def _wikidata_read(key: str, http: Http) -> Item | None:
     return _wikidata_item(rows[0], {r.get("parentLabel", "") for r in rows}) if rows else None
 
 
+def wikidata_labels(item: str, prop: str, *, http: Http | None = None) -> list[str]:
+    """What an item says for a property whose values are items, such as P186, what it is made of: their English labels."""
+    if not re.fullmatch(r"Q[1-9]\d*", item) or not re.fullmatch(r"P[1-9]\d*", prop):
+        raise ValueError(f"{item} {prop} is not a Wikidata item and property.")
+    rows = _ask(
+        f"""SELECT ?item ?itemLabel WHERE {{
+  wd:{item} wdt:{prop} ?item .
+  SERVICE wikibase:label {{ bd:serviceParam wikibase:language "en". }}
+}}""",
+        http or _http(),
+    )
+    # With no English label the service answers the number as the label.
+    return sorted({r["itemLabel"] for r in rows if r["itemLabel"] != r["item"].rsplit("/", 1)[-1]})
+
+
 def read(item_id: str, *, sources: Sequence[Source] = SOURCES, http: Http | None = None) -> Item:
     """One item by its id. KeyError when there is none, which is how an id a model made up is caught."""
     name, _, key = item_id.partition(":")

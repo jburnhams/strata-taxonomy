@@ -1694,6 +1694,10 @@ export interface components {
             material_family: string | null;
             /** Measure */
             measure: ("h" | "l" | "d") | null;
+            /** Origins */
+            origins: {
+                [key: string]: string;
+            };
             /** Parts */
             parts: components["schemas"]["PartOut"][];
             /** Restitution */

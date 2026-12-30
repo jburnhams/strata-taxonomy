@@ -2,4 +2,6 @@ Third-party material used or ported:
 
 Pronunciations are read at run time from Britfone (MIT) and misaki (Apache 2.0): see src/taxonomy/pronunciations/NOTICE.md.
 
+Sizes, weights and materials of products in src/taxonomy/products.csv are middle values worked out from Amazon Berkeley Objects (https://amazon-berkeley-objects.s3.amazonaws.com/index.html), (c) Amazon.com, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Credit for the data: Amazon.com. Credit for building the dataset: Matthieu Guillaumin, Thomas Dideriksen, Kenan Deng, Himanshu Arora (Amazon.com), Jasmine Collins and Jitendra Malik (UC Berkeley).
+
 Structure, build configuration, test harness and conventions extracted from strata-360 and strata-stills.

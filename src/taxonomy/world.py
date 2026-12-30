@@ -159,6 +159,8 @@ class WorldFactsOut(ApiModel):
     parts: list[PartOut] = Field(default_factory=list[PartOut])
     basis: Basis = "typical"
     source: str = ""
+    # Where each fact filled in by `taxonomy fill` came from, by field; one left out is spoken for by `source`.
+    origins: dict[str, str] = Field(default_factory=dict[str, str])
 
 
 class WorldFactsIn(ApiModel):
@@ -353,6 +355,7 @@ def to_out(row: ConceptWorld, parts: Sequence[PartOut] = ()) -> WorldFactsOut:
         parts=list(parts) if row.variant == "" else [],
         basis=cast("Basis", row.basis),
         source=row.source,
+        origins=dict(row.origins or {}),
     )
 
 
@@ -428,8 +431,11 @@ def _replace_parts(db: Session, whole_id: int, items: Sequence[PartIn]) -> None:
         db.add(ConceptPart(whole_id=whole_id, part_id=part_id, role=role, count=count, joint=joint))
 
 
-def put(db: Session, concept_id: int, body: WorldFactsIn, *, variant: str = "") -> WorldFactsOut:
-    """Create or replace world facts for `(concept_id, variant)` and bump the concept book revision."""
+def put(
+    db: Session, concept_id: int, body: WorldFactsIn, *, variant: str = "", origins: Mapping[str, str] | None = None
+) -> WorldFactsOut:
+    """Create or replace world facts for `(concept_id, variant)` and bump the concept book revision. `origins` is what
+    `fill` knows of where each fact is from; without it a fact that changes loses the one it had."""
     from taxonomy import concepts
 
     concepts.lock(db)
@@ -446,6 +452,7 @@ def put(db: Session, concept_id: int, body: WorldFactsIn, *, variant: str = "") 
     if row is None:
         row = ConceptWorld(variant=clean_variant)
         c.world_records.append(row)
+    before = {field: getattr(row, field) for field in row.origins or {}}
     row.measure = body.measure
     row.size_m = body.size_m
     row.mass_kg = body.mass_kg
@@ -463,6 +470,10 @@ def put(db: Session, concept_id: int, body: WorldFactsIn, *, variant: str = "") 
     row.sound_actions = sound_actions
     row.basis = body.basis
     row.source = source
+    # A fact given by hand is no longer the one that was filled in.
+    if origins is None:
+        origins = {f: o for f, o in (row.origins or {}).items() if getattr(row, f) == before[f]}
+    row.origins = dict(origins) or None
     if clean_variant == "" and body.parts is not None:
         _replace_parts(db, c.id, body.parts)
     concepts.moved(db)
@@ -565,6 +576,8 @@ def _merge_world_blanks(surviving: ConceptWorld, incoming: ConceptWorld) -> None
         surviving.sound_actions = merged_sounds
     if not surviving.source and incoming.source:
         surviving.source = incoming.source
+    taken = {f: o for f, o in (incoming.origins or {}).items() if getattr(surviving, f) == getattr(incoming, f)}
+    surviving.origins = (taken | (surviving.origins or {})) or None
 
 
 def migrate_on_merge(db: Session, target: Concept, other: Concept, given_tags: str) -> None:

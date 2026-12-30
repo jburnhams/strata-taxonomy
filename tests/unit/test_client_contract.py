@@ -29,6 +29,8 @@ def test_taxonomy_client_covers_every_v1_route_and_model() -> None:
         model_fields=TAXONOMY_SCHEMA_MODELS,
         client_cls=TaxonomyClient,
         path_prefix="/api/v1",
+        # Where each fact came from is for whoever mends the facts here; no app reads it.
+        ignore_fields={"WorldFactsOut": {"origins"}},
     )
 
 
