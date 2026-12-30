@@ -46,8 +46,9 @@ The routes are typed (response models from `vocabulary`), so `./taxonomy openapi
 types are generated from it."""
 
 import os
-from collections.abc import Sequence
-from typing import Annotated
+from collections.abc import AsyncGenerator, Sequence
+from contextlib import asynccontextmanager
+from typing import Annotated, Any
 
 from fastapi import FastAPI, Query, Response
 from fastapi.responses import JSONResponse
@@ -55,9 +56,11 @@ from sqlalchemy.orm import Session
 from strata_python import web
 from strata_python.contracts import Page
 from strata_python.db.web import DbSession, add_database
+from strata_python.tasks.ticker import Ticker
 
 from taxonomy import (
     __version__,
+    categories,
     colouring,
     concepts,
     db,
@@ -86,6 +89,24 @@ COMMIT = web.source_commit(__file__)  # None when installed from a wheel
 
 class JsonLd(JSONResponse):
     media_type = "application/ld+json"
+
+
+PLACE_EVERY_S = 3600.0
+
+
+def run_placing(app: FastAPI) -> FastAPI:
+    """Put new concepts in the browsing tree (`categories.py`) while `app` serves: at start and every hour."""
+    inner = app.router.lifespan_context
+    placing: Ticker = app.state.placing
+
+    @asynccontextmanager
+    async def lifespan(a: Any) -> AsyncGenerator[Any]:
+        async with inner(a) as state:
+            with placing:
+                yield state
+
+    app.router.lifespan_context = lifespan
+    return app
 
 
 def create_app() -> FastAPI:
@@ -216,6 +237,17 @@ def create_app() -> FastAPI:
     def get_concepts(s: DbSession) -> concepts.Book:
         return concepts.book(s)
 
+    @app.get("/api/v1/categories")
+    def get_categories(s: DbSession) -> categories.Categories:
+        return categories.book(s)
+
+    # Runs only while `main` serves (`run_placing`), so an app made in a test or by `openapi` asks no model.
+    def place_new() -> None:
+        with Session(records.engine()) as s:
+            categories.place(s)
+
+    app.state.placing = Ticker(PLACE_EVERY_S, place_new, name="categories", immediately=True)
+
     @app.get("/api/v1/concepts/version")
     def get_concepts_version(s: DbSession) -> concepts.Version:
         return concepts.Version(version=concepts.version(s))
@@ -327,4 +359,6 @@ def create_app() -> FastAPI:
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    web.serve(create_app(), argv, default_port=8378, banner=f"settings and database: {settings.SETTINGS.home()}")
+    web.serve(
+        run_placing(create_app()), argv, default_port=8378, banner=f"settings and database: {settings.SETTINGS.home()}"
+    )

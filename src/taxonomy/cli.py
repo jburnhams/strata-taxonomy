@@ -18,6 +18,7 @@ from strata_python.http import HttpError
 
 from taxonomy import (
     __version__,
+    categories,
     checkout,
     colouring,
     concepts,
@@ -121,6 +122,19 @@ def cmd_embed(args: argparse.Namespace) -> int:
     with db.session() as s:
         r = understanding.embed(s, everything=args.all)
     print(f"embedded {r.embedded} concepts with {r.model}, {r.up_to_date} already up to date")
+    return 0
+
+
+def cmd_categorise(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        if args.check:
+            differ = categories.agreement(s, model=args.model)
+            for name, wordnet, model in differ:
+                print(f"{name}: WordNet says {wordnet}, the model {model}")
+            print(f"{len(differ)} placed differently")
+            return 0
+        r = categories.place(s, everything=args.all, model=args.model, apply=not args.dry_run)
+    print(f"placed {r.wordnet} by WordNet, {r.rule} by rule, {r.model} by model; {r.unplaced} not placed")
     return 0
 
 
@@ -560,6 +574,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     m = sub.add_parser("embed", help="bring the vectors that find a concept by meaning up to the concepts")
     m.add_argument("--all", action="store_true", help="embed every concept again, which adopts a new default model")
     m.set_defaults(fn=said(cmd_embed))
+    c = sub.add_parser("categorise", help="put concepts in the browsing tree (categories.toml)")
+    c.add_argument("--all", action="store_true", help="place every concept again, except where a person did")
+    c.add_argument("--model", default=categories.GROUP, help="the model or group for what WordNet cannot place")
+    c.add_argument(
+        "--dry-run", action="store_true", help="count what WordNet and rules place; ask no model, keep nothing"
+    )
+    c.add_argument(
+        "--check", action="store_true", help="ask the model about concepts WordNet placed, and list differences"
+    )
+    c.set_defaults(fn=said(cmd_categorise))
     x = sub.add_parser("set-exported", help="choose whether a domain or a file is part of the export")
     x.add_argument("name", help="a domain, or a file's path such as domains/pictures/concepts.csv")
     x.add_argument("exported", choices=("yes", "no"))

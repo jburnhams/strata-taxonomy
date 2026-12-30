@@ -1,7 +1,7 @@
 """word lists written here
 
 Revision ID: b9ffdb54c40d
-Revises: 4c9f157f2055
+Revises: 57f3d935a05c
 Create Date: 2026-12-30 22:08:07.359705
 
 """
@@ -13,7 +13,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "b9ffdb54c40d"
-down_revision: str | Sequence[str] | None = "4c9f157f2055"
+down_revision: str | Sequence[str] | None = "57f3d935a05c"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

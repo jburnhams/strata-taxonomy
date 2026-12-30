@@ -81,6 +81,35 @@
     "title": "Book",
     "type": "object"
    },
+   "Categories": {
+    "properties": {
+     "concepts": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Concepts",
+      "type": "object"
+     },
+     "nodes": {
+      "items": {
+       "$ref": "#/components/schemas/Node"
+      },
+      "title": "Nodes",
+      "type": "array"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version",
+     "nodes",
+     "concepts"
+    ],
+    "title": "Categories",
+    "type": "object"
+   },
    "Change": {
     "description": "Only what is given is changed.",
     "properties": {
@@ -1779,6 +1808,38 @@
      "name"
     ],
     "title": "NewConcept",
+    "type": "object"
+   },
+   "Node": {
+    "properties": {
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "parent": {
+      "default": "",
+      "title": "Parent",
+      "type": "string"
+     },
+     "synsets": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Synsets",
+      "type": "array"
+     }
+    },
+    "required": [
+     "key",
+     "label",
+     "parent",
+     "synsets"
+    ],
+    "title": "Node",
     "type": "object"
    },
    "OnList": {
@@ -3757,6 +3818,24 @@
      }
     },
     "summary": "Get System"
+   }
+  },
+  "/api/v1/categories": {
+   "get": {
+    "operationId": "get_categories_api_v1_categories_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Categories"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Categories"
    }
   },
   "/api/v1/colouring": {
