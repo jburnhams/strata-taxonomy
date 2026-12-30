@@ -223,6 +223,9 @@ class Concept(Base):
     catalogue: Mapped[str] = mapped_column(String(40), default="", index=True)
     merged_into: Mapped[int | None] = mapped_column(ForeignKey("concepts.id"), default=None, index=True)
     merged_tags: Mapped[str] = mapped_column(String(400), default="")
+    # Its place in the browsing tree and who put it there (wordnet, rule, model, person): `categories.py`.
+    node: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    node_by: Mapped[str] = mapped_column(String(10), default="", server_default="")
     # What the last import wrote, by field: one an app has since changed is left alone by the next.
     given: Mapped[dict[str, str]] = mapped_column(JSON, default_factory=dict[str, str])
     names: Mapped[list["ConceptName"]] = relationship(

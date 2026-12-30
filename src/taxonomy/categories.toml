@@ -1,0 +1,180 @@
+# The one tree apps browse concepts by. Each node is anchored to Open English WordNet meanings: a concept whose meaning is a
+# kind of one of them belongs there, in the deepest such node (the earlier in this file, when two are equally deep). A
+# concept WordNet cannot place is placed by a model, into the same tree. A parent is listed before its children. Keys are
+# what apps hold: rename a label freely, never a key.
+[[node]]
+key = "living"
+label = "Living things"
+synsets = ["oewn-00004258-n"]
+
+[[node]]
+key = "people"
+label = "People"
+parent = "living"
+synsets = ["oewn-00007846-n"]
+
+[[node]]
+key = "animals"
+label = "Animals"
+parent = "living"
+synsets = ["oewn-00015568-n"]
+
+[[node]]
+key = "mammals"
+label = "Mammals"
+parent = "animals"
+synsets = ["oewn-01864419-n"]
+
+[[node]]
+key = "birds"
+label = "Birds"
+parent = "animals"
+synsets = ["oewn-01505702-n"]
+
+[[node]]
+key = "reptiles"
+label = "Reptiles and amphibians"
+parent = "animals"
+synsets = ["oewn-01663732-n", "oewn-01630065-n"]
+
+[[node]]
+key = "fish"
+label = "Fish"
+parent = "animals"
+synsets = ["oewn-02514684-n"]
+
+[[node]]
+key = "minibeasts"
+label = "Insects and other minibeasts"
+parent = "animals"
+synsets = ["oewn-01908302-n"]
+
+[[node]]
+key = "food"
+label = "Food and drink"
+synsets = ["oewn-00021445-n", "oewn-07571428-n", "oewn-07721456-n"]
+
+[[node]]
+key = "fruit"
+label = "Fruit"
+parent = "food"
+synsets = ["oewn-07721676-n"]
+
+[[node]]
+key = "vegetables"
+label = "Vegetables"
+parent = "food"
+synsets = ["oewn-07723196-n"]
+
+[[node]]
+key = "baked"
+label = "Bread, cakes and sweets"
+parent = "food"
+synsets = ["oewn-07637670-n", "oewn-07612255-n", "oewn-07612538-n"]
+
+[[node]]
+key = "dishes"
+label = "Meals and dishes"
+parent = "food"
+synsets = ["oewn-07572999-n"]
+
+[[node]]
+key = "drinks"
+label = "Drinks"
+parent = "food"
+synsets = ["oewn-07897775-n"]
+
+[[node]]
+key = "plants"
+label = "Plants"
+parent = "living"
+synsets = ["oewn-00017402-n", "oewn-13107668-n", "oewn-13108385-n"]
+
+[[node]]
+key = "nature"
+label = "Nature, sky and weather"
+synsets = ["oewn-00019308-n", "oewn-11428673-n", "oewn-00034512-n"]
+
+[[node]]
+key = "objects"
+label = "Things people make"
+synsets = ["oewn-00022119-n"]
+
+[[node]]
+key = "home"
+label = "Home and furniture"
+parent = "objects"
+synsets = ["oewn-03410635-n", "oewn-03410175-n", "oewn-03533443-n"]
+
+[[node]]
+key = "containers"
+label = "Containers"
+parent = "objects"
+synsets = ["oewn-03099154-n"]
+
+[[node]]
+key = "clothing"
+label = "Clothing and things worn"
+parent = "objects"
+synsets = ["oewn-03055525-n", "oewn-03385972-n"]
+
+[[node]]
+key = "tools"
+label = "Tools and equipment"
+parent = "objects"
+synsets = ["oewn-04459089-n", "oewn-03569147-n", "oewn-03298959-n", "oewn-03187746-n"]
+
+[[node]]
+key = "electronics"
+label = "Machines and electronics"
+parent = "objects"
+synsets = ["oewn-03283159-n", "oewn-03705309-n", "oewn-03274312-n"]
+
+[[node]]
+key = "instruments"
+label = "Musical instruments"
+parent = "objects"
+synsets = ["oewn-03806455-n"]
+
+[[node]]
+key = "vehicles"
+label = "Vehicles"
+parent = "objects"
+synsets = ["oewn-04531608-n", "oewn-03105141-n", "oewn-03130521-n"]
+
+[[node]]
+key = "play"
+label = "Toys, games and sport"
+parent = "objects"
+synsets = ["oewn-03971038-n", "oewn-03419072-n", "oewn-04292284-n", "oewn-00456623-n"]
+
+[[node]]
+key = "buildings"
+label = "Buildings and structures"
+parent = "objects"
+synsets = ["oewn-04348764-n", "oewn-02916498-n"]
+
+[[node]]
+key = "materials"
+label = "Materials"
+synsets = ["oewn-14604877-n", "oewn-00019793-n"]
+
+[[node]]
+key = "places"
+label = "Places and maps"
+synsets = ["oewn-00027365-n", "oewn-03725654-n"]
+
+[[node]]
+key = "symbols"
+label = "Symbols, flags and shapes"
+synsets = ["oewn-06819327-n", "oewn-03359749-n", "oewn-13885789-n"]
+
+[[node]]
+key = "actions"
+label = "Actions and events"
+synsets = ["oewn-00030657-n", "oewn-00029677-n"]
+
+[[node]]
+key = "ideas"
+label = "Time, feelings and ideas"
+synsets = ["oewn-00002137-n"]
