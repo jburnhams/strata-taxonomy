@@ -91,7 +91,11 @@ def switch(db: Session, name: str, on: bool = True, *, force: bool = False) -> s
         raise ValueError(f"{file.path} has no id column: import the published list, then switch that.")
     if not on and not force and hashlib.sha256(checkout.render(file).encode()).hexdigest() != file.sha256:
         raise ValueError(f"{name} has edits that are not published; export first, or use --force to lose them.")
-    file.mastered = on
+    # Only if no edit has landed since the check above, which it would throw away.
+    claim = update(File).where(File.id == file.id, File.revision == file.revision)
+    if db.execute(claim.values(mastered=on, revision=file.revision + 1).returning(File.id)).first() is None:
+        db.rollback()
+        raise ValueError(f"{name} was edited while being switched: try again.")
     db.commit()
     return file.path
 
@@ -178,8 +182,9 @@ def _apply(db: Session, name: str, asked: Edit) -> Edited:
         raise ValueError(f"{name} has changed since version {asked.version}: read it again (it is {version}).")
     columns = file.columns or []  # _file only finds lists, which have them
     # Claim the next revision before changing anything: of two edits made from one version, the second finds the
-    # revision gone and is refused, where it would otherwise overwrite the first. Rolled back if nothing changes.
-    claim = update(File).where(File.id == file.id, File.revision == file.revision)
+    # revision gone and is refused, where it would otherwise overwrite the first. So is one a switch-back beat. Rolled
+    # back if nothing changes.
+    claim = update(File).where(File.id == file.id, File.revision == file.revision, File.mastered)
     if db.execute(claim.values(revision=file.revision + 1).returning(File.id)).first() is None:
         raise ValueError(f"{name} has changed since version {asked.version}: read it again.")
     entries = {e.key: e for e in file.entries}
@@ -284,7 +289,7 @@ def undo(db: Session, name: str, batch: int, asked: Undo) -> Edited:
             continue
         fields = dict.fromkeys(c.after["fields"], "") | c.before["fields"]
         empty: dict[str, Any] = {"sources": [], "skills": [], "phonics": {}}
-        sourced = {k: c.before.get(k, empty[k]) for k in SOURCED if k in c.after}
+        sourced = {k: c.before.get(k, empty[k]) for k in SOURCED if k in c.after or k in c.before}
         words.append(WordEdit(id=c.key, fields=fields, **sourced))
     return edit(db, name, Edit(version=asked.version, who=asked.who, why=asked.why, words=words))
 

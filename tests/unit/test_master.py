@@ -1,12 +1,14 @@
 """Word lists written here: switched once, edited with rules, a record and an undo, and published as a copy."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from sample_checkout import write_meanings
-from sqlalchemy.orm import Session
+from sqlalchemy import event
+from sqlalchemy.orm import ORMExecuteState, Session
 
 from taxonomy import checkout, cli, db, master, wordlists, words
 
@@ -147,15 +149,43 @@ def test_the_history_is_read_over_http(client: TestClient, repo: Path):
     assert client.post(url, json={}).status_code == 405  # no writing over HTTP: the app has no login
 
 
-def test_two_edits_from_one_version_cannot_both_be_made(held: Session):
+def _just_before_the_claim(s: Session, act: Callable[[Session], object]) -> None:
+    """Commit `act` in another session once `s` has passed the version check and is about to claim the revision."""
+    done: list[bool] = []
+
+    def hook(state: ORMExecuteState) -> None:
+        if state.is_update and not done:
+            done.append(True)
+            with Session(s.get_bind()) as other:
+                act(other)
+
+    event.listen(s, "do_orm_execute", hook)
+
+
+@pytest.mark.parametrize(
+    "first",
+    [
+        lambda s: _edit(s, master.WordEdit(id="hog", fields={"tier": "2"})),
+        lambda s: master.switch(s, LIST, False, force=True),
+    ],
+    ids=["another edit", "a switch back"],
+)
+def test_an_edit_that_is_beaten_to_the_claim_is_refused(held: Session, first: Callable[[Session], object]):
     version = wordlists.read(held, LIST).version
     held.commit()
-    with Session(held.get_bind()) as other:
-        asked = master.Edit(version=version, who="B", why="x", words=[master.WordEdit(id="hog", fields={"tier": "2"})])
-        master.edit(other, LIST, asked)
-    stale = master.Edit(version=version, who="A", why="x", words=[master.WordEdit(id="hog", fields={"tier": "3"})])
-    with pytest.raises(ValueError, match="has changed since"):
+    _just_before_the_claim(held, first)
+    stale = master.Edit(version=version, who="A", why="x", words=[master.WordEdit(id="pig", fields={"tier": "3"})])
+    with pytest.raises(ValueError, match="read it again"):
         master.edit(held, LIST, stale)
+    assert _items(held)["pig"].fields["tier"] == "0"
+
+
+def test_undo_gives_back_phonics_that_an_edit_cleared(held: Session):
+    _edit(held, master.WordEdit(id="pig", phonics={"onset": "p"}))
+    cleared = _edit(held, master.WordEdit(id="pig", phonics={}))
+    version = cleared.version
+    master.undo(held, LIST, cleared.batch or 0, master.Undo(version=version, who="A", why="x"))
+    assert _items(held)["pig"].phonics == {"onset": "p"}
 
 
 def test_an_edit_can_be_undone_once_its_successor_is(held: Session):
