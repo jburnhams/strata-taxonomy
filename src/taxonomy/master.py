@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from pydantic import Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, selectinload
 from strata_python.contracts import ApiModel
 
@@ -61,7 +61,7 @@ class Edited(ApiModel):
     version: str
 
 
-class Change(ApiModel):
+class WordHistory(ApiModel):
     batch: int
     id: str
     who: str
@@ -73,7 +73,11 @@ class Change(ApiModel):
 
 def _file(db: Session, name: str) -> File:
     q = select(File).options(selectinload(File.domain), selectinload(File.entries).selectinload(Entry.fields))
-    found = [f for f in db.scalars(q.where(File.slug == name)) if f.columns and name != "concepts"]
+    found = [
+        f
+        for f in db.scalars(q.where(File.slug == name))
+        if f.columns and name != "concepts" and f.domain.name != checkout.MEANINGS
+    ]
     if not found:
         raise KeyError(f"There is no word list called {name}.")
     # Ranked words may still be held from learning-research too; the published list is the one.
@@ -83,6 +87,8 @@ def _file(db: Session, name: str) -> File:
 def switch(db: Session, name: str, on: bool = True, *, force: bool = False) -> str:
     """Make this app the place a list is written, or give it back to the repository's file."""
     file = _file(db, name)
+    if on and "id" not in (file.columns or []):
+        raise ValueError(f"{file.path} has no id column: import the published list, then switch that.")
     if not on and not force and hashlib.sha256(checkout.render(file).encode()).hexdigest() != file.sha256:
         raise ValueError(f"{name} has edits that are not published; export first, or use --force to lose them.")
     file.mastered = on
@@ -91,6 +97,17 @@ def switch(db: Session, name: str, on: bool = True, *, force: bool = False) -> s
 
 
 # ---------- the rules
+
+
+# What each list cannot do without, and the values a column is held to (its README, and tools/check_meanings.py).
+NEEDED = {
+    "spelling-words": ("sound", "spelling"),
+    "key-concepts": ("group", "level"),
+    "american-words": ("british",),
+    "other-names": ("picture_ref",),
+    "sound-actions": ("family",),
+}
+LEVELS = ("1", "2", "3")
 
 
 def _problems(db: Session, rows: Mapping[str, Mapping[str, str]], name: str) -> set[str]:
@@ -108,6 +125,11 @@ def _problems(db: Session, rows: Mapping[str, Mapping[str, str]], name: str) -> 
             out.add(f"{key}: a word is needed.")
         if row.get("status") not in (None, "", *STATUSES):
             out.add(f"{key}: status is one of {', '.join(STATUSES)}.")
+        for column in NEEDED.get(name, ()):
+            if not row.get(column):
+                out.add(f"{key}: {column} is needed.")
+        if name == "key-concepts" and row.get("level") and row["level"] not in LEVELS:
+            out.add(f"{key}: level is 1, 2 or 3.")
         if not pictures or row.get("status") == "deprecated":
             continue
         for text in [row.get("word", ""), *row.get("aliases", "").split("|")]:
@@ -145,6 +167,11 @@ def _apply(db: Session, name: str, asked: Edit) -> Edited:
     if asked.version != version:
         raise ValueError(f"{name} has changed since version {asked.version}: read it again (it is {version}).")
     columns = file.columns or []  # _file only finds lists, which have them
+    # Claim the next revision before changing anything: of two edits made from one version, the second finds the
+    # revision gone and is refused, where it would otherwise overwrite the first. Rolled back if nothing changes.
+    claim = update(File).where(File.id == file.id, File.revision == file.revision)
+    if db.execute(claim.values(revision=file.revision + 1).returning(File.id)).first() is None:
+        raise ValueError(f"{name} has changed since version {asked.version}: read it again.")
     entries = {e.key: e for e in file.entries}
     rows = {k: _row(e) for k, e in entries.items()}
     held = {s.key: s for s in db.scalars(select(WordSource).where(WordSource.list_name == name))}
@@ -202,8 +229,8 @@ def _apply(db: Session, name: str, asked: Edit) -> Edited:
     if broken := sorted(_problems(db, rows, name) - before_problems):
         raise ValueError(" ".join(broken[:10]))
     if not changed:
+        db.rollback()
         return Edited(batch=None, words=[], version=version)
-    file.revision += 1
     db.flush()
     concepts.sync(db)  # a word can be another name for a picture
     db.commit()
@@ -225,12 +252,22 @@ def undo(db: Session, name: str, batch: int, asked: Undo) -> Edited:
     made = list(db.scalars(q.order_by(WordChange.id)))
     if not made:
         raise KeyError(f"{name} has no edit {batch}.")
-    later = select(WordChange.key).where(
-        WordChange.list_name == name, WordChange.batch > batch, WordChange.key.in_([c.key for c in made])
-    )
-    if again := sorted(set(db.scalars(later))):
-        raise ValueError(f"Edited again since: {', '.join(again)}. Undo the later edit first, or edit the word.")
-    columns = _file(db, name).columns or []
+    file = _file(db, name)
+    columns = file.columns or []
+    rows = {e.key: _row(e) for e in file.entries}
+    held = {s.key: s.data for s in db.scalars(select(WordSource).where(WordSource.list_name == name))}
+    # By what the word says now, not by later edits: an import while the list was back in the repository leaves no
+    # record, and a later edit that has itself been undone is no obstacle.
+    again = [
+        c.key
+        for c in made
+        if (now := _state(rows.get(c.key, {}), held.get(c.key, {})))["fields"] != c.after["fields"]
+        or any(now.get(k) != c.after[k] for k in SOURCED if k in c.after)
+    ]
+    if again:
+        raise ValueError(
+            f"Changed since that edit: {', '.join(sorted(again))}. Undo the later edit first, or edit the word."
+        )
     words: list[WordEdit] = []
     for c in made:
         if c.before is None:
@@ -243,12 +280,12 @@ def undo(db: Session, name: str, batch: int, asked: Undo) -> Edited:
     return edit(db, name, Edit(version=asked.version, who=asked.who, why=asked.why, words=words))
 
 
-def changes(db: Session, name: str, limit: int = 50) -> list[Change]:
+def changes(db: Session, name: str, limit: int = 50) -> list[WordHistory]:
     """Newest first."""
     _file(db, name)
     q = select(WordChange).where(WordChange.list_name == name).order_by(WordChange.id.desc()).limit(limit)
     return [
-        Change(batch=c.batch, id=c.key, who=c.who, why=c.why, at=c.at, before=c.before, after=c.after)
+        WordHistory(batch=c.batch, id=c.key, who=c.who, why=c.why, at=c.at, before=c.before, after=c.after)
         for c in db.scalars(q)
     ]
 
@@ -270,7 +307,9 @@ def import_provenance(db: Session, folder: str | Path, *, replace: bool = False)
         held = {s.key: s for s in db.scalars(select(WordSource).where(WordSource.list_name == name))}
         n = 0
         for word in given["words"]:
-            data = {k: word[k] for k in SOURCED if k in word}
+            # Checked here: a wrong shape once stored would stop the whole list being served.
+            checked = WordEdit.model_validate({k: word[k] for k in ("id", *SOURCED) if k in word})
+            data = checked.model_dump(include=set(SOURCED), exclude_none=True)
             source = held.get(word["id"])
             if source is None:
                 db.add(WordSource(list_name=name, key=word["id"], data=data))

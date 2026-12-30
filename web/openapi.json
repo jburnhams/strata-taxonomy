@@ -81,7 +81,7 @@
     "title": "Book",
     "type": "object"
    },
-   "Change-Input": {
+   "Change": {
     "description": "Only what is given is changed.",
     "properties": {
      "category": {
@@ -196,59 +196,6 @@
       "title": "Variants"
      }
     },
-    "title": "Change",
-    "type": "object"
-   },
-   "Change-Output": {
-    "properties": {
-     "after": {
-      "additionalProperties": true,
-      "title": "After",
-      "type": "object"
-     },
-     "at": {
-      "format": "date-time",
-      "title": "At",
-      "type": "string"
-     },
-     "batch": {
-      "title": "Batch",
-      "type": "integer"
-     },
-     "before": {
-      "anyOf": [
-       {
-        "additionalProperties": true,
-        "type": "object"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Before"
-     },
-     "id": {
-      "title": "Id",
-      "type": "string"
-     },
-     "who": {
-      "title": "Who",
-      "type": "string"
-     },
-     "why": {
-      "title": "Why",
-      "type": "string"
-     }
-    },
-    "required": [
-     "batch",
-     "id",
-     "who",
-     "why",
-     "at",
-     "before",
-     "after"
-    ],
     "title": "Change",
     "type": "object"
    },
@@ -480,78 +427,6 @@
      "files"
     ],
     "title": "DomainSummary",
-    "type": "object"
-   },
-   "Edit": {
-    "description": "`version` is the list's, as read.",
-    "properties": {
-     "version": {
-      "title": "Version",
-      "type": "string"
-     },
-     "who": {
-      "maxLength": 120,
-      "minLength": 1,
-      "title": "Who",
-      "type": "string"
-     },
-     "why": {
-      "maxLength": 2000,
-      "minLength": 1,
-      "title": "Why",
-      "type": "string"
-     },
-     "words": {
-      "items": {
-       "$ref": "#/components/schemas/WordEdit"
-      },
-      "maxItems": 2000,
-      "minItems": 1,
-      "title": "Words",
-      "type": "array"
-     }
-    },
-    "required": [
-     "version",
-     "who",
-     "why",
-     "words"
-    ],
-    "title": "Edit",
-    "type": "object"
-   },
-   "Edited": {
-    "description": "`batch` is what to undo; None when nothing differed.",
-    "properties": {
-     "batch": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Batch"
-     },
-     "version": {
-      "title": "Version",
-      "type": "string"
-     },
-     "words": {
-      "items": {
-       "type": "string"
-      },
-      "title": "Words",
-      "type": "array"
-     }
-    },
-    "required": [
-     "batch",
-     "words",
-     "version"
-    ],
-    "title": "Edited",
     "type": "object"
    },
    "Ensured": {
@@ -2677,33 +2552,6 @@
     "title": "Understood",
     "type": "object"
    },
-   "Undo": {
-    "properties": {
-     "version": {
-      "title": "Version",
-      "type": "string"
-     },
-     "who": {
-      "maxLength": 120,
-      "minLength": 1,
-      "title": "Who",
-      "type": "string"
-     },
-     "why": {
-      "maxLength": 2000,
-      "minLength": 1,
-      "title": "Why",
-      "type": "string"
-     }
-    },
-    "required": [
-     "version",
-     "who",
-     "why"
-    ],
-    "title": "Undo",
-    "type": "object"
-   },
    "ValidationError": {
     "properties": {
      "ctx": {
@@ -2930,23 +2778,23 @@
     "title": "Word",
     "type": "object"
    },
-   "WordEdit": {
-    "description": "What to set on one word; a word whose id the list has not got is added. `fields` are the list's columns, and an\nempty text clears one. `sources`, `skills` and `phonics` replace what is held, and are left alone when None.",
+   "WordHistory": {
     "properties": {
-     "fields": {
-      "additionalProperties": {
-       "type": "string"
-      },
-      "title": "Fields",
+     "after": {
+      "additionalProperties": true,
+      "title": "After",
       "type": "object"
      },
-     "id": {
-      "maxLength": 120,
-      "minLength": 1,
-      "title": "Id",
+     "at": {
+      "format": "date-time",
+      "title": "At",
       "type": "string"
      },
-     "phonics": {
+     "batch": {
+      "title": "Batch",
+      "type": "integer"
+     },
+     "before": {
       "anyOf": [
        {
         "additionalProperties": true,
@@ -2956,42 +2804,31 @@
         "type": "null"
        }
       ],
-      "title": "Phonics"
+      "title": "Before"
      },
-     "skills": {
-      "anyOf": [
-       {
-        "items": {
-         "type": "string"
-        },
-        "type": "array"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Skills"
+     "id": {
+      "title": "Id",
+      "type": "string"
      },
-     "sources": {
-      "anyOf": [
-       {
-        "items": {
-         "additionalProperties": true,
-         "type": "object"
-        },
-        "type": "array"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Sources"
+     "who": {
+      "title": "Who",
+      "type": "string"
+     },
+     "why": {
+      "title": "Why",
+      "type": "string"
      }
     },
     "required": [
-     "id"
+     "batch",
+     "id",
+     "who",
+     "why",
+     "at",
+     "before",
+     "after"
     ],
-    "title": "WordEdit",
+    "title": "WordHistory",
     "type": "object"
    },
    "WordList": {
@@ -3804,7 +3641,7 @@
        "application/json": {
         "schema": {
          "items": {
-          "$ref": "#/components/schemas/Change-Output"
+          "$ref": "#/components/schemas/WordHistory"
          },
          "title": "Response Get List Changes Api Lists  Name  Changes Get",
          "type": "array"
@@ -3825,111 +3662,6 @@
      }
     },
     "summary": "Get List Changes"
-   },
-   "post": {
-    "operationId": "post_list_changes_api_lists__name__changes_post",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "name",
-      "required": true,
-      "schema": {
-       "title": "Name",
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/Edit"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Edited"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Post List Changes"
-   }
-  },
-  "/api/lists/{name}/changes/{batch}/undo": {
-   "post": {
-    "operationId": "post_list_undo_api_lists__name__changes__batch__undo_post",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "name",
-      "required": true,
-      "schema": {
-       "title": "Name",
-       "type": "string"
-      }
-     },
-     {
-      "in": "path",
-      "name": "batch",
-      "required": true,
-      "schema": {
-       "title": "Batch",
-       "type": "integer"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/Undo"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Edited"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Post List Undo"
    }
   },
   "/api/settings": {
@@ -4222,7 +3954,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/Change-Input"
+        "$ref": "#/components/schemas/Change"
        }
       }
      },

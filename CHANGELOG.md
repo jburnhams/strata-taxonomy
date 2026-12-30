@@ -12,7 +12,7 @@ rather than the working copy.
 - `src/taxonomy/models.py`, **new** `migrations/*_word_lists_written_here.py`: `files.mastered` and `revision`,
   `word_sources`, `word_changes`. `checkout.py` leaves a switched list alone on import.
 - `wordlists.py`: each item of `/api/v1/lists/{name}` also has `sources`, `skills` and `phonics`. `words.py` notices an
-  edit. `server/app.py`: `/api/lists/{name}/changes` and undo. `cli.py`: `switch`, `import-provenance`, `word`.
+  edit. `server/app.py`: `GET /api/lists/{name}/changes` (no writing over HTTP: the app has no login). `cli.py`: `switch`, `import-provenance`, `word`.
 - **new** `tests/unit/test_master.py`; `test_client_contract.py` (the client reads the new fields from `raw`),
   `web/openapi.json`, `web/src/api.generated.ts`, `README.md`, `AGENTS.md`, `docs/moving-the-master.md`.
 - Correction: moving-the-master said steps 3 to 6 had not started.

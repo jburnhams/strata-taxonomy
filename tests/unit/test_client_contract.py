@@ -89,6 +89,10 @@ def test_taxonomy_client_live_http_round_trip(
         gaps = client.world_gaps(require=["size_m", "mass_kg"])
         assert any(g.name == "handle" for g in gaps.gaps)
 
+        # The client does not name these yet, so `raw` is how an app reads them.
+        item = client.word_list("picture-words").items[0]
+        assert (item.raw["skills"], item.raw["sources"], item.raw["phonics"]) == ([], [], None)
+
         word_page = client.words(limit=5)
         if word_page.items:
             first = word_page.items[0].word

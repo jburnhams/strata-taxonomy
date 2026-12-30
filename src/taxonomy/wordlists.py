@@ -158,8 +158,10 @@ def list_name(file: File) -> str:
 
 def _list_files(db: Session) -> list[File]:
     listed = select(Entry.file_id).where(Entry.kind.in_(LISTED))
-    q = select(File).where(File.id.in_(listed)).options(selectinload(File.domain))
-    return sorted(db.scalars(q), key=list_name)
+    # A switched list is one even while it has no words. Where two files share a name, the published one is read, as it
+    # is the one edited (master.py).
+    q = select(File).where(File.id.in_(listed) | File.mastered).options(selectinload(File.domain))
+    return sorted(db.scalars(q), key=lambda f: (list_name(f), not f.path.startswith("domains/"), f.path))
 
 
 def _version(db: Session, file: File) -> str:
@@ -173,7 +175,9 @@ def lists(db: Session) -> list[ListSummary]:
     q = select(Entry.file_id, func.count().label("n")).group_by(Entry.file_id)
     counts = {r.file_id: r.n for r in db.execute(q)}
     return [
-        ListSummary(name=list_name(f), domain=f.domain.name, path=f.path, items=counts[f.id], version=_version(db, f))
+        ListSummary(
+            name=list_name(f), domain=f.domain.name, path=f.path, items=counts.get(f.id, 0), version=_version(db, f)
+        )
         for f in _list_files(db)
     ]
 

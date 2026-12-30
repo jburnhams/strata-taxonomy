@@ -34,8 +34,7 @@ error answers ({detail, payload}) and the web app's pages. This app's own routes
 
 The routes under /api/v1 are for other apps (Etch, threedee, Flashtap): a field there is added, never renamed or removed.
 
-    GET, POST /api/lists/{name}/changes               a word list's edits; POST makes one (master.py)
-    POST /api/lists/{name}/changes/{batch}/undo
+    GET /api/lists/{name}/changes                     a word list's edits (made on the command line: master.py)
 
 Vocabularies only change through `taxonomy import`, because the taxonomies repository's files are still where they are
 written. The exceptions are concepts, which apps write here (`concepts.py`), and a word list switched to be written
@@ -132,19 +131,11 @@ def create_app() -> FastAPI:
     def get_list(name: str, s: DbSession) -> wordlists.WordList:
         return wordlists.read(s, name)
 
-    @app.post("/api/lists/{name}/changes")
-    def post_list_changes(name: str, body: master.Edit, s: DbSession) -> master.Edited:
-        return master.edit(s, name, body)
-
     @app.get("/api/lists/{name}/changes")
     def get_list_changes(
         name: str, s: DbSession, limit: Annotated[int, Query(ge=1, le=500)] = 50
-    ) -> list[master.Change]:
+    ) -> list[master.WordHistory]:
         return master.changes(s, name, limit)
-
-    @app.post("/api/lists/{name}/changes/{batch}/undo")
-    def post_list_undo(name: str, batch: int, body: master.Undo, s: DbSession) -> master.Edited:
-        return master.undo(s, name, batch, body)
 
     # The name is a query value, not part of the path, so "9/11" and "fish & chips" arrive as they are.
     @app.get("/api/v1/find")

@@ -32,7 +32,7 @@ Found by searching the repositories on 2026-12-24.
 **Word lists (2026-12-30)**: the owner asked for this app to be their master, with learning-research left as a collection of original sources. Built for steps 3, 4 and 6, for word lists only (`master.py`):
 
 - `taxonomy switch LIST` makes a list written here: an import leaves it alone and an export publishes it. `--back` returns it, once its edits are published.
-- Edits (`taxonomy word set`, `POST /api/lists/{name}/changes`) record who, when and why, can be undone, are refused if the list changed since it was read, and never delete a word.
+- Edits (`taxonomy word set`; not over HTTP, as the app has no login) record who, when and why, can be undone, are refused if the list changed since it was read, and never delete a word.
 - A word's sources, skills and phonics, until now only in learning-research, are held beside it and served in `/api/v1/lists/{name}`; `taxonomy import-provenance` takes them in once.
 - The checks are this app's own, after the list's README, not the taxonomies scripts that step 3 names. A new word also needs a row in `data/meanings/`, which cannot be written here yet, so the check there fails on the published copy until the row is added.
 - Not built: screens, MCP write tools, and publishing by itself (step 5): `taxonomy export` is still run by hand.

@@ -81,25 +81,7 @@ export interface paths {
         /** Get List Changes */
         get: operations["get_list_changes_api_lists__name__changes_get"];
         put?: never;
-        /** Post List Changes */
-        post: operations["post_list_changes_api_lists__name__changes_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/lists/{name}/changes/{batch}/undo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Post List Undo */
-        post: operations["post_list_undo_api_lists__name__changes__batch__undo_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -644,7 +626,7 @@ export interface components {
          * Change
          * @description Only what is given is changed.
          */
-        "Change-Input": {
+        Change: {
             /** Category */
             category?: string | null;
             /** Description */
@@ -663,30 +645,6 @@ export interface components {
             subject_group?: string | null;
             /** Variants */
             variants?: string | null;
-        };
-        /** Change */
-        "Change-Output": {
-            /** After */
-            after: {
-                [key: string]: unknown;
-            };
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-            /** Batch */
-            batch: number;
-            /** Before */
-            before: {
-                [key: string]: unknown;
-            } | null;
-            /** Id */
-            id: string;
-            /** Who */
-            who: string;
-            /** Why */
-            why: string;
         };
         /**
          * ColourEntry
@@ -779,32 +737,6 @@ export interface components {
             terms: number;
             /** Words */
             words: number;
-        };
-        /**
-         * Edit
-         * @description `version` is the list's, as read.
-         */
-        Edit: {
-            /** Version */
-            version: string;
-            /** Who */
-            who: string;
-            /** Why */
-            why: string;
-            /** Words */
-            words: components["schemas"]["WordEdit"][];
-        };
-        /**
-         * Edited
-         * @description `batch` is what to undo; None when nothing differed.
-         */
-        Edited: {
-            /** Batch */
-            batch: number | null;
-            /** Version */
-            version: string;
-            /** Words */
-            words: string[];
         };
         /**
          * Ensured
@@ -1613,15 +1545,6 @@ export interface components {
             /** Tags */
             tags: string;
         };
-        /** Undo */
-        Undo: {
-            /** Version */
-            version: string;
-            /** Who */
-            who: string;
-            /** Why */
-            why: string;
-        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -1703,28 +1626,29 @@ export interface components {
             /** Word */
             word: string;
         };
-        /**
-         * WordEdit
-         * @description What to set on one word; a word whose id the list has not got is added. `fields` are the list's columns, and an
-         *     empty text clears one. `sources`, `skills` and `phonics` replace what is held, and are left alone when None.
-         */
-        WordEdit: {
-            /** Fields */
-            fields?: {
-                [key: string]: string;
+        /** WordHistory */
+        WordHistory: {
+            /** After */
+            after: {
+                [key: string]: unknown;
             };
-            /** Id */
-            id: string;
-            /** Phonics */
-            phonics?: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Batch */
+            batch: number;
+            /** Before */
+            before: {
                 [key: string]: unknown;
             } | null;
-            /** Skills */
-            skills?: string[] | null;
-            /** Sources */
-            sources?: {
-                [key: string]: unknown;
-            }[] | null;
+            /** Id */
+            id: string;
+            /** Who */
+            who: string;
+            /** Why */
+            why: string;
         };
         /**
          * WordList
@@ -2025,78 +1949,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Change-Output"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    post_list_changes_api_lists__name__changes_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Edit"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Edited"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    post_list_undo_api_lists__name__changes__batch__undo_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
-                batch: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Undo"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Edited"];
+                    "application/json": components["schemas"]["WordHistory"][];
                 };
             };
             /** @description Validation Error */
@@ -2351,7 +2204,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Change-Input"];
+                "application/json": components["schemas"]["Change"];
             };
         };
         responses: {

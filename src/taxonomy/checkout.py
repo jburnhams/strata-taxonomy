@@ -251,13 +251,14 @@ def _row(r: Meaning | Use) -> tuple[str, ...]:
 
 
 def _import_file(db: Session, domain: Domain, path: Path, rel: str) -> ImportedFile:
-    text, slug = _read(path), path.stem
+    slug = path.stem
     file = next((f for f in domain.files if f.path == rel), None)
     if file is None:
         file = File(path=rel, slug=slug, sha256="", changed=datetime.datetime.now(datetime.UTC))
         domain.files.append(file)
     if file.mastered:  # written here since it was switched: the checkout's copy is only the published one
         return ImportedFile(path=rel, entries=len(file.entries), added=0, changed=0, removed=0)
+    text = _read(path)
     if domain.name == MEANINGS:
         return _import_rows(db, file, text)
     prose: list[Prose] = []
@@ -385,7 +386,8 @@ def export_checkout(
     if edited and not force:
         raise ValueError(
             f"Changed in the checkout since the last import: {', '.join(edited)}. "
-            "Nothing was written. Import them first, or use --force to replace them with the database's version."
+            "Nothing was written. Import them first, or use --force to replace them with the database's version "
+            "(a list switched to be written here is never imported, so only --force will do for it)."
         )
     for file, text in todo:
         target = root / file.path

@@ -108,7 +108,7 @@ def test_refusals(held: Session, repo: Path):
         master.undo(held, LIST, 99, master.Undo(version="v", who="A", why="x"))
     first = _edit(held, master.WordEdit(id="pig", fields={"tier": "1"}))
     _edit(held, master.WordEdit(id="pig", fields={"tier": "2"}))
-    with pytest.raises(ValueError, match="Edited again"):
+    with pytest.raises(ValueError, match="Changed since that edit"):
         master.undo(held, LIST, first.batch or 0, master.Undo(version="v", who="A", why="x"))
     with pytest.raises(ValueError, match="not published"):
         master.switch(held, LIST, False)
@@ -135,21 +135,67 @@ def test_provenance_is_taken_in_once_and_replaced_only_when_asked(held: Session,
         master.import_provenance(held, tmp_path)
 
 
-def test_the_routes(client: TestClient, repo: Path):
+def test_the_history_is_read_over_http(client: TestClient, repo: Path):
     (repo / "domains" / "voice").rename(repo / "domains" / "learning")
     (repo / PATH).write_text(ROWS, encoding="utf8")
     with db.session() as s:
         checkout.import_checkout(s, repo)
         master.switch(s, LIST)
-    url = f"/api/lists/{LIST}"
-    body = {"version": client.get(f"/api/v1/lists/{LIST}").json()["version"], "who": "A", "why": "x"}
-    edited = client.post(f"{url}/changes", json=body | {"words": [{"id": "pig", "fields": {"tier": "1"}}]})
-    assert edited.status_code == 200, edited.text
-    assert client.get(f"{url}/changes").json()[0]["id"] == "pig"
-    undone = client.post(
-        f"{url}/changes/{edited.json()['batch']}/undo", json=body | {"version": edited.json()["version"]}
-    )
-    assert undone.status_code == 200, undone.text
+        _edit(s, master.WordEdit(id="pig", fields={"tier": "1"}))
+    url = f"/api/lists/{LIST}/changes"
+    assert client.get(url).json()[0]["id"] == "pig"
+    assert client.post(url, json={}).status_code == 405  # no writing over HTTP: the app has no login
+
+
+def test_two_edits_from_one_version_cannot_both_be_made(held: Session):
+    version = wordlists.read(held, LIST).version
+    held.commit()
+    with Session(held.get_bind()) as other:
+        asked = master.Edit(version=version, who="B", why="x", words=[master.WordEdit(id="hog", fields={"tier": "2"})])
+        master.edit(other, LIST, asked)
+    stale = master.Edit(version=version, who="A", why="x", words=[master.WordEdit(id="hog", fields={"tier": "3"})])
+    with pytest.raises(ValueError, match="has changed since"):
+        master.edit(held, LIST, stale)
+
+
+def test_an_edit_can_be_undone_once_its_successor_is(held: Session):
+    first = _edit(held, master.WordEdit(id="pig", fields={"tier": "1"}))
+    second = _edit(held, master.WordEdit(id="pig", fields={"tier": "2"}))
+    for batch in (second.batch, first.batch):
+        version = wordlists.read(held, LIST).version
+        master.undo(held, LIST, batch or 0, master.Undo(version=version, who="A", why="x"))
+    assert _items(held)["pig"].fields["tier"] == "0"
+
+
+def test_other_lists_keep_their_columns_and_start_empty(db_session: Session, repo: Path):
+    home = repo / "domains" / "learning" / "wordlists"
+    (repo / "domains" / "voice").rename(repo / "domains" / "learning")
+    (home / "key-concepts.csv").write_text("id,word,group,level,status\n", encoding="utf8")
+    checkout.import_checkout(db_session, repo)
+    master.switch(db_session, "key-concepts")
+    version = wordlists.read(db_session, "key-concepts").version
+    wrong = master.WordEdit(id="head", fields={"word": "head", "level": "4"})
+    asked = master.Edit(version=version, who="A", why="x", words=[wrong])
+    with pytest.raises(ValueError, match=r"group is needed.*level is 1, 2 or 3"):
+        master.edit(db_session, "key-concepts", asked)
+    asked.words = [master.WordEdit(id="head", fields={"word": "head", "group": "body", "level": "1"})]
+    assert master.edit(db_session, "key-concepts", asked).words == ["head"]
+
+
+def test_what_cannot_be_switched_or_read(db_session: Session, repo: Path, tmp_path: Path):
+    write_meanings(repo)
+    checkout.import_checkout(db_session, repo)
+    with pytest.raises(KeyError):
+        master.switch(db_session, "meanings")
+    master.switch(db_session, LIST)
+    (repo / "domains" / "voice" / "wordlists" / f"{LIST}.csv").write_bytes(b"\xff")
+    checkout.import_checkout(db_session, repo)  # the switched file is not even read
+    folder = tmp_path / "research" / "curriculum" / "wordlists"
+    folder.mkdir(parents=True)
+    bad = {"wordlist": LIST, "words": [{"id": "pig", "skills": "all"}]}
+    (folder / f"{LIST}-provenance.json").write_text(json.dumps(bad), encoding="utf8")
+    with pytest.raises(ValueError, match="skills"):
+        master.import_provenance(db_session, tmp_path / "research")
 
 
 def test_the_commands(db_env: str, repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]):
