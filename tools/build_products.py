@@ -1,4 +1,4 @@
-"""Build `src/taxonomy/data/products.csv`: how big and heavy each kind of product is, from Amazon Berkeley Objects.
+"""Build `src/taxonomy/products.csv`: how big and heavy each kind of product is, from Amazon Berkeley Objects.
 
     curl -O https://amazon-berkeley-objects.s3.amazonaws.com/archives/abo-listings.tar   # 87 MB, then unpack it
     python3 -I tools/build_products.py FOLDER
@@ -18,7 +18,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
-OUT = Path(__file__).resolve().parent.parent / "src/taxonomy/data/products.csv"
+OUT = Path(__file__).resolve().parent.parent / "src/taxonomy/products.csv"
 LEAST = 20
 TO_SI = {"inches": 0.0254, "pounds": 0.45359237}
 COLUMNS = ["product_type", "products", "height_m", "length_m", "mass_kg", "materials"]

@@ -7,7 +7,7 @@ Facts come from outside sources before anybody's judgement (the owner, 2026-12-3
 (`ConceptWorld.origins`):
 
 - **what it is**: a meaning in Open English WordNet, else a Wikidata item. A word has several, so two models choose.
-- **size and weight**: the middle product of its kind in Amazon Berkeley Objects (`data/products.csv`), when there is
+- **size and weight**: the middle product of its kind in Amazon Berkeley Objects (`products.csv`), when there is
   one. Else what the two models say, marked as an estimate.
 - **materials**: those that two of the three name: Wikidata, and each model.
 - **what it can do**: what both models say.
@@ -39,7 +39,7 @@ from strata_python.http import Http
 from taxonomy import concepts, outside, world
 from taxonomy.models import Concept, ConceptWorld, Meaning
 
-PRODUCTS = Path(__file__).parent / "data" / "products.csv"
+PRODUCTS = Path(__file__).parent / "products.csv"
 ESTIMATE = "estimate"
 SIZE_APART, MASS_APART = 1.5, 2.0  # how many times bigger one reader's figure may be than the other's
 PRODUCT_APART = 2.0

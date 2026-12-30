@@ -15,7 +15,7 @@ of 500. So no one source is enough, and a fact says which it is from.
   models that do not see each other's answer. A product's size and weight are used when both would give one like them, else
   what the two agree on, marked an estimate. Materials need two of three to name them. What they disagree on is printed and
   not written; only blanks are filled, and an estimate gives way to a measured figure.
-- **new** `src/taxonomy/data/products.csv` (197 kinds of product, middle values) and `tools/build_products.py`, from Amazon
+- **new** `src/taxonomy/products.csv` (197 kinds of product, middle values) and `tools/build_products.py`, from Amazon
   Berkeley Objects (CC BY 4.0, credited in `NOTICE`).
 - `src/taxonomy/models.py`, **new** `migrations/20261230_4c9f157f2055_concept_world_origins.py`, `src/taxonomy/world.py`:
   `origins`, where each filled fact came from. One changed by hand loses its origin. Added to `WorldFactsOut`; read by
