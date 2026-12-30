@@ -15,14 +15,14 @@ import json
 import math
 from collections.abc import Iterable, Mapping
 from functools import lru_cache
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast
 
 from pydantic import BeforeValidator, ConfigDict, Field, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from strata_python.contracts import ApiModel
 
-from taxonomy.models import Concept, GameWorld, IndividualThing, WorldRevision
+from taxonomy.models import Concept, GameWorld, IndividualThing, PublishedThing, WorldRevision
 
 TERMS = "https://jburnhams.github.io/taxonomies/#/d/world/term/"
 PROPERTIES = "https://github.com/jburnhams/strata-taxonomy/blob/main/docs/game-worlds.md#"
@@ -75,6 +75,8 @@ TYPES = [
 NODES = {"network-node", "junction", "stopping-place", "crossing"}
 LINKS = {"network-link", "road-segment"}
 OPENINGS = {"opening", "doorway"}
+HOLLOW = {"container", "compartment", "room", "building"}  # what somebody can look inside
+MAX_SLUG = 60  # the column's
 # What holds a thing up or in, nearest first: the chain that answers "where is it?".
 HOLDERS = {"inside": "containment", "on": "support", "partOf": "part", "attachedTo": "attachment"}
 Mode = Literal["walking", "driving"]
@@ -196,7 +198,7 @@ class World(_Part):
 
     # Any context is taken and ours is written: the fields are ours whatever a sender calls them in RDF.
     context: Any = Field(None, alias="@context", exclude=True)
-    id: str = Field(pattern=r"^urn:strata:world:[a-z0-9][a-z0-9-]*$", max_length=100)
+    id: str = Field(pattern=r"^urn:strata:world:[a-z0-9][a-z0-9-]*$", max_length=len(WORLD) + MAX_SLUG)
     type: Literal["world"] = "world"
     name: str = Field(min_length=1, max_length=120)
     description: str = Field("", max_length=1000)
@@ -278,7 +280,9 @@ def read(document: Mapping[str, Any]) -> World:
         at = list(first["loc"])
         where = ".".join(str(x) for x in at)
         if len(at) > 1 and at[0] == "things" and isinstance(at[1], int):
-            where = f"{document['things'][at[1]].get('id', f'thing {at[1]}')} {'.'.join(str(x) for x in at[2:])}"
+            thing: object = document["things"][at[1]]
+            named = cast("Mapping[str, object]", thing).get("id") if isinstance(thing, Mapping) else None
+            where = " ".join([str(named or f"thing {at[1]}"), ".".join(str(x) for x in at[2:])]).strip()
         more = f" (and {e.error_count() - 1} more)" if e.error_count() > 1 else ""
         raise ValueError(f"This is not a game world document: {where}: {first['msg']}{more}") from None
     found = problems(world)
@@ -313,6 +317,8 @@ def problems(world: World) -> list[str]:
                 out.append(f"{t.id} does not go from one network node to another.")
             if not t.modes:
                 out.append(f"{t.id} does not say who may use it.")
+        elif t.start is not None or t.end is not None or t.modes or t.oneWay:
+            out.append(f"{t.id} is described as a way to travel, but is not a network link.")
         if t.opensOnto is not None and not is_a(t.opensOnto, NODES):
             out.append(f"{t.id} opens onto {t.opensOnto}, which is not a network node.")
         if any(not is_a(j, {"room"}) for j in t.joins):
@@ -334,12 +340,21 @@ def problems(world: World) -> list[str]:
                     break
                 if at is not None:
                     seen.add(at)
+    if out:
+        return out  # following a pose that goes round in a circle would never end
+
+    for t in world.things:
         holder = _holder(t)[1]
         if t.inside is not None and holder in by_id:
             box = by_id[holder]
             if box.contents == "unknown" and "item" in t.type:
                 out.append(f"{t.id} is inside {holder}, whose contents are said to be unknown.")
-            elif box.usableVolume and t.pose and t.pose.of == holder and not _fits(t, box.usableVolume):
+            elif (
+                (room := box.usableVolume)
+                and t.size
+                and (place := _within(by_id, t, box))
+                and not _fits(t.size, place, room)
+            ):
                 out.append(f"{t.id} does not fit in the usable volume of {holder}.")
     return out
 
@@ -348,17 +363,52 @@ def _holder(t: Thing) -> tuple[str, str]:
     return next((f, v) for f in HOLDERS if (v := getattr(t, f)) is not None)
 
 
-def _fits(t: Thing, box: UsableVolume, slack: float = 0.001) -> bool:
-    if t.pose is None or t.size is None:
-        return True  # nothing measured says otherwise
-    yaw = math.radians(t.pose.yaw)
-    across = abs(t.size.width * math.cos(yaw)) + abs(t.size.depth * math.sin(yaw))
-    along = abs(t.size.width * math.sin(yaw)) + abs(t.size.depth * math.cos(yaw))
+type Place = tuple[float, float, float, float]  # x, y, z and yaw in degrees
+
+
+def _placed(things: Mapping[str, Thing], t: Thing, frame: str | None = None) -> Place | None:
+    """Where a thing is in the frame of the thing `frame`, or on the world's axes: its pose turned and moved by each
+    frame it is measured in. None when a step has not been measured, or when the way out does not pass `frame`."""
+    if t.pose is None:
+        return None
+    x, y, z, yaw = t.pose.x, t.pose.y, t.pose.z, t.pose.yaw
+    of = t.pose.of
+    while of is not None and of != frame and of in things:
+        pose = things[of].pose
+        if pose is None:
+            return None
+        x, z = _turned(x, z, pose.yaw)
+        x, y, z, yaw, of = x + pose.x, y + pose.y, z + pose.z, yaw + pose.yaw, pose.of
+    return (x, y, z, yaw) if frame is None or of == frame else None
+
+
+def _turned(x: float, z: float, degrees: float) -> tuple[float, float]:
+    yaw = math.radians(degrees)
+    return x * math.cos(yaw) + z * math.sin(yaw), z * math.cos(yaw) - x * math.sin(yaw)
+
+
+def _within(things: Mapping[str, Thing], t: Thing, box: Thing) -> Place | None:
+    """Where a thing is in a container's frame, whichever frame it was measured in."""
+    direct = _placed(things, t, box.id)
+    if direct is not None:
+        return direct
+    a, b = _placed(things, t), _placed(things, box)
+    if a is None or b is None:
+        return None
+    x, z = _turned(a[0] - b[0], a[2] - b[2], -b[3])
+    return x, a[1] - b[1], z, a[3] - b[3]
+
+
+def _fits(size: Size, at: Place, box: UsableVolume, slack: float = 0.001) -> bool:
+    x, y, z, turn = at
+    yaw = math.radians(turn)
+    across = abs(size.width * math.cos(yaw)) + abs(size.depth * math.sin(yaw))
+    along = abs(size.width * math.sin(yaw)) + abs(size.depth * math.cos(yaw))
     return (
-        abs(t.pose.x - box.x) + across / 2 <= box.width / 2 + slack
-        and abs(t.pose.z - box.z) + along / 2 <= box.depth / 2 + slack
-        and t.pose.y >= box.y - slack
-        and t.pose.y + (t.size.height or 0) <= box.y + box.height + slack
+        abs(x - box.x) + across / 2 <= box.width / 2 + slack
+        and abs(z - box.z) + along / 2 <= box.depth / 2 + slack
+        and y >= box.y - slack
+        and y + (size.height or 0) <= box.y + box.height + slack
     )
 
 
@@ -477,19 +527,10 @@ class Graph:
         )
 
     def position(self, t: Thing) -> Vector | None:
-        """A thing's place on the world's axes: its pose turned and moved by each frame it is measured in. A part that
-        slides is taken as shut, since how open it is belongs to a playthrough."""
-        x = y = z = 0.0
-        at: Thing | None = t
-        while at is not None:
-            if at.pose is None:
-                return None
-            if at is not t:
-                yaw = math.radians(at.pose.yaw)
-                x, z = x * math.cos(yaw) + z * math.sin(yaw), z * math.cos(yaw) - x * math.sin(yaw)
-            x, y, z = x + at.pose.x, y + at.pose.y, z + at.pose.z
-            at = self.things[at.pose.of] if at.pose.of is not None and at.pose.of != self.world.id else None
-        return Vector(x=round(x, 4), y=round(y, 4), z=round(z, 4))
+        """A thing's place on the world's axes. A part that slides is taken as shut, since how open it is belongs to a
+        playthrough."""
+        at = _placed(self.things, t)
+        return None if at is None else Vector(x=round(at[0], 4), y=round(at[1], 4), z=round(at[2], 4))
 
     def contents(self, words: str) -> ThingContents:
         """The items inside a thing, however deep (a kitchen has what is in its drawers), with what stands on things."""
@@ -501,51 +542,55 @@ class Graph:
             for _, x in self.held.get(queue.pop(0), []):
                 if "item" in x.type:
                     items.append(self.ref(x.id))
-                unknown = unknown or x.contents == "unknown"
+                unknown = unknown or x.contents == "unknown" or (x.contents is None and bool(HOLLOW & set(x.type)))
                 queue.append(x.id)
         # Something found is an answer even when more may be hidden; nothing found is "empty" only if somebody looked.
         status = "known" if items else "unknown" if unknown else "empty"
         return ThingContents(thing=self.ref(t.id), status=status, items=items, complete=not unknown)
 
-    def _node(self, words: str) -> Thing:
-        """The network node to go from or to: the thing itself, or the one outside its entrance."""
+    def _nodes(self, words: str) -> set[str]:
+        """The network nodes to go from or to: the thing itself, or the ones outside its entrances."""
         t = self.find(words)
         at = t
         while True:
             if NODES & set(at.type):
-                return at
+                return {at.id}
             doors = [x for _, x in self.held.get(at.id, []) if x.opensOnto is not None]
             doors += [x for _, w in self.held.get(at.id, []) for _, x in self.held.get(w.id, []) if x.opensOnto]
             if doors:
-                return self.things[str(doors[0].opensOnto)]
+                return {str(d.opensOnto) for d in doors}
             holder = _holder(at)[1]
             if holder == self.world.id:
                 raise ValueError(f"No entrance of {self.called(t.id)} opens onto the travel network.")
             at = self.things[holder]
 
     def route(self, start: str, end: str, mode: Mode = "walking") -> Route:
-        a, b = self._node(start), self._node(end)
-        best: dict[str, float] = {a.id: 0.0}
+        starts, ends = self._nodes(start), self._nodes(end)
+        best = dict.fromkeys(starts, 0.0)
         came: dict[str, tuple[Thing, str]] = {}
-        queue: list[tuple[float, str]] = [(0.0, a.id)]
+        queue = [(0.0, id) for id in sorted(starts)]  # sorted, which is a heap: all are nought away
+        arrived: str | None = None
         while queue:
             far, at = heapq.heappop(queue)
-            if at == b.id:
+            if at in ends:
+                arrived = at
                 break
             if far > best[at]:
                 continue
             for link, to in self.ways.get(at, []):
+                if mode not in link.modes:
+                    continue  # before it is measured: a footpath nobody has measured is nothing to a car
                 total = far + self._metres(at, to)
-                if mode in link.modes and total < best.get(to, math.inf):
+                if total < best.get(to, math.inf):
                     best[to], came[to] = total, (link, at)
                     heapq.heappush(queue, (total, to))
         first, last = self.ref(self.find(start).id), self.ref(self.find(end).id)
         names = self.called(first.id), self.called(last.id)
-        if b.id not in best:
+        if arrived is None:
             why = f"There is no way from {names[0]} to {names[1]} by {mode}."
             return Route(start=first, end=last, mode=mode, found=False, metres=0, legs=[], sentence=why)
-        nodes, links = [b.id], list[Thing]()
-        while nodes[-1] != a.id:
+        nodes, links = [arrived], list[Thing]()
+        while nodes[-1] in came:
             link, before = came[nodes[-1]]
             links.append(link)
             nodes.append(before)
@@ -561,7 +606,7 @@ class Graph:
             )
             for i, link in enumerate(links)
         ]
-        metres = round(best[b.id], 1)
+        metres = round(best[arrived], 1)
         said = f"{names[0]} to {names[1]} by {mode}: {metres} m. {self._said(legs)}"
         return Route(start=first, end=last, mode=mode, found=True, metres=metres, legs=legs, sentence=said.strip())
 
@@ -656,11 +701,18 @@ def keep(db: Session, document: Mapping[str, Any]) -> Kept:
     row.name, row.description = world.name, world.description
     row.head = {"frame": world.frame.model_dump(), "size": world.size.model_dump(exclude_none=True)}
     ids = [t.id for t in world.things]
-    taken = db.execute(
-        select(IndividualThing.iri, GameWorld.name)
-        .join(GameWorld, IndividualThing.world_id == GameWorld.id)
-        .where(IndividualThing.world_id != row.id, IndividualThing.iri.in_(ids))
-    ).first()
+    taken = (
+        db.execute(
+            select(IndividualThing.iri, GameWorld.name)
+            .join(GameWorld, IndividualThing.world_id == GameWorld.id)
+            .where(IndividualThing.world_id != row.id, IndividualThing.iri.in_(ids))
+        ).first()
+        or db.execute(
+            select(PublishedThing.iri, GameWorld.name)
+            .join(GameWorld, PublishedThing.world_id == GameWorld.id)
+            .where(PublishedThing.world_id != row.id, PublishedThing.iri.in_(ids))
+        ).first()
+    )
     if taken:
         raise ValueError(f"{taken[0]} is already a thing in {taken[1]}: an id means one thing in every world.")
     concepts = _concepts(db, {t.concept for t in world.things if t.concept})
@@ -726,6 +778,8 @@ def publish(db: Session, slug: str) -> int:
     number = newest.number + 1 if newest is not None else 1
     document = write(world.model_copy(update={"revision": number}))
     db.add(WorldRevision(world_id=row.id, number=number, sha256=digest, document=document))
+    known = set(db.scalars(select(PublishedThing.iri).where(PublishedThing.world_id == row.id)))
+    db.add_all(PublishedThing(iri=t.id, world_id=row.id) for t in world.things if t.id not in known)
     db.flush()
     return number
 

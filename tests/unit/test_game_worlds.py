@@ -134,21 +134,71 @@ def test_a_one_way_road_is_followed_one_way(doc: Doc) -> None:
     assert town.route(*ends, "driving").found != town.route(*reversed(ends), "driving").found
 
 
-def test_a_turn_back_and_a_turn_right() -> None:
-    def node(id: str, x: float, z: float) -> Doc:
-        return {"id": THING + id, "type": "network-node", "inside": "urn:strata:world:t", "pose": {"x": x, "z": z}}
+def node(id: str, x: float, z: float) -> Doc:
+    return {"id": THING + id, "type": "network-node", "inside": "urn:strata:world:t", "pose": {"x": x, "z": z}}
 
-    def link(a: str, b: str) -> Doc:
-        ends = {"start": THING + a, "end": THING + b, "modes": ["walking"]}
-        return {"id": f"{THING}{a}-{b}", "type": "network-link", "inside": "urn:strata:world:t", **ends}
 
-    nodes = [node("a", 0, 0), node("b", 10, 0), node("c", 10, 10), node("d", 2, 0.5)]
-    things = [*nodes, link("a", "b"), link("b", "c"), link("b", "d")]
+def link(a: str, b: str, *modes: str) -> Doc:
+    ends = {"start": THING + a, "end": THING + b, "modes": modes or ["walking"]}
+    return {"id": f"{THING}{a}-{b}", "type": "network-link", "inside": "urn:strata:world:t", **ends}
+
+
+def small(*things: Doc) -> Graph:
     size = {"width": 50, "depth": 50}
-    town = Graph(game_worlds.read({"id": "urn:strata:world:t", "name": "T", "size": size, "things": things}))
+    return Graph(game_worlds.read({"id": "urn:strata:world:t", "name": "T", "size": size, "things": things}))
+
+
+def test_a_turn_back_and_a_turn_right() -> None:
+    nodes = [node("a", 0, 0), node("b", 10, 0), node("c", 10, 10), node("d", 2, 0.5)]
+    town = small(*nodes, link("a", "b"), link("b", "c"), link("b", "d"))
     assert [leg.turn for leg in town.route("a", "c").legs] == ["start", "right"]
     assert [leg.turn for leg in town.route("a", "d").legs] == ["start", "back"]
     assert "Turn back along the footpath" in town.route("a", "d").sentence
+
+
+def test_the_nearest_of_several_entrances_is_used_in_any_order() -> None:
+    def door(at: str) -> Doc:
+        return {"id": f"{THING}door-{at}", "type": "doorway", "partOf": THING + "hall", "opensOnto": THING + at}
+
+    hall = {"id": THING + "hall", "type": "building", "inside": "urn:strata:world:t"}
+    ways = [node("alone", 0, 0), node("far", 0, 9), node("near", 0, 5), node("shop", 0, 1)]
+    ways += [link("far", "near"), link("near", "shop")]
+    doors = [door("alone"), door("far"), door("near")]
+    for order in (doors, doors[::-1]):
+        town = small(hall, *order, *ways)
+        assert town.route("hall", "shop").metres == 4
+        assert town.route("shop", "hall").metres == 4
+
+
+def test_a_link_for_others_need_not_be_measured() -> None:
+    unmeasured = {**node("c", 0, 0), "pose": None}
+    town = small(node("a", 0, 0), node("b", 3, 0), unmeasured, link("a", "c"), link("a", "b", "driving"))
+    assert town.route("a", "b", "driving").metres == 3
+    with pytest.raises(ValueError, match="has no pose"):
+        town.route("a", "c")
+
+
+def test_a_box_nobody_has_looked_in_leaves_a_room_unknown() -> None:
+    room = {"id": THING + "room", "type": "room", "inside": "urn:strata:world:t", "contents": "known"}
+    box = {"id": THING + "box", "type": "container", "inside": THING + "room"}
+    wall = {"id": THING + "wall", "type": "part", "partOf": THING + "room"}
+    assert small(room, wall).contents("room").status == "empty"
+    looked = small(room, wall, box).contents("room")
+    assert (looked.status, looked.complete) == ("unknown", False)
+
+
+def test_an_item_fits_or_not_whichever_frame_it_is_measured_in() -> None:
+    chest = {"id": THING + "chest", "type": "container", "inside": "urn:strata:world:t"}
+    chest |= {"pose": {"x": 10, "y": 1, "z": 5, "yaw": 90}, "usableVolume": {"width": 2, "height": 1, "depth": 0.5}}
+    # Along the chest's own x, which its quarter turn points along the world's -z.
+    rod = {"id": THING + "rod", "type": "item", "inside": THING + "chest", "size": {"width": 1.8, "depth": 0.1}}
+    small(chest, {**rod, "pose": {"of": THING + "chest"}})
+    small(chest, {**rod, "pose": {"x": 10, "y": 1, "z": 5, "yaw": 90}})
+    for pose in ({"of": THING + "chest", "yaw": 90}, {"x": 10, "y": 1, "z": 5}, {"x": 10, "y": 1, "z": 5.3, "yaw": 90}):
+        with pytest.raises(ValueError, match="does not fit"):
+            small(chest, {**rod, "pose": pose})
+    del chest["pose"]
+    small(chest, {**rod, "pose": {"x": 10}})  # nobody has said where the chest is
 
 
 def test_a_name_must_mean_one_thing(town: Graph) -> None:
@@ -181,6 +231,11 @@ FORK, DRAWER, LINK = "fork-7841", "drawer-4201", "link-road-1"
         (put(FORK, on=THING + "table-4201"), "needs one of .* and has 2"),
         (drop(DRAWER), "drawer-4201, which is not there"),
         (put(FORK, pose={"of": THING + DRAWER, "x": 2, "y": 0.6}), "does not fit in the usable volume"),
+        (put(FORK, pose={"x": 2, "y": 0.6}), "does not fit in the usable volume"),  # the same, on the world's axes
+        (put(FORK, modes=["walking"]), "described as a way to travel, but is not a network link"),
+        (put(FORK, start=THING + "nowhere"), "described as a way to travel, but is not a network link"),
+        (lambda d: d["things"].__setitem__(3, None), "document: thing 3: Input should be"),
+        (lambda d: d.update(id="urn:strata:world:" + "a" * 61), "id: String should have at most 77 characters"),
         (put(DRAWER, contents="unknown"), "whose contents are said to be unknown"),
         (put("cabinet-4201", inside=THING + FORK), "is inside itself"),
         (put("bldg-bakery", pose={"of": THING + "room-bakery-bakery-floor"}), "is placed by its own pose"),
@@ -264,6 +319,18 @@ def test_an_id_is_one_thing_in_every_world(db_session: Session, doc: Doc) -> Non
         game_worlds.keep(
             db_session, json.loads(json.dumps(doc).replace("urn:strata:world:market-town", "urn:strata:world:b"))
         )
+
+
+def test_a_published_id_stays_its_worlds_when_the_thing_goes(db_session: Session, doc: Doc) -> None:
+    game_worlds.keep(db_session, doc)
+    game_worlds.publish(db_session, "market-town")
+    fork = thing(doc, "fork-7842")
+    game_worlds.keep(db_session, {**doc, "things": [t for t in doc["things"] if t is not fork]})
+    other = {"id": "urn:strata:world:b", "name": "B", "size": {"width": 1, "depth": 1}}
+    with pytest.raises(ValueError, match="fork-7842 is already a thing in Market Town"):
+        game_worlds.keep(db_session, {**other, "things": [{**fork, "inside": other["id"], "pose": None}]})
+    assert game_worlds.keep(db_session, doc).added == 1
+    assert game_worlds.publish(db_session, "market-town") == 1
 
 
 def run(capsys: pytest.CaptureFixture[str], *args: str) -> tuple[int, str]:

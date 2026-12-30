@@ -15,7 +15,7 @@ The words are the headings of the [`world` glossary](https://github.com/jburnham
 - `individual_things` holds the **draft**, one row a thing. An import replaces the draft and keeps the row of everything still in it.
 - `world_revisions` holds each **published** world whole. A revision never changes, so a game that names one always gets the same world. Publishing a draft that has not changed gives the same number again.
 - Questions and documents come from the newest revision unless another is asked for; the draft is only seen with `export --draft`.
-- An id means one thing in every world, for good: strata-game's saved play refers to it.
+- An id means one thing in every world, for good: strata-game's saved play refers to it. Once published it stays its world's, even when the thing is taken out.
 
 `game-worlds/market-town.jsonld` is Market World's town as strata-game had it, for the first import and the tests. Once a world is imported the database is where it is edited, and that file is not kept in step.
 
@@ -55,8 +55,8 @@ An import is all or nothing, and names the thing at fault: an id used twice, a t
 ## Questions
 
 - **Where is it?** `fork-7841`: in the drawer, part of Oak Cutlery Cabinet, in Kitchen, in 42 Market Row, on the plot, part of Market Square, part of Market Town. With its place on the world's axes, taking every drawer as shut.
-- **What is in it?** Everything inside, however deep, with `known`, `empty` or `unknown`, and `complete` when nothing in there is left unsaid.
-- **How do I get there?** The shortest way over the links that a walker or a driver may use, from the node outside one entrance to the node outside the other, with distances and turns.
+- **What is in it?** Everything inside, however deep, with `known`, `empty` or `unknown`, and `complete` when nothing in there is left unsaid. A container, compartment, room or building whose `contents` are left out counts as not looked in.
+- **How do I get there?** The shortest way over the links that a walker or a driver may use, from the nodes outside one's entrances to those outside the other's, with distances and turns.
 
 The answers are about the world as published. strata-game adds what a player has moved.
 

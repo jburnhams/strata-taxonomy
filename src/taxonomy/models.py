@@ -362,3 +362,13 @@ class WorldRevision(Base):
     published: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True), default_factory=lambda: datetime.datetime.now(datetime.UTC)
     )
+
+
+class PublishedThing(Base):
+    """An id some revision has used, and whose world it is. It stays when the thing leaves the draft: a saved game may
+    still name it, so no other world may have it."""
+
+    __tablename__ = "published_things"
+
+    iri: Mapped[str] = mapped_column(String(160), primary_key=True)
+    world_id: Mapped[int] = mapped_column(ForeignKey("game_worlds.id"), index=True)

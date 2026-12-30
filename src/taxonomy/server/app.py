@@ -80,6 +80,10 @@ Revision = Annotated[int | None, Query(ge=1)]
 COMMIT = web.source_commit(__file__)  # None when installed from a wheel
 
 
+class JsonLd(JSONResponse):
+    media_type = "application/ld+json"
+
+
 def create_app() -> FastAPI:
     app = web.base_app("strata-taxonomy", __version__, settings.SETTINGS, commit=COMMIT)
     # A refused search is a ValueError (400) and a missing entry a KeyError (404): no try/except in the routes.
@@ -283,10 +287,10 @@ def create_app() -> FastAPI:
         return game_worlds.summaries(s)
 
     # Sent as stored: a revision was checked before it was published, and is the same bytes to everyone.
-    @app.get("/api/v1/game-worlds/{slug}/document", response_class=JSONResponse)
+    @app.get("/api/v1/game-worlds/{slug}/document", response_class=JsonLd)
     def get_game_world(slug: str, s: DbSession, revision: Revision = None) -> Response:
         found = game_worlds.published(s, slug, revision)
-        return JSONResponse(found.document, media_type="application/ld+json")
+        return JsonLd(found.document)
 
     @app.get("/api/v1/game-worlds/{slug}/where")
     def get_where(slug: str, thing: ThingName, s: DbSession, revision: Revision = None) -> game_worlds.Whereabouts:
