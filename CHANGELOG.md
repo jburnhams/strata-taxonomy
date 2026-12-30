@@ -2,6 +2,16 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
+## 2026-12-30: Market Town's shops as they are now
+
+**The next revision of Market Town.** strata-game is about to read the town from here, and its shops gained eight things
+after the town was first published.
+
+- `game-worlds/market-town.jsonld`: 290 things. A loaf, two cakes, a bell, a flour sack and a cooling rack in the bakery, a
+  jar and a ladle in the Potion Shop, the bread shelf's model and its three shelves, and two loaves in their own colours.
+- `src/taxonomy/game_worlds.py`: an import also finds a concept by its other names, as any app asking for it does.
+- `tests/unit/test_game_worlds.py`: that. `docs/game-worlds.md` follows.
+
 ## 2026-12-30: the Potion Shop's room fits its building
 
 **The room was 7.4 m wide in a building of 7.0 m.** The owner chose to correct it before the town is first published, since a published world revision never changes.

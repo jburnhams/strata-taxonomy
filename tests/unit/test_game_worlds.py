@@ -18,7 +18,7 @@ from strata_python.clients.taxonomy import TaxonomyClient
 
 from taxonomy import cli, db, game_worlds
 from taxonomy.game_worlds import THING, Graph, UsableVolume, World
-from taxonomy.models import Concept, GameWorld
+from taxonomy.models import Concept, ConceptName, GameWorld
 from taxonomy.server.app import create_app
 
 FILE = Path(__file__).parents[2] / "game-worlds" / "market-town.jsonld"
@@ -285,6 +285,16 @@ def test_many_faults_are_counted(doc: Doc) -> None:
         game_worlds.read(doc)
     with pytest.raises(ValueError, match=r"not a game world document.*\(and \d+ more\)"):
         game_worlds.read({"things": []})
+
+
+def test_an_import_finds_a_concept_by_its_other_names(db_session: Session, doc: Doc) -> None:
+    chime = Concept(name="hand bell")
+    chime.names.append(ConceptName(text="bell", source="added"))
+    db_session.add(chime)
+    db_session.commit()
+    assert "bell" not in game_worlds.keep(db_session, doc).no_concept
+    row = db_session.query(GameWorld).one()
+    assert {t.concept_id for t in row.things if t.name == "Counter Bell"} == {chime.id}
 
 
 def test_an_import_keeps_the_rows_still_there(db_session: Session, doc: Doc) -> None:
