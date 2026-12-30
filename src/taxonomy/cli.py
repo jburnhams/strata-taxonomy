@@ -259,16 +259,6 @@ def cmd_seed_cargo(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_seed_town(args: argparse.Namespace) -> int:
-    with db.session() as s:
-        report = world.seed_town(s, create_missing=not args.no_create, source=args.source)
-    print(
-        f"seeded town: {report.matched} matched, {report.updated} updated, "
-        f"{report.parts_added} parts added, {len(report.skipped)} skipped"
-    )
-    return 0
-
-
 def cmd_game_world(args: argparse.Namespace) -> int:
     with db.session() as s:
         if args.do == "list":
@@ -533,10 +523,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     sc.add_argument("--no-create", action="store_true", help="only update concepts that already exist")
     sc.add_argument("--source", default="curated cargo", help="provenance label stored on seeded rows")
     sc.set_defaults(fn=said(cmd_seed_cargo))
-    st = sub.add_parser("seed-town", help="seed the everyday things and rooms a game world has and the pictures do not")
-    st.add_argument("--no-create", action="store_true", help="only update concepts that already exist")
-    st.add_argument("--source", default="curated town", help="provenance label stored on seeded rows")
-    st.set_defaults(fn=said(cmd_seed_town))
     wd = sub.add_parser("world", help="seed or export concept-level physical and behavioural world facts")
     wacts = wd.add_subparsers(dest="do", required=True)
     ws = wacts.add_parser("seed-sizes", help="seed dimensions and masses from a sizes.txt file")

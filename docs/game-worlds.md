@@ -17,7 +17,7 @@ The words are the headings of the [`world` glossary](https://github.com/jburnham
 - Questions and documents come from the newest revision unless another is asked for; the draft is only seen with `export --draft`.
 - An id means one thing in every world, for good: strata-game's saved play refers to it. Once published it stays its world's, even when the thing is taken out.
 
-`game-worlds/market-town.jsonld` is Market World's town as strata-game had it, for the first import and the tests. Once a world is imported the database is where it is edited, and that file is only brought up to date when strata-game has things to hand over, as it did for revision 2. `taxonomy seed-town` adds the concepts the town needs and the pictures do not have.
+`game-worlds/market-town.jsonld` is Market World's town as strata-game had it, for the first import and the tests. Once a world is imported the database is where it is edited, and that file is only brought up to date when strata-game has things to hand over, as it did for revision 2.
 
 ## The document
 

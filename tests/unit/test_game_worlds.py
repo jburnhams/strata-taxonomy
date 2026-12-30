@@ -17,7 +17,6 @@ from sqlalchemy.orm import Session
 from strata_python.clients.taxonomy import TaxonomyClient
 
 from taxonomy import cli, db, game_worlds
-from taxonomy import world as world_facts
 from taxonomy.game_worlds import THING, Graph, UsableVolume, World
 from taxonomy.models import Concept, ConceptName, GameWorld
 from taxonomy.server.app import create_app
@@ -288,19 +287,14 @@ def test_many_faults_are_counted(doc: Doc) -> None:
         game_worlds.read({"things": []})
 
 
-def test_seeding_the_town_gives_its_things_a_concept(db_session: Session, doc: Doc) -> None:
+def test_an_import_finds_a_concept_by_its_other_names(db_session: Session, doc: Doc) -> None:
     chime = Concept(name="hand bell")
     chime.names.append(ConceptName(text="bell", source="added"))
     db_session.add(chime)
     db_session.commit()
-    before = set(game_worlds.keep(db_session, doc).no_concept)
-    assert "bell" not in before  # found by its other name
-    report = world_facts.seed_town(db_session)
-    assert report.skipped == []
-    seeded = {n.replace(" ", "_") for n in (*world_facts.TOWN_WORLD_FACTS, *world_facts.TOWN_ROOMS)}
-    assert seeded <= before  # each is there because the town has one
-    assert set(game_worlds.keep(db_session, doc).no_concept) == before - seeded
-    assert world_facts.seed_town(db_session).updated == 0
+    assert "bell" not in game_worlds.keep(db_session, doc).no_concept
+    row = db_session.query(GameWorld).one()
+    assert {t.concept_id for t in row.things if t.name == "Counter Bell"} == {chime.id}
 
 
 def test_an_import_keeps_the_rows_still_there(db_session: Session, doc: Doc) -> None:

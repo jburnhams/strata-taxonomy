@@ -5,7 +5,7 @@ from pathlib import Path
 from sample_checkout import edit
 from strata_python.testing import CliResult
 
-from taxonomy import settings, world
+from taxonomy import settings
 
 Cli = Callable[..., CliResult]  # the `cli` fixture (tests/integration/conftest.py)
 
@@ -60,7 +60,3 @@ def test_world_seed_and_export_cli(cli: Cli, repo: Path, tmp_path: Path):
 
 def test_seed_cargo_cli(cli: Cli):
     assert "seeded cargo:" in cli("seed-cargo", "--no-create").out
-
-
-def test_seed_town_cli(cli: Cli):
-    assert f"seeded town: {len(world.TOWN_WORLD_FACTS)} matched" in cli("seed-town").out
