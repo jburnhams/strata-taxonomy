@@ -20,6 +20,10 @@ Why the files stay: agents working in the cloud, the validators of other reposit
 
 An app with assets (Etch's pictures, 3D models and sounds) keeps only a concept's id beside each one. The names, variants, meaning, resolved WordNet `kind_of` hypernyms and description are here (`concepts.py`), along with concept-level world facts (`world.py`: typical dimensions, mass, shape/surface hints, typical materials, usual colours, affordances including `holdable`, `wear_slot`, natural `actions`, possible `states`, structural parts with `joint`, and canonical sound actions, keeping `basis` and `source` and leaving unknowns `None`). Canonical colour names, hex values and spelling aliases live in `colouring.py` (`GET /api/v1/colours`), and completeness checks live in `world.gaps()` (`GET /api/v1/world/gaps`, `taxonomy world check --strict`). A concept's variants are asset tags, not concepts of their own. The catalogue's rows come in with each import; the rest (flags, maps, models' things) apps add over `/api/v1/concepts`. `taxonomy world export` and `taxonomy world import` round-trip `data/world/physical.csv` and `parts.csv`, and full `taxonomy import` reads them when present. A material is a concept too, with a `material_family` and density in its world facts (`materials.py`; `taxonomy seed-materials` adds the basic and architectural ones, and `taxonomy seed-buildings` seeds curated building dimensions, materials and structural parts); what a thing can plausibly be made of comes from its `typical_materials` and its parts' (`/api/v1/concepts/{id}/materials`). What a material looks like is an asset, and is Etch's.
 
+## Game worlds
+
+A made-up world's layout and exact sizes, from a town to a fork, kept apart from facts about the real world and exchanged as JSON-LD (`game_worlds.py`): [game-worlds.md](game-worlds.md).
+
 ## Import and export
 
 `grammar.py` splits a Markdown file into entries and the prose between them, and a list into rows, and refuses a file it could not write back byte for byte. `checkout.py` moves them to and from the database. An import is all or nothing.
@@ -41,5 +45,4 @@ Today in the repository's files. They will be written here, with the files as a 
 ## Left open on purpose
 
 - **What an entry is.** Decided on 2026-12-24: outside sources supply definitions and identifiers first, and links use published relations, tried on 44 agents terms before anything else ([master-plan.md](master-plan.md)). On 2026-12-26 the owner set the four-app split with `strata-taxonomy` owning the concept-level world model (`world.py`), `strata-etch` owning approved 2D/3D/sound assets, `strata-game` owning interactive `ignifx` (Babylon Lite + Havok + Rapier 2D) playgrounds, and `flashtap` reading live from `strata-taxonomy` and `strata-etch` (offline Worker player on hold). Still open: whether a word, its meanings and the things in the world are separate records, and whether a domain is more than a tag. The tables above are meant to be added to, not replaced, by the answer.
-- **Game worlds.** Decided on 2026-12-29 that a fictional world's layout and dimensions are kept here, apart from real-world facts ([master-plan.md](master-plan.md#the-four-app-architecture-and-world-model-2026-12-26)). Its tables are still to be designed.
 - **The look.** The palette is the template's.

@@ -11,6 +11,7 @@ Each model change comes with a reviewed revision: `uv run strata-db revision -m 
 and on the shared Postgres; see strata-python's README, "Database"."""
 
 import datetime
+from typing import Any
 
 from sqlalchemy import (
     JSON,
@@ -312,3 +313,52 @@ class ConceptEmbedding(Base):
     model: Mapped[str] = mapped_column(String(120), index=True)
     text: Mapped[str] = mapped_column(Text)
     vector: Mapped[list[float]] = mapped_column(Vector())
+
+
+class GameWorld(Base):
+    """A made-up place (`game_worlds.py`). Its things are the draft being worked on; what games read are its revisions.
+    Kept apart from `ConceptWorld`, which says what is usual for a kind of thing in the real world."""
+
+    __tablename__ = "game_worlds"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, init=False)
+    slug: Mapped[str] = mapped_column(String(60), unique=True)  # market-town
+    name: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(Text, default="")
+    head: Mapped[dict[str, Any]] = mapped_column(JSON, default_factory=dict[str, Any])  # its coordinate frame and size
+    things: Mapped[list["IndividualThing"]] = relationship(
+        cascade="all, delete-orphan", order_by="IndividualThing.position", default_factory=list
+    )
+
+
+class IndividualThing(Base):
+    """One thing in a world's draft, from a town to a fork. `facts` is all that is said of it, as the document has it;
+    the columns are read out of it on import so they can be queried."""
+
+    __tablename__ = "individual_things"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, init=False)
+    iri: Mapped[str] = mapped_column(String(160), unique=True)  # one thing in every world, so unique in all of them
+    kind: Mapped[str] = mapped_column(String(40), index=True)  # a term of the `world` glossary
+    name: Mapped[str] = mapped_column(String(200))
+    position: Mapped[int] = mapped_column(Integer)
+    facts: Mapped[dict[str, Any]] = mapped_column(JSON)
+    concept_id: Mapped[int | None] = mapped_column(ForeignKey("concepts.id"), default=None, index=True)
+    world_id: Mapped[int] = mapped_column(ForeignKey("game_worlds.id", ondelete="CASCADE"), index=True, init=False)
+
+
+class WorldRevision(Base):
+    """A world as it was published: the whole document, never changed, so a game that names a revision always gets the
+    same world. `sha256` is of what it says, to tell whether the draft has moved on."""
+
+    __tablename__ = "world_revisions"
+    __table_args__ = (UniqueConstraint("world_id", "number"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, init=False)
+    world_id: Mapped[int] = mapped_column(ForeignKey("game_worlds.id", ondelete="CASCADE"), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64))
+    document: Mapped[dict[str, Any]] = mapped_column(JSON)
+    published: Mapped[datetime.datetime] = mapped_column(
+        DateTime(timezone=True), default_factory=lambda: datetime.datetime.now(datetime.UTC)
+    )
