@@ -747,7 +747,9 @@ def keep(db: Session, document: Mapping[str, Any]) -> Kept:
 
 def _concepts(db: Session, wanted: Iterable[str]) -> dict[str, int]:
     """The id of each concept a world names, following a merge. A concept's name is its slug with the spaces put back;
-    one that no concept has as its own name may be another name of one ("plant pot"), as any app asking for it finds."""
+    one that no concept has as its own name may be another name of one ("plant pot"). The concept's own name comes
+    first here, unlike in `concepts.named`, which apps look names up with: a document gives the name itself, not a word
+    somebody typed."""
     names = {w.removeprefix(CONCEPT).replace("_", " "): w for w in wanted}
     rows = db.execute(
         select(Concept.name, func.coalesce(Concept.merged_into, Concept.id)).where(Concept.name.in_(names))
