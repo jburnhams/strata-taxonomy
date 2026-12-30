@@ -17,6 +17,7 @@ Newest first, grouped by day. One entry per change, in the same commit or PR as 
 - `game-worlds/market-town.jsonld`: **new**. 282 things, converted from strata-game's data, for the first import.
 - `docs/game-worlds.md`: **new**, the form and the reasons. `README.md`, `AGENTS.md`, `docs/overview.md`,
   `docs/implementation-plan.md`: follow, and `AGENTS.md` says what no output from the word lookup means.
+- `pyproject.toml`, `uv.lock`: strata-python 1.11.3, the first release whose taxonomy client asks about game worlds.
 - `tests/unit/test_game_worlds.py`: **new**. rdflib (a new development dependency) reads the document as a program that knows
   nothing of this app, and finds the six forks.
 
