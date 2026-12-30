@@ -16,6 +16,7 @@ hierarchy instead of the typed `category` and `subject_group`, which spell one t
 - `src/taxonomy/server/app.py`: `GET /api/v1/categories`, and new concepts are placed at start and every hour.
 - `src/taxonomy/cli.py`: `taxonomy categorise [--all] [--dry-run] [--check]`.
 - `src/taxonomy/models.py`, **new** `migrations/20261230_57f3d935a05c_concept_category_nodes.py`: `node`, `node_by`.
+- `pyproject.toml`, `uv.lock`: strata-python 1.16.1, whose client reads the tree.
 - **new** `tests/unit/test_categories.py`; `README.md`, `web/openapi.json`, `web/src/api.generated.ts` follow.
 
 ## 2026-12-30: concepts filled in from outside sources
