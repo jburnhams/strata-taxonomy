@@ -198,6 +198,31 @@ def test_what_cannot_be_switched_or_read(db_session: Session, repo: Path, tmp_pa
         master.import_provenance(db_session, tmp_path / "research")
 
 
+def test_giving_a_list_back_moves_its_version(held: Session, repo: Path):
+    _edit(held, master.WordEdit(id="pig", fields={"tier": "1"}))
+    edited = wordlists.read(held, LIST).version
+    master.switch(held, LIST, False, force=True)
+    checkout.import_checkout(held, repo)
+    assert _items(held)["pig"].fields["tier"] == "0"
+    assert wordlists.read(held, LIST).version != edited
+
+
+def test_undo_takes_away_phonics_that_were_not_there(held: Session):
+    done = _edit(held, master.WordEdit(id="pig", phonics={"onset": "p"}))
+    version = wordlists.read(held, LIST).version
+    master.undo(held, LIST, done.batch or 0, master.Undo(version=version, who="A", why="x"))
+    assert _items(held)["pig"].phonics is None
+
+
+def test_a_list_without_status_takes_no_new_words(db_session: Session, repo: Path):
+    (repo / "domains" / "voice").rename(repo / "domains" / "learning")
+    (repo / PATH).write_text("id,word\npig,pig\n", encoding="utf8")
+    checkout.import_checkout(db_session, repo)
+    master.switch(db_session, LIST)
+    with pytest.raises(ValueError, match="no status column"):
+        _edit(db_session, master.WordEdit(id="hog", fields={"word": "hog"}))
+
+
 def test_the_commands(db_env: str, repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]):
     (repo / "domains" / "voice").rename(repo / "domains" / "learning")
     (repo / PATH).write_text(ROWS, encoding="utf8")

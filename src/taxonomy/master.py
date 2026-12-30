@@ -110,6 +110,10 @@ NEEDED = {
 LEVELS = ("1", "2", "3")
 
 
+def _ids(cell: str) -> list[str]:
+    return [i for i in re.split(r"[|,;\s]+", cell) if i]
+
+
 def _problems(db: Session, rows: Mapping[str, Mapping[str, str]], name: str) -> set[str]:
     """What is wrong with a list, by the rules of its README in taxonomies."""
     out: set[str] = set()
@@ -132,18 +136,19 @@ def _problems(db: Session, rows: Mapping[str, Mapping[str, str]], name: str) -> 
             out.add(f"{key}: level is 1, 2 or 3.")
         if not pictures or row.get("status") == "deprecated":
             continue
-        for text in [row.get("word", ""), *row.get("aliases", "").split("|")]:
+        aliases = re.split(r"[|,;]", row.get("aliases", ""))  # the README's "|", and what the import reads
+        for text in [row.get("word", ""), *(a.strip() for a in aliases)]:
             if text and taken.setdefault(text.lower(), key) != key:
                 out.add(f"{text!r} names two words, {taken[text.lower()]} and {key}.")
         if row.get("tier") not in ("0", "1", "2", "3"):
             out.add(f"{key}: tier is 0, 1, 2 or 3.")
         if row.get("picture_ref") not in drawn:
             out.add(f"{key}: there is no picture called {row.get('picture_ref', '')!r}.")
-        confused = [c for c in row.get("related_confusables", "").split("|") if c]
+        confused = _ids(row.get("related_confusables", ""))
         if confused and not row.get("differs"):
             out.add(f"{key}: say in `differs` how it is told from the words it is confused with.")
         for other in confused:
-            if key not in rows.get(other, {}).get("related_confusables", "").split("|"):
+            if key not in _ids(rows.get(other, {}).get("related_confusables", "")):
                 out.add(f"{key} is confusable with {other}, which does not say so back.")
     return out
 
@@ -191,12 +196,16 @@ def _apply(db: Session, name: str, asked: Edit) -> Edited:
         old = entries.get(word.id)
         if old is None and not SLUG.fullmatch(word.id):
             raise ValueError(f"{word.id!r} is not an id: lower case letters and digits, joined by hyphens.")
+        if old is None and "status" not in columns:  # an undo could only deprecate it
+            raise ValueError(f"{name} has no status column, so no word can be added to it: it could not be undone.")
         source = held.get(word.id)
         data = dict(source.data) if source else {}
         was = None if old is None else _state(rows[word.id], data)
         merged = {**rows.get(word.id, {}), "id": word.id, **word.fields}
         row = {c: merged[c] for c in columns if merged.get(c)}
         data |= {k: v for k in SOURCED if (v := getattr(word, k)) is not None}
+        if data.get("phonics") == {}:  # none, as before an edit that gave some
+            del data["phonics"]
         after = _state(row, data)
         if after == was:
             continue

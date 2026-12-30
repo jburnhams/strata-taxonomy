@@ -282,6 +282,9 @@ def _import_file(db: Session, domain: Domain, path: Path, rel: str) -> ImportedF
     if twice:
         raise ValueError(f"these identifiers are used more than once: {', '.join(twice)}")
     report = _update(file, entries)
+    # A list given back after edits can return to the published text, whose hash it already has: its version must move.
+    if file.revision and (report.added or report.changed or report.removed):
+        file.revision += 1
     file.prose = prose
     if file.sha256 != _sha(text):
         file.sha256, file.changed = _sha(text), datetime.datetime.now(datetime.UTC)
