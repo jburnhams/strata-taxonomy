@@ -1,0 +1,172 @@
+"""Word lists written here: switched once, edited with rules, a record and an undo, and published as a copy."""
+
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sample_checkout import write_meanings
+from sqlalchemy.orm import Session
+
+from taxonomy import checkout, cli, db, master, wordlists, words
+
+LIST = "picture-words"
+PATH = "domains/learning/wordlists/picture-words.csv"
+ROWS = (
+    "id,word,aliases,category,related_confusables,differs,tier,picture_ref,status\n"
+    "pig,pig,,animal,,,0,pig,candidate\n"
+    "hog,hog,,animal,,,1,pig,candidate\n"
+)
+
+
+@pytest.fixture
+def held(db_session: Session, repo: Path) -> Session:
+    (repo / "domains" / "voice").rename(repo / "domains" / "learning")
+    write_meanings(repo)
+    (repo / PATH).write_text(ROWS, encoding="utf8")
+    checkout.import_checkout(db_session, repo)
+    master.switch(db_session, LIST)
+    return db_session
+
+
+def _edit(s: Session, *words_: master.WordEdit) -> master.Edited:
+    version = wordlists.read(s, LIST).version
+    return master.edit(s, LIST, master.Edit(version=version, who="A", why="test", words=list(words_)))
+
+
+def _items(s: Session) -> dict[str, wordlists.ListItem]:
+    return {i.id: i for i in wordlists.read(s, LIST).items}
+
+
+def test_an_edit_is_served_recorded_published_and_kept_by_an_import(held: Session, repo: Path):
+    before = wordlists.read(held, LIST).version
+    assert [w.word for w in words.search(held, listed=LIST).items] == ["hog", "pig"]
+    done = _edit(
+        held,
+        master.WordEdit(id="boar", fields={"word": "boar", "category": "animal", "tier": "2", "picture_ref": "pig"}),
+        master.WordEdit(id="pig", fields={"tier": "1"}, skills=["english.oral.x"], sources=[{"framework": "f"}]),
+    )
+    assert done.words == ["boar", "pig"]
+    assert done.version != before
+    assert _items(held)["pig"].fields["tier"] == "1"
+    assert _items(held)["pig"].skills == ["english.oral.x"]
+    assert "boar" in [w.word for w in words.search(held, listed=LIST).items]
+    assert {(c.id, c.before is None) for c in master.changes(held, LIST)} == {("boar", True), ("pig", False)}
+
+    checkout.import_checkout(held, repo)  # the checkout still has the old file
+    assert "boar" in _items(held)
+    checkout.export_checkout(held, repo, ["learning"])
+    assert "boar,boar,,animal,,,2,pig,\n" in (repo / PATH).read_text(encoding="utf8")
+
+    version = wordlists.read(held, LIST).version
+    master.undo(held, LIST, done.batch or 0, master.Undo(version=version, who="A", why="no"))
+    assert _items(held)["pig"].fields["tier"] == "0"
+    assert _items(held)["pig"].skills == []
+    assert _items(held)["boar"].status == "deprecated"
+
+
+def test_a_pair_of_confusable_words_changes_together_and_no_change_is_no_edit(held: Session):
+    with pytest.raises(ValueError, match="does not say so back"):
+        _edit(held, master.WordEdit(id="pig", fields={"related_confusables": "hog", "differs": "pink"}))
+    assert "related_confusables" not in _items(held)["pig"].fields
+    done = _edit(
+        held,
+        master.WordEdit(id="pig", fields={"related_confusables": "hog", "differs": "pink"}),
+        master.WordEdit(id="hog", fields={"related_confusables": "pig", "differs": "hairy"}),
+    )
+    assert done.batch
+    assert _edit(held, master.WordEdit(id="pig", fields={"tier": "0"})).batch is None
+
+
+@pytest.mark.parametrize(
+    ("word", "said"),
+    [
+        (master.WordEdit(id="pig", fields={"tier": "9"}), "tier is 0"),
+        (master.WordEdit(id="pig", fields={"word": "hog"}), "names two words"),
+        (master.WordEdit(id="pig", fields={"picture_ref": "yak"}), "no picture called"),
+        (master.WordEdit(id="pig", fields={"status": "gone"}), "status is one of"),
+        (master.WordEdit(id="pig", fields={"word": ""}), "a word is needed"),
+        (master.WordEdit(id="pig", fields={"size": "1"}), "no column size"),
+        (master.WordEdit(id="pig", fields={"id": "sow"}), "never changes"),
+        (master.WordEdit(id="Big Pig"), "is not an id"),
+    ],
+)
+def test_a_wrong_edit_is_refused_whole(held: Session, word: master.WordEdit, said: str):
+    with pytest.raises(ValueError, match=said):
+        _edit(held, word)
+    assert _items(held)["pig"].fields["tier"] == "0"
+    assert master.changes(held, LIST) == []
+
+
+def test_refusals(held: Session, repo: Path):
+    stale = master.Edit(version="old", who="A", why="x", words=[master.WordEdit(id="pig")])
+    with pytest.raises(ValueError, match="has changed since"):
+        master.edit(held, LIST, stale)
+    with pytest.raises(KeyError):
+        master.switch(held, "nothing")
+    with pytest.raises(KeyError):
+        master.undo(held, LIST, 99, master.Undo(version="v", who="A", why="x"))
+    first = _edit(held, master.WordEdit(id="pig", fields={"tier": "1"}))
+    _edit(held, master.WordEdit(id="pig", fields={"tier": "2"}))
+    with pytest.raises(ValueError, match="Edited again"):
+        master.undo(held, LIST, first.batch or 0, master.Undo(version="v", who="A", why="x"))
+    with pytest.raises(ValueError, match="not published"):
+        master.switch(held, LIST, False)
+    master.switch(held, LIST, False, force=True)
+    with pytest.raises(ValueError, match="switch it first"):
+        _edit(held, master.WordEdit(id="pig", fields={"tier": "0"}))
+
+
+def _research(tmp_path: Path, skills: list[str]) -> Path:
+    folder = tmp_path / "research" / "curriculum" / "wordlists"
+    folder.mkdir(parents=True, exist_ok=True)
+    data = {"wordlist": LIST, "words": [{"id": "pig", "sources": [{"framework": "f"}], "skills": skills}]}
+    (folder / f"{LIST}-provenance.json").write_text(json.dumps(data), encoding="utf8")
+    return tmp_path / "research"
+
+
+def test_provenance_is_taken_in_once_and_replaced_only_when_asked(held: Session, tmp_path: Path):
+    assert master.import_provenance(held, _research(tmp_path, ["a"])) == {LIST: 1}
+    assert master.import_provenance(held, _research(tmp_path, ["b"])) == {LIST: 0}
+    assert _items(held)["pig"].skills == ["a"]
+    assert master.import_provenance(held, _research(tmp_path, ["b"]), replace=True) == {LIST: 1}
+    assert _items(held)["pig"].skills == ["b"]
+    with pytest.raises(ValueError, match="not a checkout"):
+        master.import_provenance(held, tmp_path)
+
+
+def test_the_routes(client: TestClient, repo: Path):
+    (repo / "domains" / "voice").rename(repo / "domains" / "learning")
+    (repo / PATH).write_text(ROWS, encoding="utf8")
+    with db.session() as s:
+        checkout.import_checkout(s, repo)
+        master.switch(s, LIST)
+    url = f"/api/lists/{LIST}"
+    body = {"version": client.get(f"/api/v1/lists/{LIST}").json()["version"], "who": "A", "why": "x"}
+    edited = client.post(f"{url}/changes", json=body | {"words": [{"id": "pig", "fields": {"tier": "1"}}]})
+    assert edited.status_code == 200, edited.text
+    assert client.get(f"{url}/changes").json()[0]["id"] == "pig"
+    undone = client.post(
+        f"{url}/changes/{edited.json()['batch']}/undo", json=body | {"version": edited.json()["version"]}
+    )
+    assert undone.status_code == 200, undone.text
+
+
+def test_the_commands(db_env: str, repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    (repo / "domains" / "voice").rename(repo / "domains" / "learning")
+    (repo / PATH).write_text(ROWS, encoding="utf8")
+    with db.session() as s:
+        checkout.import_checkout(s, repo)
+    who = ["--who", "A", "--why", "x"]
+    assert cli.main(["switch", LIST]) == 0
+    assert cli.main(["import-provenance", str(_research(tmp_path, ["a"]))]) == 0
+    assert cli.main(["word", "set", LIST, "pig", "tier=1", *who]) == 0
+    assert cli.main(["word", "set", LIST, "pig", "tier=1", *who]) == 0
+    with pytest.raises(SystemExit, match="column=value"):
+        cli.main(["word", "set", LIST, "pig", "tier", *who])
+    assert cli.main(["word", "undo", LIST, "1", *who]) == 0
+    assert cli.main(["word", "changes", LIST]) == 0
+    assert cli.main(["switch", LIST, "--back", "--force"]) == 0
+    out = capsys.readouterr().out
+    assert "edit 1: pig" in out
+    assert "nothing to change" in out

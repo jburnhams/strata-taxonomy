@@ -30,7 +30,8 @@ def test_taxonomy_client_covers_every_v1_route_and_model() -> None:
         client_cls=TaxonomyClient,
         path_prefix="/api/v1",
         # Where each fact came from is for whoever mends the facts here; no app reads it.
-        ignore_fields={"WorldFactsOut": {"origins"}},
+        # A word's sources are read from `raw` until the client names them.
+        ignore_fields={"WorldFactsOut": {"origins"}, "ListItem": {"sources", "skills", "phonics"}},
     )
 
 

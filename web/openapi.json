@@ -81,7 +81,7 @@
     "title": "Book",
     "type": "object"
    },
-   "Change": {
+   "Change-Input": {
     "description": "Only what is given is changed.",
     "properties": {
      "category": {
@@ -196,6 +196,59 @@
       "title": "Variants"
      }
     },
+    "title": "Change",
+    "type": "object"
+   },
+   "Change-Output": {
+    "properties": {
+     "after": {
+      "additionalProperties": true,
+      "title": "After",
+      "type": "object"
+     },
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "batch": {
+      "title": "Batch",
+      "type": "integer"
+     },
+     "before": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Before"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "who": {
+      "title": "Who",
+      "type": "string"
+     },
+     "why": {
+      "title": "Why",
+      "type": "string"
+     }
+    },
+    "required": [
+     "batch",
+     "id",
+     "who",
+     "why",
+     "at",
+     "before",
+     "after"
+    ],
     "title": "Change",
     "type": "object"
    },
@@ -427,6 +480,78 @@
      "files"
     ],
     "title": "DomainSummary",
+    "type": "object"
+   },
+   "Edit": {
+    "description": "`version` is the list's, as read.",
+    "properties": {
+     "version": {
+      "title": "Version",
+      "type": "string"
+     },
+     "who": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Who",
+      "type": "string"
+     },
+     "why": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Why",
+      "type": "string"
+     },
+     "words": {
+      "items": {
+       "$ref": "#/components/schemas/WordEdit"
+      },
+      "maxItems": 2000,
+      "minItems": 1,
+      "title": "Words",
+      "type": "array"
+     }
+    },
+    "required": [
+     "version",
+     "who",
+     "why",
+     "words"
+    ],
+    "title": "Edit",
+    "type": "object"
+   },
+   "Edited": {
+    "description": "`batch` is what to undo; None when nothing differed.",
+    "properties": {
+     "batch": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Batch"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     },
+     "words": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Words",
+      "type": "array"
+     }
+    },
+    "required": [
+     "batch",
+     "words",
+     "version"
+    ],
+    "title": "Edited",
     "type": "object"
    },
    "Ensured": {
@@ -1223,6 +1348,18 @@
       "title": "Names",
       "type": "array"
      },
+     "phonics": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phonics"
+     },
      "pronunciation": {
       "anyOf": [
        {
@@ -1245,6 +1382,21 @@
       ],
       "title": "Relation"
      },
+     "skills": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Skills",
+      "type": "array"
+     },
+     "sources": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Sources",
+      "type": "array"
+     },
      "status": {
       "anyOf": [
        {
@@ -1266,7 +1418,10 @@
      "meaning",
      "relation",
      "also",
-     "pronunciation"
+     "pronunciation",
+     "sources",
+     "skills",
+     "phonics"
     ],
     "title": "ListItem",
     "type": "object"
@@ -2522,6 +2677,33 @@
     "title": "Understood",
     "type": "object"
    },
+   "Undo": {
+    "properties": {
+     "version": {
+      "title": "Version",
+      "type": "string"
+     },
+     "who": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Who",
+      "type": "string"
+     },
+     "why": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Why",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version",
+     "who",
+     "why"
+    ],
+    "title": "Undo",
+    "type": "object"
+   },
    "ValidationError": {
     "properties": {
      "ctx": {
@@ -2746,6 +2928,70 @@
      "lists"
     ],
     "title": "Word",
+    "type": "object"
+   },
+   "WordEdit": {
+    "description": "What to set on one word; a word whose id the list has not got is added. `fields` are the list's columns, and an\nempty text clears one. `sources`, `skills` and `phonics` replace what is held, and are left alone when None.",
+    "properties": {
+     "fields": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Fields",
+      "type": "object"
+     },
+     "id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+     },
+     "phonics": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phonics"
+     },
+     "skills": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Skills"
+     },
+     "sources": {
+      "anyOf": [
+       {
+        "items": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sources"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "WordEdit",
     "type": "object"
    },
    "WordList": {
@@ -3526,6 +3772,166 @@
     "summary": "Get Health"
    }
   },
+  "/api/lists/{name}/changes": {
+   "get": {
+    "operationId": "get_list_changes_api_lists__name__changes_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 500,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Change-Output"
+         },
+         "title": "Response Get List Changes Api Lists  Name  Changes Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get List Changes"
+   },
+   "post": {
+    "operationId": "post_list_changes_api_lists__name__changes_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Edit"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Edited"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Post List Changes"
+   }
+  },
+  "/api/lists/{name}/changes/{batch}/undo": {
+   "post": {
+    "operationId": "post_list_undo_api_lists__name__changes__batch__undo_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "batch",
+      "required": true,
+      "schema": {
+       "title": "Batch",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Undo"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Edited"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Post List Undo"
+   }
+  },
   "/api/settings": {
    "get": {
     "operationId": "get_settings_api_settings_get",
@@ -3816,7 +4222,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/Change"
+        "$ref": "#/components/schemas/Change-Input"
        }
       }
      },

@@ -139,7 +139,7 @@ def _from_record(rec: Record, domain: str, kind: str) -> Entry:
     )
 
 
-def _from_row(row: dict[str, str], columns: Sequence[str], domain: str, slug: str) -> Entry:
+def entry_from_row(row: dict[str, str], columns: Sequence[str], domain: str, slug: str) -> Entry:
     picture = slug == "concepts"
     label = row["name" if picture else "word"]
     # A picture's aliases are the search keywords its emoji came with, one word each; a word's are other words for it.
@@ -256,6 +256,8 @@ def _import_file(db: Session, domain: Domain, path: Path, rel: str) -> ImportedF
     if file is None:
         file = File(path=rel, slug=slug, sha256="", changed=datetime.datetime.now(datetime.UTC))
         domain.files.append(file)
+    if file.mastered:  # written here since it was switched: the checkout's copy is only the published one
+        return ImportedFile(path=rel, entries=len(file.entries), added=0, changed=0, removed=0)
     if domain.name == MEANINGS:
         return _import_rows(db, file, text)
     prose: list[Prose] = []
@@ -263,7 +265,7 @@ def _import_file(db: Session, domain: Domain, path: Path, rel: str) -> ImportedF
     if path.suffix == ".csv":
         table = grammar.parse_csv(text)
         file.columns, file.newline = table.columns, table.newline
-        entries = [_from_row(r, table.columns, domain.name, slug) for r in table.rows]
+        entries = [entry_from_row(r, table.columns, domain.name, slug) for r in table.rows]
         for i, e in enumerate(entries):
             e.position = i
     else:
@@ -314,7 +316,7 @@ def import_checkout(db: Session, folder: str | Path, domains: Sequence[str] = ()
             for file in list(domain.files):
                 # Gone from the repository, so gone here too, or the next export would bring it back. A file that has
                 # never been in the repository (kept here only, or not exported yet) is not judged by its absence.
-                if file.path not in sources and file.exported and file.sha256:
+                if file.path not in sources and file.exported and file.sha256 and not file.mastered:
                     reports.append(ImportedFile(path=file.path, entries=0, added=0, changed=0, removed=_size(file)))
                     domain.files.remove(file)
             for rel, path in sources.items():
@@ -411,10 +413,12 @@ def import_ranked_words(db: Session, folder: str | Path) -> ImportedFile:
     if file is None:
         file = File(path=rel, slug=path.stem, sha256="", changed=datetime.datetime.now(datetime.UTC), exported=False)
         domain.files.append(file)
+    if file.mastered:
+        raise ValueError(f"{file.slug} is written here now, so it is not read from a checkout.")
     file.columns, file.newline = table.columns, table.newline
     entries: list[Entry] = []
     for i, r in enumerate(table.rows):
-        e = _from_row({"id": r["word"], **r}, table.columns, domain.name, file.slug)
+        e = entry_from_row({"id": r["word"], **r}, table.columns, domain.name, file.slug)
         e.position = i
         entries.append(e)
     if len({e.key for e in entries}) < len(entries):

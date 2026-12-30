@@ -24,6 +24,7 @@ from taxonomy import (
     db,
     fill,
     game_worlds,
+    master,
     materials,
     outside,
     pronunciation,
@@ -422,6 +423,41 @@ def cmd_pronunciations(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_switch(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        path = master.switch(s, args.list, not args.back, force=args.force)
+    print(f"{path} is now written {'in the taxonomies repository' if args.back else 'here'}")
+    return 0
+
+
+def cmd_import_provenance(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        for name, n in master.import_provenance(s, args.folder, replace=args.replace).items():
+            print(f"{name}: {n} words filled in")
+    return 0
+
+
+def cmd_word(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        if args.do == "changes":
+            for c in master.changes(s, args.list, args.limit):
+                what = "added" if c.before is None else "changed"
+                print(f"{c.batch}  {c.at:%Y-%m-%d}  {c.id} {what} by {c.who}: {c.why}")
+            return 0
+        version = wordlists.read(s, args.list).version
+        if args.do == "set":
+            if bad := [f for f in args.fields if "=" not in f]:
+                raise ValueError(f"Give each field as column=value, not {bad[0]!r}.")
+            word = master.WordEdit(id=args.id, fields=dict(f.split("=", 1) for f in args.fields))
+            edit = master.Edit(version=version, who=args.who, why=args.why, words=[word])
+            done = master.edit(s, args.list, edit)
+        else:
+            undone = master.Undo(version=version, who=args.who, why=args.why)
+            done = master.undo(s, args.list, args.batch, undone)
+    print(f"edit {done.batch}: {', '.join(done.words)}" if done.batch else "nothing to change")
+    return 0
+
+
 def cmd_check_terms(args: argparse.Namespace) -> int:
     path = Path(args.readings)
     client = agent.AgentClient(app="strata-taxonomy")
@@ -475,6 +511,31 @@ def main(argv: Sequence[str] | None = None) -> int:
     w = sub.add_parser("import-words", help="read learning-research's ranked words; they are never exported")
     w.add_argument("folder", help="folder of a learning-research checkout")
     w.set_defaults(fn=said(cmd_import_words))
+    sw = sub.add_parser("switch", help="write a word list here from now on, not in the taxonomies repository")
+    sw.add_argument("list", help="such as picture-words")
+    sw.add_argument("--back", action="store_true", help="give it back to the repository's file")
+    sw.add_argument("--force", action="store_true", help="with --back, even if edits are not published")
+    sw.set_defaults(fn=said(cmd_switch))
+    ip = sub.add_parser("import-provenance", help="take in the words' sources and skills from learning-research")
+    ip.add_argument("folder", help="folder of a learning-research checkout")
+    ip.add_argument("--replace", action="store_true", help="overwrite what is held")
+    ip.set_defaults(fn=said(cmd_import_provenance))
+    wd_ = sub.add_parser("word", help="add, change and undo words of a list written here")
+    wacts_ = wd_.add_subparsers(dest="do", required=True)
+    ws_ = wacts_.add_parser("set", help="add or change one word")
+    ws_.add_argument("list")
+    ws_.add_argument("id")
+    ws_.add_argument("fields", nargs="+", help="column=value")
+    wu = wacts_.add_parser("undo", help="put back what an edit changed")
+    wu.add_argument("list")
+    wu.add_argument("batch", type=int)
+    wc_ = wacts_.add_parser("changes", help="what was changed, newest first")
+    wc_.add_argument("list")
+    wc_.add_argument("--limit", type=int, default=30)
+    for part in (ws_, wu):
+        part.add_argument("--who", required=True)
+        part.add_argument("--why", required=True)
+    wd_.set_defaults(fn=said(cmd_word))
     n = sub.add_parser("find", help="an everyday word: its meanings, its pictures and the lists it is on")
     n.add_argument("words", nargs="+")
     n.add_argument("--json", action="store_true")

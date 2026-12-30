@@ -1,0 +1,286 @@
+"""Writing the word lists here (docs/moving-the-master.md). A list is switched once; from then an import leaves it alone,
+this is the only place its words change, and an export publishes it to the taxonomies repository as a copy.
+
+An edit is several words at once, because a rule can need two rows to change together (confusable words name each
+other). It is refused if the list changed since it was read, or if it would break a rule the list did not already break.
+A word is never deleted, since apps keep its id: it is given the status `deprecated`."""
+
+import datetime
+import hashlib
+import json
+import re
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+from pydantic import Field
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
+from strata_python.contracts import ApiModel
+
+from taxonomy import checkout, concepts, wordlists
+from taxonomy.models import Entry, File, WordChange, WordSource
+
+PROVENANCE = "curriculum/wordlists"  # in a learning-research checkout
+SOURCED = ("sources", "skills", "phonics")
+STATUSES = ("candidate", "approved", "deprecated")
+SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+
+
+class WordEdit(ApiModel):
+    """What to set on one word; a word whose id the list has not got is added. `fields` are the list's columns, and an
+    empty text clears one. `sources`, `skills` and `phonics` replace what is held, and are left alone when None."""
+
+    id: str = Field(min_length=1, max_length=120)
+    fields: dict[str, str] = Field(default_factory=dict[str, str])
+    sources: list[dict[str, Any]] | None = None
+    skills: list[str] | None = None
+    phonics: dict[str, Any] | None = None
+
+
+class Edit(ApiModel):
+    """`version` is the list's, as read."""
+
+    version: str
+    who: str = Field(min_length=1, max_length=120)
+    why: str = Field(min_length=1, max_length=2000)
+    words: list[WordEdit] = Field(min_length=1, max_length=2000)
+
+
+class Undo(ApiModel):
+    version: str
+    who: str = Field(min_length=1, max_length=120)
+    why: str = Field(min_length=1, max_length=2000)
+
+
+class Edited(ApiModel):
+    """`batch` is what to undo; None when nothing differed."""
+
+    batch: int | None
+    words: list[str]
+    version: str
+
+
+class Change(ApiModel):
+    batch: int
+    id: str
+    who: str
+    why: str
+    at: datetime.datetime
+    before: dict[str, Any] | None
+    after: dict[str, Any]
+
+
+def _file(db: Session, name: str) -> File:
+    q = select(File).options(selectinload(File.domain), selectinload(File.entries).selectinload(Entry.fields))
+    found = [f for f in db.scalars(q.where(File.slug == name)) if f.columns and name != "concepts"]
+    if not found:
+        raise KeyError(f"There is no word list called {name}.")
+    # Ranked words may still be held from learning-research too; the published list is the one.
+    return min(found, key=lambda f: (not f.path.startswith("domains/"), f.path))
+
+
+def switch(db: Session, name: str, on: bool = True, *, force: bool = False) -> str:
+    """Make this app the place a list is written, or give it back to the repository's file."""
+    file = _file(db, name)
+    if not on and not force and hashlib.sha256(checkout.render(file).encode()).hexdigest() != file.sha256:
+        raise ValueError(f"{name} has edits that are not published; export first, or use --force to lose them.")
+    file.mastered = on
+    db.commit()
+    return file.path
+
+
+# ---------- the rules
+
+
+def _problems(db: Session, rows: Mapping[str, Mapping[str, str]], name: str) -> set[str]:
+    """What is wrong with a list, by the rules of its README in taxonomies."""
+    out: set[str] = set()
+    taken: dict[str, str] = {}
+    pictures = name == "picture-words"
+    drawn: set[str] = set()
+    if pictures:
+        q = select(Entry).join(File).where((Entry.kind == "picture") | (File.slug == "key-concepts"))
+        for e in db.scalars(q.options(selectinload(Entry.fields))):
+            drawn |= {e.label, *(f.value for f in e.fields if f.name == "heading")}
+    for key, row in rows.items():
+        if not row.get("word"):
+            out.add(f"{key}: a word is needed.")
+        if row.get("status") not in (None, "", *STATUSES):
+            out.add(f"{key}: status is one of {', '.join(STATUSES)}.")
+        if not pictures or row.get("status") == "deprecated":
+            continue
+        for text in [row.get("word", ""), *row.get("aliases", "").split("|")]:
+            if text and taken.setdefault(text.lower(), key) != key:
+                out.add(f"{text!r} names two words, {taken[text.lower()]} and {key}.")
+        if row.get("tier") not in ("0", "1", "2", "3"):
+            out.add(f"{key}: tier is 0, 1, 2 or 3.")
+        if row.get("picture_ref") not in drawn:
+            out.add(f"{key}: there is no picture called {row.get('picture_ref', '')!r}.")
+        confused = [c for c in row.get("related_confusables", "").split("|") if c]
+        if confused and not row.get("differs"):
+            out.add(f"{key}: say in `differs` how it is told from the words it is confused with.")
+        for other in confused:
+            if key not in rows.get(other, {}).get("related_confusables", "").split("|"):
+                out.add(f"{key} is confusable with {other}, which does not say so back.")
+    return out
+
+
+# ---------- editing
+
+
+def _row(e: Entry) -> dict[str, str]:
+    return {f.name: f.value for f in e.fields}
+
+
+def _state(row: Mapping[str, str], data: Mapping[str, Any]) -> dict[str, Any]:
+    return {"fields": dict(row), **{k: data[k] for k in SOURCED if k in data}}
+
+
+def _apply(db: Session, name: str, asked: Edit) -> Edited:
+    file = _file(db, name)
+    if not file.mastered:
+        raise ValueError(f"{name} is still written in the taxonomies repository; switch it first (taxonomy switch).")
+    version = wordlists.read(db, name).version
+    if asked.version != version:
+        raise ValueError(f"{name} has changed since version {asked.version}: read it again (it is {version}).")
+    columns = file.columns or []  # _file only finds lists, which have them
+    entries = {e.key: e for e in file.entries}
+    rows = {k: _row(e) for k, e in entries.items()}
+    held = {s.key: s for s in db.scalars(select(WordSource).where(WordSource.list_name == name))}
+    before_problems = _problems(db, rows, name)
+    batch = (db.scalar(select(func.max(WordChange.batch))) or 0) + 1
+    now = datetime.datetime.now(datetime.UTC)
+    position = max((e.position for e in file.entries), default=-1)
+    changed: list[str] = []
+    ids = [w.id for w in asked.words]
+    if len(set(ids)) < len(ids):
+        raise ValueError("A word is in this edit twice.")
+    for word in asked.words:
+        if unknown := sorted(set(word.fields) - set(columns)):
+            raise ValueError(f"{name} has no column {', '.join(unknown)}; it has {', '.join(columns)}.")
+        if word.fields.get("id", word.id) != word.id:
+            raise ValueError(f"{word.id}: an id never changes.")
+        old = entries.get(word.id)
+        if old is None and not SLUG.fullmatch(word.id):
+            raise ValueError(f"{word.id!r} is not an id: lower case letters and digits, joined by hyphens.")
+        source = held.get(word.id)
+        data = dict(source.data) if source else {}
+        was = None if old is None else _state(rows[word.id], data)
+        merged = {**rows.get(word.id, {}), "id": word.id, **word.fields}
+        row = {c: merged[c] for c in columns if merged.get(c)}
+        data |= {k: v for k in SOURCED if (v := getattr(word, k)) is not None}
+        after = _state(row, data)
+        if after == was:
+            continue
+        rows[word.id] = row
+        new = checkout.entry_from_row({c: row.get(c, "") for c in columns}, columns, file.domain.name, name)
+        if old is None:
+            position += 1
+            new.position = position
+            file.entries.append(new)
+        else:
+            old.label, old.folded, old.status = new.label, new.folded, new.status
+            old.fields, old.names, old.links = list(new.fields), list(new.names), list(new.links)
+        if source:
+            source.data = data
+        elif data:
+            db.add(WordSource(list_name=name, key=word.id, data=data))
+        db.add(
+            WordChange(
+                batch=batch,
+                list_name=name,
+                key=word.id,
+                who=asked.who,
+                why=asked.why,
+                at=now,
+                before=was,
+                after=after,
+            )
+        )
+        changed.append(word.id)
+    if broken := sorted(_problems(db, rows, name) - before_problems):
+        raise ValueError(" ".join(broken[:10]))
+    if not changed:
+        return Edited(batch=None, words=[], version=version)
+    file.revision += 1
+    db.flush()
+    concepts.sync(db)  # a word can be another name for a picture
+    db.commit()
+    return Edited(batch=batch, words=changed, version=wordlists.read(db, name).version)
+
+
+def edit(db: Session, name: str, asked: Edit) -> Edited:
+    """All of the edit or none of it."""
+    try:
+        return _apply(db, name, asked)
+    except BaseException:
+        db.rollback()
+        raise
+
+
+def undo(db: Session, name: str, batch: int, asked: Undo) -> Edited:
+    """Put back what an edit changed, as a new edit. A word it added cannot be taken out, so it is deprecated."""
+    q = select(WordChange).where(WordChange.batch == batch, WordChange.list_name == name)
+    made = list(db.scalars(q.order_by(WordChange.id)))
+    if not made:
+        raise KeyError(f"{name} has no edit {batch}.")
+    later = select(WordChange.key).where(
+        WordChange.list_name == name, WordChange.batch > batch, WordChange.key.in_([c.key for c in made])
+    )
+    if again := sorted(set(db.scalars(later))):
+        raise ValueError(f"Edited again since: {', '.join(again)}. Undo the later edit first, or edit the word.")
+    columns = _file(db, name).columns or []
+    words: list[WordEdit] = []
+    for c in made:
+        if c.before is None:
+            words.append(WordEdit(id=c.key, fields={"status": "deprecated"} if "status" in columns else {}))
+            continue
+        fields = dict.fromkeys(c.after["fields"], "") | c.before["fields"]
+        empty: dict[str, Any] = {"sources": [], "skills": [], "phonics": {}}
+        sourced = {k: c.before.get(k, empty[k]) for k in SOURCED if k in c.after}
+        words.append(WordEdit(id=c.key, fields=fields, **sourced))
+    return edit(db, name, Edit(version=asked.version, who=asked.who, why=asked.why, words=words))
+
+
+def changes(db: Session, name: str, limit: int = 50) -> list[Change]:
+    """Newest first."""
+    _file(db, name)
+    q = select(WordChange).where(WordChange.list_name == name).order_by(WordChange.id.desc()).limit(limit)
+    return [
+        Change(batch=c.batch, id=c.key, who=c.who, why=c.why, at=c.at, before=c.before, after=c.after)
+        for c in db.scalars(q)
+    ]
+
+
+# ---------- the one-off move from learning-research
+
+
+def import_provenance(db: Session, folder: str | Path, *, replace: bool = False) -> dict[str, int]:
+    """Take in the sources, skills and phonics learning-research holds for each list's words. Only words with none here
+    are filled, since this is where they are written afterwards; `replace` overwrites. Returns the count by list."""
+    paths = sorted((Path(folder) / PROVENANCE).glob("*-provenance.json"))
+    if not paths:
+        raise ValueError(f"{folder} is not a checkout of learning-research: it has no {PROVENANCE}/*-provenance.json.")
+    counts: dict[str, int] = {}
+    for path in paths:
+        given = json.loads(path.read_text(encoding="utf-8"))
+        name = given["wordlist"]
+        file = _file(db, name)
+        held = {s.key: s for s in db.scalars(select(WordSource).where(WordSource.list_name == name))}
+        n = 0
+        for word in given["words"]:
+            data = {k: word[k] for k in SOURCED if k in word}
+            source = held.get(word["id"])
+            if source is None:
+                db.add(WordSource(list_name=name, key=word["id"], data=data))
+            elif replace and source.data != data:
+                source.data = data
+            else:
+                continue
+            n += 1
+        if n:
+            file.revision += 1
+        counts[name] = n
+    db.commit()
+    return counts

@@ -12,6 +12,9 @@ uv run taxonomy doctor                           # check the environment
 uv run taxonomy import ../taxonomies             # read a checkout into the database (~/.taxonomy/taxonomy.db); again to update
 uv run taxonomy lookup nudge                     # which word to use: steer
 uv run taxonomy import-words ../learning-research # 5,000 ranked words, kept here only
+uv run taxonomy switch picture-words              # write this word list here from now on
+uv run taxonomy import-provenance ../learning-research  # its words' sources and skills, once
+uv run taxonomy word set picture-words pig tier=1 --who NAME --why REASON   # also: word undo, word changes
 uv run taxonomy find torch                       # an everyday word: its pictures, meanings and lists
 uv run taxonomy domains                          # what is held, and which files are exported
 uv run taxonomy export ../taxonomies --check     # would an export change anything? exit 1 if so

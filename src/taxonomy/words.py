@@ -144,8 +144,8 @@ def _all(db: Session) -> list[tuple[Word, Sounds]]:
     """Every word, built once for each state of the files and the dictionaries: building takes seconds. The answers
     are shared between requests, so nothing may change them. Everything `_build` reads from the database (entries and
     their meanings' uses) is written only when a file is read in (`checkout`), so the files' hashes cover it."""
-    files = db.execute(select(File.path, File.sha256).order_by(File.path))
-    key = (str(db.connection().engine.url), pronunciation.stamp(), *(f"{p} {h}" for p, h in files))
+    files = db.execute(select(File.path, File.sha256, File.revision).order_by(File.path))
+    key = (str(db.connection().engine.url), pronunciation.stamp(), *(f"{p} {h} {r}" for p, h, r in files))
     with _BUILDING:  # routes run in a thread pool: one builds, the others wait for it
         if (held := _BUILT.get(key)) is None:
             _BUILT.clear()  # only the current state is worth keeping
