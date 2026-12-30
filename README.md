@@ -37,6 +37,15 @@ The API (see `/api/docs` on a running server): `GET /api/domains`, `GET /api/ent
 
 Agents use the same server over MCP (`http://127.0.0.1:8378/mcp`): `search_terms` and `read_term` for our entries, `find_words` for words by sound or level, `read_world`, `list_materials`, `read_colouring`, `list_colours` and `world_gaps` for the world model, `search_outside` and `read_outside` for the published sources and Wikidata. They only read.
 
+Game worlds (made-up towns, each with its layout and exact sizes) are kept apart from facts about the real world. `uv run taxonomy game-world import game-worlds/market-town.jsonld` loads Market Town and `game-world publish market-town` fixes it as a revision; then ask it things:
+
+```bash
+uv run taxonomy game-world where market-town fork-7841
+uv run taxonomy game-world route market-town "42 Market Row" "Corner Bakery"
+```
+
+The same is at `/api/v1/game-worlds/{slug}/document|where|contents|route`. The form and its reasons: [docs/game-worlds.md](docs/game-worlds.md).
+
 Concept-level physical and behavioural world facts (typical dimensions, mass, shape/surface hints, typical materials, usual colours, affordances including `holdable`, `wear_slot`, natural `actions`, `states`, structural parts with `joint`, and canonical sound actions) are served on `/api/v1/concepts` (`kind_of`, `world`, `world_variants`) and managed via `GET`/`PUT`/`DELETE /api/v1/concepts/{id}/world`. Canonical colour names, hex codes and aliases are served at `GET /api/v1/colours`, and completeness checks at `GET /api/v1/world/gaps`. Browse and edit them in the web app at `/world`. Seed from Etch's `sizes.txt` with `uv run taxonomy world seed-sizes path/to/sizes.txt`, seed curated everyday facts with `uv run taxonomy world seed-basics`, seed the 34 building types and architectural parts with `uv run taxonomy seed-buildings`, seed the 31 streetscape props, signs, and kerbstones with `uv run taxonomy seed-streetscape`, and the 19 things a removal firm carries (for the game Freight Shift) with `uv run taxonomy seed-cargo` (all after `uv run taxonomy seed-materials` adds all 42 materials including architectural and streetscape ones), export/import `data/world/physical.csv` and `parts.csv` with `uv run taxonomy world export ../taxonomies` and `uv run taxonomy world import ../taxonomies`, and check completeness with `uv run taxonomy world check --list key-concepts --strict`.
 
 `uv run taxonomy check-terms agents --checkout ../taxonomies --model <model> --readings readings.json` has [strata-agent](https://github.com/jburnhams/strata-agent) (`STRATA_AGENT_URL`) read every term of that domain's match table again, one run each, without seeing the first reader's answers, and prints where the two differ. Name a model of another family than the first reader's. It needs `taxonomy serve` and a strata-agent worker running; the readings file is saved after each step, so the same command carries on, and asks again for any term with no usable answer.

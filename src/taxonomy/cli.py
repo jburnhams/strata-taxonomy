@@ -21,6 +21,7 @@ from taxonomy import (
     colouring,
     concepts,
     db,
+    game_worlds,
     materials,
     outside,
     pronunciation,
@@ -256,6 +257,51 @@ def cmd_seed_cargo(args: argparse.Namespace) -> int:
         f"{report.parts_added} parts added, {len(report.skipped)} skipped"
     )
     return 0
+
+
+def cmd_game_world(args: argparse.Namespace) -> int:
+    with db.session() as s:
+        if args.do == "list":
+            for w in game_worlds.summaries(s):
+                newest = f"revision {w.revision}" if w.revision else "never published"
+                print(
+                    f"{w.slug}: {w.name}, {w.things} things, {newest}{', draft has changed' if w.revision and w.unpublished else ''}"
+                )
+            return 0
+        if args.do == "import":
+            kept = game_worlds.keep(s, json.loads(Path(args.file).read_text(encoding="utf-8")))
+            s.commit()
+            print(
+                f"{kept.slug}: {kept.added} added, {kept.changed} changed, {kept.removed} removed, {kept.same} the same"
+            )
+            if kept.no_concept:
+                print(f"  not concepts here yet: {', '.join(kept.no_concept)}")
+            return 0
+        if args.do == "publish":
+            number = game_worlds.publish(s, args.slug)
+            s.commit()
+            print(f"{args.slug}: revision {number}")
+            return 0
+        if args.do == "export":
+            if args.draft:
+                world_ = game_worlds.draft(s, args.slug)
+            else:
+                world_ = game_worlds.graph(s, args.slug, args.revision).world
+            sys.stdout.write(game_worlds.text(world_))
+            return 0
+        g = game_worlds.graph(s, args.slug, args.revision)
+        if args.do == "where":
+            print(g.where(args.thing).sentence)
+        elif args.do == "contents":
+            found = g.contents(args.thing)
+            print(f"{found.thing.name or found.thing.id}: {found.status}")
+            for item in found.items:
+                print(f"  {item.name or item.id}")
+        else:
+            route = g.route(args.start, args.end, args.mode)
+            print(route.sentence)
+            return 0 if route.found else 1
+        return 0
 
 
 def cmd_world(args: argparse.Namespace) -> int:
@@ -498,6 +544,30 @@ def main(argv: Sequence[str] | None = None) -> int:
     wc.add_argument("--strict", action="store_true", help="exit 1 when any gap is found")
     wc.add_argument("--json", action="store_true")
     wd.set_defaults(fn=said(cmd_world))
+    gw = sub.add_parser("game-world", help="the made-up worlds games are built from, and questions about them")
+    gacts = gw.add_subparsers(dest="do", required=True)
+    gacts.add_parser("list", help="the worlds kept here")
+    gi = gacts.add_parser("import", help="make a JSON-LD document the draft of its world")
+    gi.add_argument("file")
+    asked: dict[str, tuple[str, list[str]]] = {
+        "publish": ("fix the draft as the next revision, which is what games read", []),
+        "export": ("write a world as JSON-LD, to standard output", []),
+        "where": ("what a thing is in, on or part of", ["thing"]),
+        "contents": ("what is inside a thing", ["thing"]),
+        "route": ("the way from one place to another; exit 1 when there is none", ["start", "end"]),
+    }
+    for name, (about, words_) in asked.items():
+        ga = gacts.add_parser(name, help=about)
+        ga.add_argument("slug", help="the world, such as market-town")
+        for w in words_:
+            ga.add_argument(w, help="an id, a name or an address")
+        if name != "publish":
+            ga.add_argument("--revision", type=int, help="this one rather than the newest")
+        if name == "export":
+            ga.add_argument("--draft", action="store_true", help="the draft rather than a published revision")
+        if name == "route":
+            ga.add_argument("--mode", choices=["walking", "driving"], default="walking")
+    gw.set_defaults(fn=said(cmd_game_world))
     shared.add_set(sub, settings.SETTINGS)
     shared.add_serve(sub, run_server, default_port=8378)
     shared.add_openapi(sub, create_app)

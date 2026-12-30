@@ -25,6 +25,11 @@ error answers ({detail, payload}) and the web app's pages. This app's own routes
     GET              /api/v1/colours                the canonical colour vocabulary (names, hexes, aliases)
     GET              /api/v1/world/gaps             completeness check for concept world facts
     GET, PUT, DELETE /api/v1/concepts/{id}/world    physical and behavioural world facts for a concept (or variant)
+    GET /api/v1/game-worlds           the made-up worlds kept here, and the revisions of each (game_worlds.py)
+    GET /api/v1/game-worlds/{slug}/document?revision=   one as JSON-LD, the newest revision unless told
+    GET /api/v1/game-worlds/{slug}/where?thing=         what a thing is in, on or part of, out to the world
+    GET /api/v1/game-worlds/{slug}/contents?thing=      what is inside a thing: known, empty or unknown
+    GET /api/v1/game-worlds/{slug}/route?start=&end=&mode=   the way from one place to another, with directions
     /mcp, /mcp/blind                  the same and the outside sources as MCP tools for agents (mcp_tools.py)
 
 The routes under /api/v1 are for other apps (Etch, threedee, Flashtap): a field there is added, never renamed or removed.
@@ -42,6 +47,7 @@ from collections.abc import Sequence
 from typing import Annotated
 
 from fastapi import FastAPI, Query, Response
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from strata_python import web
 from strata_python.contracts import Page
@@ -52,6 +58,7 @@ from taxonomy import (
     colouring,
     concepts,
     db,
+    game_worlds,
     materials,
     pronunciation,
     settings,
@@ -67,7 +74,14 @@ from taxonomy.server.mcp_tools import add_mcp
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 LANDING = os.path.join(HERE, "landing.html")
+# A thing in a game world, by id, name or address.
+ThingName = Annotated[str, Query(min_length=1, max_length=200)]
+Revision = Annotated[int | None, Query(ge=1)]
 COMMIT = web.source_commit(__file__)  # None when installed from a wheel
+
+
+class JsonLd(JSONResponse):
+    media_type = "application/ld+json"
 
 
 def create_app() -> FastAPI:
@@ -267,6 +281,35 @@ def create_app() -> FastAPI:
     ) -> Response:
         world.delete(s, id, variant=variant)
         return Response(status_code=204)
+
+    @app.get("/api/v1/game-worlds")
+    def get_game_worlds(s: DbSession) -> list[game_worlds.GameWorldSummary]:
+        return game_worlds.summaries(s)
+
+    # Sent as stored: a revision was checked before it was published, and is the same bytes to everyone.
+    @app.get("/api/v1/game-worlds/{slug}/document", response_class=JsonLd)
+    def get_game_world(slug: str, s: DbSession, revision: Revision = None) -> Response:
+        found = game_worlds.published(s, slug, revision)
+        return JsonLd(found.document)
+
+    @app.get("/api/v1/game-worlds/{slug}/where")
+    def get_where(slug: str, thing: ThingName, s: DbSession, revision: Revision = None) -> game_worlds.Whereabouts:
+        return game_worlds.graph(s, slug, revision).where(thing)
+
+    @app.get("/api/v1/game-worlds/{slug}/contents")
+    def get_contents(slug: str, thing: ThingName, s: DbSession, revision: Revision = None) -> game_worlds.ThingContents:
+        return game_worlds.graph(s, slug, revision).contents(thing)
+
+    @app.get("/api/v1/game-worlds/{slug}/route")
+    def get_route(
+        slug: str,
+        start: ThingName,
+        end: ThingName,
+        s: DbSession,
+        mode: game_worlds.Mode = "walking",
+        revision: Revision = None,
+    ) -> game_worlds.Route:
+        return game_worlds.graph(s, slug, revision).route(start, end, mode)
 
     add_mcp(app, lambda: Session(records.engine()))
     web.add_web(app, STATIC, LANDING)  # last: its catch-all serves the web app at every other path

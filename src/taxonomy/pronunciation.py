@@ -261,7 +261,8 @@ def dictionaries() -> Dictionaries | None:
     folder = outside.folder()
     paths = [folder / s.name for s in SOURCES]
     try:
-        return _load(folder, tuple(p.stat().st_mtime_ns for p in paths))
+        # The size too: Windows' clock ticks slowly enough for a file written twice at once to keep its time.
+        return _load(folder, tuple(n for s in [p.stat() for p in paths] for n in (s.st_mtime_ns, s.st_size)))
     except (OSError, ValueError) as e:
         # Pronunciations are an extra: a missing or broken file must not stop the records being read or written.
         if not isinstance(e, FileNotFoundError):

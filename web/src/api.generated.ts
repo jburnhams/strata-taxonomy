@@ -281,6 +281,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/game-worlds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Game Worlds */
+        get: operations["get_game_worlds_api_v1_game_worlds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/game-worlds/{slug}/contents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Contents */
+        get: operations["get_contents_api_v1_game_worlds__slug__contents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/game-worlds/{slug}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Game World */
+        get: operations["get_game_world_api_v1_game_worlds__slug__document_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/game-worlds/{slug}/route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Route */
+        get: operations["get_route_api_v1_game_worlds__slug__route_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/game-worlds/{slug}/where": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Where */
+        get: operations["get_where_api_v1_game_worlds__slug__where_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lists": {
         parameters: {
             query?: never;
@@ -800,6 +885,25 @@ export interface components {
             /** Variant Of */
             variant_of: string | null;
         };
+        /** GameWorldSummary */
+        GameWorldSummary: {
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Revision */
+            revision: number | null;
+            /** Revisions */
+            revisions: number[];
+            /** Slug */
+            slug: string;
+            /** Things */
+            things: number;
+            /** Unpublished */
+            unpublished: boolean;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -831,6 +935,12 @@ export interface components {
             label: string;
             /** Status */
             status: string | null;
+        };
+        /** HolderStep */
+        HolderStep: {
+            /** Link */
+            link: string;
+            thing: components["schemas"]["ThingRef"];
         };
         /** Labelled */
         Labelled: {
@@ -1248,6 +1358,42 @@ export interface components {
             };
         };
         /**
+         * Route
+         * @description The shortest way from one place to another for one travel mode. With no way there, `legs` is empty and `sentence`
+         *     says how much of it was missing.
+         */
+        Route: {
+            end: components["schemas"]["ThingRef"];
+            /** Found */
+            found: boolean;
+            /** Legs */
+            legs: components["schemas"]["RouteLeg"][];
+            /** Metres */
+            metres: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "walking" | "driving";
+            /** Sentence */
+            sentence: string;
+            start: components["schemas"]["ThingRef"];
+        };
+        /** RouteLeg */
+        RouteLeg: {
+            /** Along */
+            along: string;
+            link: components["schemas"]["ThingRef"];
+            /** Metres */
+            metres: number;
+            to: components["schemas"]["ThingRef"];
+            /**
+             * Turn
+             * @enum {string}
+             */
+            turn: "start" | "straight" | "left" | "right" | "back";
+        };
+        /**
          * Said
          * @description `ipa` is there only when every word of the text has one.
          */
@@ -1328,6 +1474,31 @@ export interface components {
             close_distance: string;
         };
         /**
+         * ThingContents
+         * @description What is inside a thing. `unknown` and `empty` are different answers: nobody has said, and there is nothing.
+         */
+        ThingContents: {
+            /** Complete */
+            complete: boolean;
+            /** Items */
+            items: components["schemas"]["ThingRef"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "unknown" | "empty" | "known";
+            thing: components["schemas"]["ThingRef"];
+        };
+        /** ThingRef */
+        ThingRef: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * Understood
          * @description `how` is "name" when the request is one of the concept's names, "variant" when it is a name with words that say
          *     which one ("sliced apple"), and "" when no name reads it: `nearest` is then the next best thing.
@@ -1367,10 +1538,41 @@ export interface components {
             /** Ipa */
             ipa: string;
         };
+        /** Vector */
+        Vector: {
+            /**
+             * X
+             * @default 0
+             */
+            x: number;
+            /**
+             * Y
+             * @default 0
+             */
+            y: number;
+            /**
+             * Z
+             * @default 0
+             */
+            z: number;
+        };
         /** Version */
         Version: {
             /** Version */
             version: number;
+        };
+        /**
+         * Whereabouts
+         * @description Where a thing is: what holds it, what holds that, and so on out to the world, and its place on the world's own
+         *     axes when every step to it has been measured.
+         */
+        Whereabouts: {
+            /** Chain */
+            chain: components["schemas"]["HolderStep"][];
+            position: components["schemas"]["Vector"] | null;
+            /** Sentence */
+            sentence: string;
+            thing: components["schemas"]["ThingRef"];
         };
         /**
          * Word
@@ -2189,6 +2391,163 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Found"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_game_worlds_api_v1_game_worlds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameWorldSummary"][];
+                };
+            };
+        };
+    };
+    get_contents_api_v1_game_worlds__slug__contents_get: {
+        parameters: {
+            query: {
+                thing: string;
+                revision?: number | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThingContents"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_game_world_api_v1_game_worlds__slug__document_get: {
+        parameters: {
+            query?: {
+                revision?: number | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/ld+json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_route_api_v1_game_worlds__slug__route_get: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+                mode?: "walking" | "driving";
+                revision?: number | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Route"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_where_api_v1_game_worlds__slug__where_get: {
+        parameters: {
+            query: {
+                thing: string;
+                revision?: number | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Whereabouts"];
                 };
             };
             /** @description Validation Error */

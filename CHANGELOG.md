@@ -2,6 +2,27 @@
 
 Newest first, grouped by day. One entry per change, in the same commit or PR as the change.
 
+## 2026-12-30: Market Town is data
+
+**A game world can be kept, published and asked about here, and Market World's town is the first.** Asked by the owner:
+"start on json-ld".
+
+- `src/taxonomy/game_worlds.py`: **new**. A world as a JSON-LD document in the `world` glossary's words, the checks it must
+  pass, a draft and unchanging world revisions, and three questions: where a thing is, what is inside it (known, empty or
+  unknown) and the way from one place to another on foot or by road, with turns.
+- `src/taxonomy/models.py`, `migrations/20261229_5ad1cb9a647b_game_worlds.py`: **new** `game_worlds`, `individual_things`,
+  `world_revisions` and `published_things` (whose world an id is, for good).
+- `src/taxonomy/server/app.py`: **new** `GET /api/v1/game-worlds` and `/{slug}/document`, `/where`, `/contents`, `/route`;
+  `web/openapi.json` and `web/src/api.generated.ts` follow. `src/taxonomy/cli.py`: **new** `taxonomy game-world`.
+- `game-worlds/market-town.jsonld`: **new**. 282 things, converted from strata-game's data, for the first import.
+- `docs/game-worlds.md`: **new**, the form and the reasons. `README.md`, `AGENTS.md`, `docs/overview.md`,
+  `docs/implementation-plan.md`: follow, and `AGENTS.md` says what no output from the word lookup means.
+- `src/taxonomy/pronunciation.py`: a dictionary file is read again when its size changes, not only its time (a test failed
+  now and then on Windows, where two writes can share a time).
+- `pyproject.toml`, `uv.lock`: strata-python 1.11.3, the first release whose taxonomy client asks about game worlds.
+- `tests/unit/test_game_worlds.py`: **new**. rdflib (a new development dependency) reads the document as a program that knows
+  nothing of this app, and finds the six forks.
+
 ## 2026-12-29: game worlds will be kept here
 
 **The plan now says that a fictional world's layout is data here, apart from real-world facts.** Asked by the owner, who wanted the words agreed first. No code changes.
