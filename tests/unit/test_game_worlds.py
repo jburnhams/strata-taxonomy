@@ -89,6 +89,30 @@ def test_where_a_fork_is(town: Graph) -> None:
     )
 
 
+def test_rooms_fit_their_buildings_and_fixtures_their_rooms(doc: Doc) -> None:
+    def types(t: Doc) -> set[str]:
+        return {t["type"]} if isinstance(t["type"], str) else set(t["type"])
+
+    by_id = {t["id"]: t for t in doc["things"]}
+    checked = 0
+    for t in doc["things"]:
+        holder = by_id.get(t.get("inside", ""))
+        if holder is None or not types(t) & {"room", "fixture"} or not types(holder) & {"building", "room"}:
+            continue
+        # Both are measured from the building, or the holder is the building itself.
+        assert t["pose"]["of"] in {holder["id"], holder["pose"].get("of")}
+        for axis, side in (("x", "width"), ("z", "depth")):
+            quarter = t["pose"].get("yaw", 0) % 180 == 90
+            length = t["size"][{"width": "depth", "depth": "width"}[side] if quarter else side]
+            middle = 0 if t["pose"]["of"] == holder["id"] else holder["pose"].get(axis, 0)
+            assert abs(t["pose"].get(axis, 0) - middle) + length / 2 <= holder["size"][side] / 2 + 0.001, (
+                t["id"],
+                axis,
+            )
+        checked += 1
+    assert checked > 10
+
+
 def test_a_position_is_turned_with_what_it_is_measured_in(town: Graph) -> None:
     # The bakery is turned a quarter, so its front door (its own +z) is on the east of it, as the exterior has it.
     door = town.where("opening-bakery-south-front-door").position
